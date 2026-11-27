@@ -231,6 +231,50 @@ document.addEventListener('DOMContentLoaded', function () {
       });
   }
 
+  // Fase y estado de un proyecto: al cambiar la fase se elige el estado en marcha («En curso»), y se puede cambiar
+  // después. Si la fase vuelve a la que estaba guardada, vuelve también su estado.
+  document.addEventListener('change', function (e) {
+    var fase = e.target;
+    if (!fase || !fase.matches || !fase.matches('select[data-fase-estado]') || !fase.form) return;
+    var estado = fase.form.elements[fase.getAttribute('data-fase-estado')];
+    if (!estado) return;
+    var guardada = function (sel) {
+      return Array.prototype.filter.call(sel.options, function (o) { return o.defaultSelected; })[0] || sel.options[0];
+    };
+    var valor = '';
+    if (fase.value === guardada(fase).value) valor = guardada(estado).value;
+    else if (fase.value) valor = fase.getAttribute('data-fase-en-marcha');
+    if (valor && estado.value !== valor) {
+      estado.value = valor;
+      estado.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+
+  // Fecha del estado (superusuario): al cambiar el estado se muestra la de hoy, que se puede corregir; si el estado
+  // vuelve al guardado, vuelve su fecha.
+  document.addEventListener('change', function (e) {
+    var estado = e.target;
+    if (!estado || !estado.matches || !estado.matches('select[data-fecha-estado]') || !estado.form) return;
+    var fecha = estado.form.elements[estado.getAttribute('data-fecha-estado')];
+    if (!fecha) return;
+    var guardado = Array.prototype.filter.call(estado.options, function (o) { return o.defaultSelected; })[0] || estado.options[0];
+    fecha.value = estado.value === guardado.value ? fecha.defaultValue : estado.getAttribute('data-hoy');
+  });
+
+  // Campo obligatorio según otro (formulario dinámico): muestra su asterisco cuando se cumple. Valida el servidor.
+  document.addEventListener('change', function (e) {
+    var campo = e.target;
+    if (!campo || !campo.name || !campo.form) return;
+    var form = campo.form;
+    Array.prototype.forEach.call(form.querySelectorAll('[data-obligatorio-si]'), function (marca) {
+      var condiciones = JSON.parse(marca.getAttribute('data-obligatorio-si'));   // [[nombre, valor], …]: basta una
+      marca.hidden = !condiciones.some(function (c) {
+        var otro = form.elements[c[0]];                                          // select, o grupo de botones
+        return !!otro && otro.value === c[1];
+      });
+    });
+  });
+
   // Selectores que envían su formulario al cambiar: <select data-autoenviar-select>.
   document.addEventListener('change', function (e) {
     var sel = e.target;
@@ -255,7 +299,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!cb || !cb.matches || !cb.matches('input[data-autoenviar]')) return;
     var msg = cb.getAttribute('data-autoenviar');
     var form = cb.form;
-    Promise.resolve(msg ? window.confirmarUI(msg) : true).then(function (ok) {
+    var op = { titulo: cb.getAttribute('data-confirmar-titulo'), aceptar: cb.getAttribute('data-confirmar-aceptar') };
+    Promise.resolve(msg ? window.confirmarUI(msg, op) : true).then(function (ok) {
       if (!ok) { cb.checked = !cb.checked; return; }
       if (!form.hasAttribute('data-ajax')) cb.disabled = true;
       enviarForm(form);

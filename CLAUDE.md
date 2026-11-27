@@ -58,6 +58,7 @@ insignias, segmentado), 12 px (campos, fichas, iconos), 16 px (tarjetas, tablas)
 - **Botones** (`.btn`): de color = pastel + contorno 1 px + texto del color; al pasar el cursor se rellenan. El principal toma el color del
   módulo; los de estado (`-success`, `-error`, `-warning`, `-info`), el suyo. Fantasma y neutro llevan anillo de 1 px. Una acción principal
   por zona. Nunca `border: 0` ni relleno sólido en reposo. Destructivas siempre con confirmación (toast).
+  **Excepciones al estándar (pedidas expresamente; ver «Excepción: botones de los pasos» abajo).**
 - **Iconos** (`templates/components/icon.html`, trazo 1,8, sin relleno; 16 px junto a texto, 20 en botones de icono, 24 en encabezados,
   32 en tarjetas de módulo). Acciones repetidas en filas = solo icono con `title` y `aria-label` (nunca texto ni `▲ ▼ ✕ ✓`).
   Color por significado: ver/abrir/info = **azul**; editar/renombrar = **turquesa** (`--edit`); guardar/confirmar/agregar = **verde**;
@@ -86,6 +87,19 @@ insignias, segmentado), 12 px (campos, fichas, iconos), 16 px (tarjetas, tablas)
   tablas o tarjetas.
 - Dentro de un módulo (`[data-modulo]`) filete, anillos y campos toman el color del módulo; fuera de uno, gris/marca.
 Las clases viven en `theme/static_src/src/styles.css`; tras tocarlas, `cd theme/static_src && npm run build`.
+
+### Excepción: botones de los pasos de un registro
+Los botones circulares de la línea de pasos (`.btn.btn-circle.btn-tactil`, `reg_actividades/_boton_paso.html`) **no** siguen el estilo
+plano y pastel del estándar. Vale **solo para ellos**: no extenderlo a otros botones sin que se pida, ni «corregirlo» al unificar estilos.
+- **Volumen de pulsador:** cara convexa (reflejo arriba, sombra abajo y biseles), canto inferior de 5 px, sombra marcada; al presionar se
+  hunden. Es la excepción a «sombra corta, sin relieve».
+- **Colores vivos y fijos** (se miran en obra, a pleno sol): verde, ámbar y rojo parten de `#22c55e`, `#fbbf24` y `#ef4444`, no de los
+  pasteles del tema; icono y contorno oscuros. El opcional sin datos (`.tactil-fijo`) es gris marcado, con contorno. En oscuro: cara
+  saturada e icono blanco. Es la excepción a «relleno pastel en reposo».
+- Los puntos de la leyenda de la línea de pasos usan **el mismo color que la cara del botón**: ambos salen de `--paso-verde/-ambar/-rojo/-gris`
+  (clases `.punto-paso-*`). Para cambiar un color se cambia solo la variable.
+- El significado de los colores no cambia (siguen siendo colores de estado). Quedan documentados también en `docs/estandar-interfaz.html`
+  (sección 9c). Estilos al final del bloque `.btn-tactil` de `styles.css`.
 
 ## Mensajes al usuario: siempre en toast (regla de interfaz)
 

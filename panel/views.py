@@ -30,6 +30,7 @@ from cuentas.models import (CorreoBloqueado, CorreoConfig, CredencialesEmpresa, 
                             RolPermiso, User)
 from cuentas.services import agregar_miembro, sembrar_roles
 from empresas.models import Contratista, Empresa, Sede
+from proyectos import campos, estados
 
 from .forms import (AdministradorForm, CambiarMiembroForm, ContratistaForm, CredencialesForm, SedeForm, CorreoBloqueadoForm, DominioPermitidoForm, EmpresaForm,
                     MarcaForm, MiembroForm, NextcloudForm, RolEmpresaForm)
@@ -77,6 +78,78 @@ def empresa_editar(request, pk=None):
         messages.success(request, f'Empresa «{empresa.nombre}» guardada.')
         return redirect('panel:empresas')
     return render(request, 'panel/empresa_form.html', {'form': form, 'obj': empresa})
+
+
+@superusuario_requerido
+def campos_proyecto(request, pk):
+    """Qué campos de proyecto usa la empresa y cómo se llaman."""
+    empresa = get_object_or_404(Empresa, pk=pk)
+    actual = campos.campos_de(empresa)
+    if request.method == 'POST':
+        valores = {c.clave: (f'usar_{c.clave}' in request.POST, request.POST.get(f'nombre_{c.clave}', ''))
+                   for c in campos.CAMPOS}
+        repetido = campos.nombre_repetido(valores)
+        if repetido:
+            messages.error(request, f'No se guardó: el nombre «{repetido}» quedaría en dos columnas. Usa nombres distintos.')
+            actual = {k: {'usar': u, 'nombre': n} for k, (u, n) in valores.items()}      # no perder lo escrito
+        else:
+            campos.guardar_campos(empresa, valores)
+            messages.success(request, f'Campos de {empresa.termino_proyecto_plural.lower()} de «{empresa.nombre}» guardados.')
+            return redirect('panel:campos_proyecto', pk=empresa.pk)
+    activos = empresa.proyectos.filter(is_deleted=False)
+    filas = []
+    for c in campos.CAMPOS:
+        if c.clave == 'tipo':
+            con_datos = activos.filter(tipo__isnull=False).count()
+        elif c.clave in ('gestion', 'presupuesto'):
+            con_datos = activos.filter(**{f'{c.clave}__isnull': False}).count()
+        else:
+            con_datos = activos.exclude(**{c.clave: ''}).count()
+        filas.append({'clave': c.clave, 'original': c.nombre, 'ayuda': c.ayuda, 'usar': actual[c.clave]['usar'],
+                      'nombre': actual[c.clave]['nombre'], 'con_datos': con_datos})
+    return render(request, 'panel/campos_proyecto.html', {
+        'obj': empresa, 'fijos': _campos_fijos(empresa, activos), 'filas': filas, 'total': activos.count(),
+        'largo': campos.LARGO_NOMBRE})
+
+
+def _campos_fijos(empresa, activos):
+    """Los que se usan siempre: nombre, cuántos tienen dato y, si tienen lista de opciones, dónde se define."""
+    rutas = {'Fase': 'panel:fases_proyecto', 'Estado': 'panel:estados_proyecto'}
+    con_datos = {'Fase': activos.exclude(fase='').count()}
+    return [{'nombre': n, 'con_datos': con_datos.get(n, activos.count()),
+             'opciones': reverse(rutas[n], args=[empresa.pk]) if n in rutas else ''} for n in campos.FIJOS]
+
+
+@superusuario_requerido
+def estados_proyecto(request, pk, fases=False):
+    """La lista de estados (o de fases) de la empresa: nombre, color, orden y qué cuenta como obra o concluido."""
+    empresa = get_object_or_404(Empresa, pk=pk)
+    lista = estados.FASES if fases else estados.ESTADOS
+    ruta = 'panel:fases_proyecto' if fases else 'panel:estados_proyecto'
+    uso = estados.en_uso(empresa, lista)
+    filas = None
+    if request.method == 'POST':
+        columnas = [request.POST.getlist(c) for c in ('clave', 'nombre', 'color', 'cuenta', 'orden')]
+        filas = [dict(zip(('clave', 'nombre', 'color', 'cuenta', 'orden'), v)) for v in zip(*columnas)]
+        quitar = set(request.POST.getlist('quitar'))
+        # Las filas «nuevas» sin nombre se ignoran; el orden es el número escrito (a igualdad, el de la pantalla).
+        validas = [f for f in filas if f['clave'] not in quitar and (f['clave'] or f['nombre'].strip())]
+        validas.sort(key=lambda f: int(f['orden']) if f['orden'].isdecimal() else 999)
+        errores = estados.guardar(empresa, validas, lista)
+        if not errores:
+            messages.success(request, f'{"Fases" if fases else "Estados"} de «{empresa.nombre}» guardad{"a" if fases else "o"}s.')
+            return redirect(ruta, pk=empresa.pk)
+        messages.error(request, 'No se guardó. ' + ' '.join(errores))
+        for f in filas:
+            f['quitar'] = f['clave'] in quitar
+    if filas is None:
+        filas = [{**e, 'orden': i} for i, e in enumerate(estados.lista_de(empresa, lista), 1)]
+        filas += [{'clave': '', 'nombre': '', 'color': 'gris', 'cuenta': '', 'orden': len(filas) + i} for i in (1, 2, 3)]
+    for f in filas:
+        f['usos'] = uso.get(f['clave'], 0) if f['clave'] else 0
+    return render(request, 'panel/estados_proyecto.html', {
+        'obj': empresa, 'filas': filas, 'largo': estados.LARGO_NOMBRE, 'es_fases': fases,
+        'colores': [(k, v[0]) for k, v in estados.COLORES.items()], 'cuentas': lista.cuenta})
 
 
 @superusuario_requerido

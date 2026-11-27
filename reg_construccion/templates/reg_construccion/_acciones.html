@@ -2,4 +2,9 @@
 {% if puede_concluir %}{% url 'reg_construccion:concluir' r.pk as u_concluir %}{% endif %}
 {% if request.user.is_superuser and not r.concluido %}{% url 'reg_construccion:eliminar' r.pk as u_eliminar %}{% endif %}
 {% url 'reg_construccion:pdf' r.pk as u_pdf %}
-{% include "reg_base/_acciones.html" with tg_url=u_concluir tg_on=r.concluido tg_titulo=r.concluido|yesno:"Visita concluida,Concluir visita" tg_sub=r.concluido|yesno:"Apágalo para reabrir,Pasa a solo lectura" tg_ayuda="Al concluir queda de solo lectura." tg_confirmar=r.concluido|yesno:"¿Reabrir la visita?,¿Concluir la visita? Quedará de solo lectura." pdf_url=u_pdf eliminar_url=u_eliminar eliminar_confirmar="¿Eliminar esta visita?" %}
+{# Los textos salen de la plantilla de pasos (`terminos`: reg_actividades/terminos.py). #}
+{% if r.concluido %}
+{% include "reg_base/_acciones.html" with tg_url=u_concluir tg_on=True tg_titulo=terminos.titulo_hecho tg_sub="Apágalo para reabrir" tg_ayuda=terminos.ayuda tg_confirmar=terminos.confirmar_reabrir pdf_url=u_pdf eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
+{% else %}
+{% include "reg_base/_acciones.html" with tg_url=u_concluir tg_on=False tg_titulo=terminos.titulo_accion tg_sub="Pasa a solo lectura" tg_ayuda=terminos.ayuda tg_confirmar=terminos.confirmar_accion pdf_url=u_pdf eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
+{% endif %}

@@ -1,6 +1,7 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from empresas.models import Contratista
 from proyectos.models import Proyecto, ProyectoUbicacion
@@ -102,9 +103,77 @@ class ActivarYListaTests(ConstruccionBase):
         self.assertIsNone(self.client.get(url).context['pagina'])
         get = lambda q: [v.proyecto.codigo for v in self.client.get(url, q).context['pagina']]
         self.assertEqual(get({'proyecto': self.t2.pk}), ['T2'])
-        self.assertEqual(get({'proyecto': self.t2.pk, 'obra': 'paralizado'}), ['T2'])
         self.assertEqual(get({'proyecto': self.t2.pk, 'estado': 'verde'}), ['T2'])
         self.assertEqual(get({'proyecto': self.t1.pk, 'estado': 'verde'}), [])
+
+
+class NuevoReporteDesdeLaListaTests(ConstruccionBase):
+    def test_el_boton_va_en_reportes_y_apunta_al_sitio_elegido(self):
+        self.crear_visita(fecha=date(2026, 3, 1))
+        ultima = self.crear_visita(fecha=date(2026, 4, 1))
+        self.crear_visita(self.t2, self.ito3)
+        url = '/tekon/registros/construccion/'
+        accion = f'{url}{ultima.pk}/nueva-visita/'
+        self.login(self.pmo)
+        self.assertNotContains(self.client.get(url), 'nueva-visita')          # sin sitio elegido no hay botón
+        html = self.client.get(url, {'proyecto': self.t1.pk}).content.decode()
+        self.assertEqual(html.count(f'action="{accion}"'), 1)                 # un solo control, de la última visita
+        self.assertEqual(html.count('nueva-visita'), 1)
+        self.assertIn('¿Crear un reporte para T1 con fecha de hoy?', html)
+        self.assertIn(f'>{self.t1.nombre}</span></h2>', html)                    # junto al código, el nombre
+
+
+class VolverALaListaTests(ConstruccionBase):
+    def test_al_volver_de_un_reporte_se_conservan_los_filtros(self):
+        v = self.crear_visita()
+        otro = self.crear_visita(self.t2, self.ito3)
+        self.login(self.pmo)
+        lista = '/tekon/registros/construccion/'
+        detalle = f'{lista}{v.pk}/'
+        self.assertEqual(self.client.get(detalle).context['url_lista'], lista)
+        self.client.get(lista, {'q': 'sur'})
+        self.assertEqual(self.client.get(detalle).context['url_lista'], lista + '?q=sur')
+        self.client.get(lista, {'proyecto': self.t1.pk, 'estado': 'rojo'})
+        self.assertEqual(self.client.get(detalle).context['url_lista'], f'{lista}?proyecto={self.t1.pk}&estado=rojo')
+        # Un reporte de otro sitio (se llegó por otro camino): vuelve a su sitio.
+        self.assertEqual(self.client.get(f'{lista}{otro.pk}/').context['url_lista'], f'{lista}?proyecto={self.t2.pk}')
+        self.client.get(lista)                                   # entrar por el menú limpia
+        self.assertEqual(self.client.get(detalle).context['url_lista'], lista)
+
+
+class ReporteConcluidoTests(ConstruccionBase):
+    def test_con_todo_lleno_no_figura_concluido_hasta_concluir_la_visita(self):
+        v = self.crear_visita()
+        self.login(self.pmo)
+
+        def lista():
+            return self.client.get('/tekon/registros/construccion/', {'proyecto': self.t1.pk}).content.decode()
+
+        RegConstruccion.objects.filter(pk=v.pk).update(completo=True)     # todos los pasos obligatorios llenos
+        html = lista()
+        self.assertNotIn('estado-toast-ok', html)
+        self.assertNotIn('fila-estado-ok', html)
+        RegConstruccion.objects.filter(pk=v.pk).update(concluido=True)
+        html = lista()
+        self.assertIn('estado-toast-ok', html)
+        self.assertIn('fila-estado-ok', html)
+
+
+class DiasDeObraTests(ConstruccionBase):
+    def dias(self, **filtro):
+        self.login(self.pmo)
+        sitios = self.client.get('/tekon/registros/construccion/', filtro).context['sitios']
+        return next(s['dias'] for s in sitios if s['proyecto__codigo'] == 'T2')
+
+    def test_cuenta_desde_la_primera_visita_y_se_detiene_al_concluir(self):
+        hoy = timezone.localdate()
+        for atras in (30, 10):
+            RegConstruccion.objects.create(empresa=self.a, proyecto=self.t2, user=self.ito3,
+                                           fecha=hoy - timedelta(days=atras))
+        Proyecto.objects.filter(pk=self.t2.pk).update(estado='EN_CURSO')
+        self.assertEqual(self.dias(), 30)
+        Proyecto.objects.filter(pk=self.t2.pk).update(estado='CONCLUIDO')
+        self.assertEqual(self.dias(), 20)
 
 
 class DetalleYDatosTests(ConstruccionBase):
@@ -143,17 +212,25 @@ class DetalleYDatosTests(ConstruccionBase):
         self.assertEqual((self.v.nombre_obra, self.v.revision, self.v.estado_obra, self.v.contratista, self.v.fecha),
                          ('', 2, 'PARALIZADO', self.c1, date(2026, 3, 5)))
 
+    def test_la_fase_de_la_obra_se_guarda_en_el_proyecto_y_se_conserva_si_no_viene(self):
+        self.login(self.ito1)
+        base = {'fecha': '2026-03-05', 'revision': 0, 'estado_obra': 'EN_CURSO'}
+        for envio, queda in (({'fase_obra': 'CONSTRUCCION'}, 'CONSTRUCCION'), ({}, 'CONSTRUCCION'), ({'fase_obra': ''}, '')):
+            self.client.post(self.url('datos'), {**base, **envio})
+            self.v.proyecto.refresh_from_db()
+            self.assertEqual(self.v.proyecto.fase, queda, envio)
+
     def test_no_acepta_contratista_de_otra_empresa_ni_estado_invalido(self):
         ajeno = Contratista.objects.create(empresa=self.b, nombre='X', codigo='X')
         self.login(self.ito1)
-        base = {'fecha': '2026-03-05', 'nombre_obra': 'x', 'revision': 0, 'estado_obra': 'CONSTRUCCION'}
+        base = {'fecha': '2026-03-05', 'nombre_obra': 'x', 'revision': 0, 'estado_obra': 'EN_CURSO'}
         self.client.post(self.url('datos'), {**base, 'contratista': ajeno.pk})
         self.client.post(self.url('datos'), {**base, 'estado_obra': 'inventado'})
         self.v.refresh_from_db()
         self.assertEqual((self.v.contratista, self.v.nombre_obra), (None, ''))
 
     def test_concluida_o_ajena_o_de_solo_lectura_no_se_edita(self):
-        datos = {'fecha': '2026-03-05', 'nombre_obra': 'hack', 'revision': 0, 'estado_obra': 'CONSTRUCCION'}
+        datos = {'fecha': '2026-03-05', 'nombre_obra': 'hack', 'revision': 0, 'estado_obra': 'EN_CURSO'}
         self.login(self.visita)
         self.assertEqual(self.client.post(self.url('datos'), datos).status_code, 403)
         self.login(self.ito2)

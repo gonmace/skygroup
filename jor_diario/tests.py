@@ -336,7 +336,7 @@ class AusenciasTests(JornadasBase):
         self.ir(self.dir, f'ausencias/{a.pk}/decidir/', {'decision': 'aprobar'})
         a.refresh_from_db()
         self.assertEqual((a.estado, a.decidida_por), ('aprobada', self.dir))
-        self.assertTrue(Notificacion.objects.filter(destinatario=self.emp, mensaje__contains='aprobada').exists())
+        self.assertTrue(Notificacion.objects.filter(destinatario=self.emp, mensaje__contains='aprobó tu solicitud').exists())
         self.assertEqual(self.ir(self.dir, f'ausencias/{a.pk}/decidir/', {'decision': 'rechazar'}).status_code, 404)
 
     def test_rechazo(self):

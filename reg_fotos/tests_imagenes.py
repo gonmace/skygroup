@@ -72,6 +72,16 @@ class AccesoTests(ImagenesBase):
         self.client.force_login(self.pmo)
         self.assertNotContains(self.client.get('/tekon/registros/'), 'href="/tekon/registros/imagenes/"')
 
+    def test_un_proyecto_sin_codigo_se_muestra_con_su_nombre(self):
+        type(self.p1).objects.filter(pk=self.p1.pk).update(codigo='', nombre='Obra sin código')
+        self.client.force_login(self.admin)
+        r = self.client.get('/tekon/registros/imagenes/')
+        self.assertContains(r, '>Obra sin código</span>', count=2)       # el pie de cada ficha
+        self.assertContains(r, 'data-info="Obra sin código · ', count=2)   # la foto ampliada
+        self.assertNotContains(r, 'Sin proyecto')
+        self.client.force_login(self.ito1)
+        self.assertContains(self.client.get(self.url()), '· Obra sin código ·')   # subtítulo de la galería
+
     def test_anonimo_va_al_login(self):
         self.assertEqual(self.client.get('/tekon/registros/imagenes/').status_code, 302)
 

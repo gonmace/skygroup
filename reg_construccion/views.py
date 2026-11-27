@@ -11,19 +11,26 @@ from reg_base.acceso import acceso_tipo
 from reg_base import acciones
 from reg_base.alcance import puede_escribir, registros_visibles
 from reg_base.estado import color_estado
+from reg_base.lista_sitios import (PLANTILLA, ListaSitios, completar_sitios, CAMPOS_SITIO, primera_fecha,
+                                  recordar_filtros, url_lista)
 
 from datetime import date
 
 from cuentas.capacidades import membresia_activa
 
 from reg_actividades.servicios import contexto_pasos
+from reg_actividades.terminos import terminos
 
 from .bloqueo import MENSAJE_POSTERIOR_CONCLUIDA, hay_posterior_concluida
 from .forms import ActivarConstruccionForm, DatosObraForm
-from .models import ESTADOS_OBRA, RegConstruccion
+from .models import RegConstruccion
 
 POR_PAGINA = 25
 ESTADOS = {'rojo': 3, 'amarillo': 1, 'verde': 2}
+FILTROS_LISTA = ('q', 'proyecto', 'estado', 'page')
+LISTA = 'reg_construccion:lista'
+CFG_LISTA = ListaSitios(titulo='Construcción', app='reg_construccion', ruta_activar='reg_construccion:activar',
+                        texto_activar='Activar registro', avance=True)
 
 
 def _acceso(*caps):
@@ -33,23 +40,22 @@ def _acceso(*caps):
 @_acceso()
 def lista(request):
     empresa, user = request.empresa, request.user
+    recordar_filtros(request, LISTA, FILTROS_LISTA)
     base = registros_visibles(user, empresa, RegConstruccion.objects.all())
     q = request.GET.get('q', '').strip()
     sitios_qs = base
     if q:
         sitios_qs = sitios_qs.filter(Q(proyecto__nombre__icontains=q) | Q(proyecto__codigo__icontains=q)
                                      | Q(nombre_obra__icontains=q))
-    sitios = list(sitios_qs.order_by().values('proyecto_id', 'proyecto__codigo', 'proyecto__nombre', 'proyecto__estado')
+    sitios = list(sitios_qs.order_by().values(*CAMPOS_SITIO)
                   .annotate(visitas=Count('id'), ultima=Max('fecha'),
+                            inicio=primera_fecha(base),
                             avance=Subquery(base.filter(proyecto_id=OuterRef('proyecto_id')).order_by('-fecha', '-id')
                                             .values('avance_pct')[:1]),
                             ultimo_id=Subquery(base.filter(proyecto_id=OuterRef('proyecto_id')).order_by('-fecha', '-id')
                                                .values('id')[:1]),
                             ).order_by('proyecto__codigo', 'proyecto__nombre'))
-    nombres_obra = dict(ESTADOS_OBRA)
-    for s in sitios:
-        s['estado_obra'] = s['proyecto__estado']
-        s['estado_obra_nombre'] = nombres_obra.get(s['estado_obra'], '—')
+    completar_sitios(sitios, empresa)
     try:
         sel = int(request.GET.get('proyecto', ''))
     except ValueError:
@@ -57,21 +63,21 @@ def lista(request):
     if sel is None and len(sitios) == 1:
         sel = sitios[0]['proyecto_id']
     estado = request.GET.get('estado', '')
-    estado_obra = request.GET.get('obra', '')
     pagina = None
     if sel is not None:
         qs = (base.with_estado().filter(proyecto_id=sel)
-              .select_related('proyecto', 'proyecto__tipo', 'user', 'contratista'))
+              .select_related('proyecto', 'proyecto__empresa', 'proyecto__tipo', 'user', 'contratista'))
         if estado in ESTADOS:
             qs = qs.filter(orden_estado=ESTADOS[estado])
-        if estado_obra in dict(ESTADOS_OBRA):
-            qs = qs.filter(proyecto__estado=estado_obra)
         pagina = Paginator(qs.order_by('-fecha', '-id'), POR_PAGINA).get_page(request.GET.get('page'))
         for r in pagina:
             r.color = color_estado(r)
-    return render(request, 'reg_construccion/lista.html', {
-        'pagina': pagina, 'q': q, 'estado': estado, 'estado_obra': estado_obra, 'estados_obra': ESTADOS_OBRA,
+            r.n_visita = r.numero_visita
+    return render(request, PLANTILLA, {
+        'cfg': CFG_LISTA,
+        'pagina': pagina, 'q': q, 'estado': estado,
         'sitios': sitios, 'sel': sel,
+        'sitio_sel': next((s for s in sitios if s['proyecto_id'] == sel), None),
         'puede_activar': tiene_capacidad(user, 'reg.activar', empresa),
         'puede_nueva': tiene_capacidad(user, 'reg.cargar_datos', empresa),
         'puede_editar_sitio': tiene_capacidad(user, 'proyectos.manage', empresa),
@@ -121,6 +127,7 @@ def detalle(request, pk):
     lat, lon = r.coordenadas
     escribe = puede_escribir(user, r)
     return render(request, 'reg_construccion/detalle.html', {
+        'url_lista': url_lista(request, LISTA, r.proyecto_id),
         'r': r, **_fotos_ctx(r), **contexto_pasos(request, r, 'construccion', escribe), 'lat': lat, 'lon': lon, 'puede_escribir': escribe,
         'form': _form_datos(user, empresa, r) if escribe else None,
         'puede_nueva': tiene_capacidad(user, 'reg.cargar_datos', empresa),
@@ -158,7 +165,8 @@ def datos(request, pk):
 def concluir(request, pk):
     r = acciones.obtener_registro(request, RegConstruccion, pk)
     concluido = acciones.alternar_concluido(request.user, r)
-    messages.success(request, 'Visita concluida.' if concluido else 'Visita reabierta.')
+    t = terminos(r, 'construccion')
+    messages.success(request, f'{t.Doc} {t.hecho if concluido else t.reabierto}.')
     return redirect('reg_construccion:detalle', pk=pk)
 
 
@@ -168,14 +176,16 @@ def eliminar(request, pk):
     acciones.exigir_superusuario(request.user)
     r = acciones.obtener_registro(request, RegConstruccion, pk)
     if r.concluido:
-        messages.error(request, 'Una visita concluida no se puede eliminar: reábrela primero.')
+        t = terminos(r, 'construccion')
+        messages.error(request, f'{t.Un} {t.doc} {t.hecho} no se puede eliminar: reábre{t.lo} primero.')
         return redirect('reg_construccion:detalle', pk=pk)
     if hay_posterior_concluida(r):
         messages.error(request, MENSAJE_POSTERIOR_CONCLUIDA)
         return redirect('reg_construccion:detalle', pk=pk)
+    t = terminos(r, 'construccion')
     r.soft_delete()
-    messages.success(request, 'Visita eliminada.')
-    return redirect('reg_construccion:lista')
+    messages.success(request, f'{t.Doc} {t.eliminado}.')
+    return redirect(url_lista(request, LISTA))
 
 
 def _form_datos(user, empresa, registro, post=None):

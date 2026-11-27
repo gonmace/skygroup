@@ -13,14 +13,18 @@
   <div class="contents">
     <input type="search" name="q" value="{{ q }}" placeholder="Nombre, código o ciudad" aria-label="Buscar" enterkeyhint="search" data-autobuscar="3" autocomplete="off" class="input input-bordered input-sm order-1 w-56 max-sm:hidden">
     {% if puede_gestionar %}
-    <a href="{% url 'proyectos:tipos' %}" class="btn btn-ghost btn-sm btn-compacto order-2 ml-auto px-2 sm:order-5" title="Tipos" aria-label="Tipos">{% include "components/icon.html" with name="tag" cls="size-4" %}<span class="hidden sm:inline">Tipos</span></a>
-    <a href="{% url 'proyectos:nuevo' %}" class="btn btn-primary btn-sm btn-compacto order-3 px-2 sm:order-6" title="Nuevo" aria-label="Nuevo">{% include "components/icon.html" with name="plus" cls="size-4" %}<span class="hidden sm:inline">Nuevo</span></a>
+    {% if usa.tipo %}<a href="{% url 'proyectos:tipos' %}" class="btn btn-ghost btn-sm btn-compacto order-2 ml-auto px-2 sm:order-5" title="{{ nombre_tipo }}" aria-label="{{ nombre_tipo }}">{% include "components/icon.html" with name="tag" cls="size-4" %}<span class="hidden sm:inline">{{ nombre_tipo }}</span></a>{% endif %}
+    <a href="{% url 'proyectos:nuevo' %}" class="btn btn-primary btn-sm btn-compacto order-3 px-2 sm:order-6{% if not usa.tipo %} ml-auto{% endif %}" title="Nuevo" aria-label="Nuevo">{% include "components/icon.html" with name="plus" cls="size-4" %}<span class="hidden sm:inline">Nuevo</span></a>
     {% endif %}
     {% if puede_importar %}
     <a href="{% url 'proyectos:importar' %}" class="btn btn-ghost btn-sm btn-compacto order-4 px-2 sm:order-7" title="Importar desde Excel" aria-label="Importar desde Excel">{% include "components/icon.html" with name="arrow-up" cls="size-4" %}<span class="hidden sm:inline">Importar</span></a>
     {% endif %}
   </div>
   <div class="contents">
+    <select name="fase" aria-label="Fase" data-autoenviar-select class="select select-bordered select-sm order-2 w-auto max-sm:hidden">
+      <option value="">Todas las fases</option>
+      {% for v, l in fases %}<option value="{{ v }}" {% if fase_sel == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
     <select name="estado" aria-label="Estado" data-autoenviar-select class="select select-bordered select-sm order-2 w-auto max-sm:hidden">
       <option value="">Todos los estados</option>
       {% for v, l in estados %}<option value="{{ v }}" {% if estado == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
@@ -61,7 +65,7 @@
 </section>
 {% else %}
 {% if botones_tipo %}
-<nav class="segmentado mb-2" aria-label="Filtrar por tipo">
+<nav class="segmentado mb-2" aria-label="Filtrar por {{ nombre_tipo|lower }}">
   {% for b in botones_tipo %}<a href="{{ b.url }}" {% if b.activo %}aria-current="true"{% endif %}>{{ b.nombre }} {{ b.n }}</a>{% endfor %}
 </nav>
 {% endif %}
@@ -72,11 +76,13 @@
     {% for p in pagina %}
     <li class="superficie p-3">
       <a class="block" href="{% url 'proyectos:detalle' p.pk %}">
-        <div class="flex items-baseline gap-2"><span class="shrink-0 font-mono text-xs text-base-content/60">{{ p.codigo|default:"—" }}</span><span class="min-w-0 truncate font-medium">{{ p.nombre }}</span></div>
+        <div class="flex items-baseline gap-2">{% if usa.codigo %}<span class="shrink-0 font-mono text-xs text-base-content/60">{{ p.codigo|default:"—" }}</span>{% endif %}<span class="min-w-0 truncate font-medium">{{ p.nombre }}</span></div>
         <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-          {% include "proyectos/_badge_estado.html" with estado=p.estado nombre=p.get_estado_display %}
-          {% include "proyectos/_badge_tipo.html" with tipo=p.tipo sin_tipo=termino_proyecto %}
-          <span class="text-sm text-base-content/70">{{ p.comuna|default:p.ciudad|default:"" }}</span>
+          {% if p.fase %}{% include "proyectos/_fase.html" with info=p.fase_info %}{% endif %}
+          {% include "proyectos/_badge_estado.html" with info=p.estado_info %}
+          {% if usa.tipo %}{% include "proyectos/_badge_tipo.html" with tipo=p.tipo sin_tipo=termino_proyecto %}{% endif %}
+          {% if usa.tipo_inversion and p.tipo_inversion %}<span class="text-sm text-base-content/70">{{ p.tipo_inversion }}</span>{% endif %}
+          {% if usa.ubicacion %}<span class="text-sm text-base-content/70">{{ p.comuna|default:p.ciudad|default:"" }}</span>{% endif %}
         </div>
       </a>
       <div class="mt-2 flex justify-end gap-1 border-t border-base-content/10 pt-2">
@@ -97,23 +103,25 @@
 </div>
 
 <div class="table-card hidden min-h-0 overflow-auto md:block">
-  <table class="table tabla-fija">
+  <table class="table tabla-fija [&_:is(th,td)]:px-2.5">
     <thead><tr>
       {% for c in columnas %}
-      <th {% if c.activa %}aria-sort="{% if c.desc %}descending{% else %}ascending{% endif %}"{% endif %}>
-        <a href="{{ c.url }}" class="inline-flex items-center gap-1 hover:text-base-content {% if c.activa %}text-base-content{% endif %}" title="Ordenar por {{ c.titulo|lower }}">{{ c.titulo }}<span aria-hidden="true" class="inline-flex {% if not c.activa %}opacity-30{% endif %}">{% if c.desc %}{% include "components/icon.html" with name="arrow-down" cls="size-3.5" %}{% else %}{% include "components/icon.html" with name="arrow-up" cls="size-3.5" %}{% endif %}</span></a>
+      <th class="align-bottom{% if c.clave == 'nombre' %} w-full{% endif %}" {% if c.activa %}aria-sort="{% if c.desc %}descending{% else %}ascending{% endif %}"{% endif %}>
+        <a href="{{ c.url }}" class="inline-flex items-center gap-1 hover:text-base-content {% if c.activa %}text-base-content{% endif %}" title="Ordenar por {{ c.titulo|lower }}"><span class="whitespace-nowrap leading-tight">{% for l in c.lineas %}{% if not forloop.first %}<br>{% endif %}{{ l }}{% endfor %}</span><span aria-hidden="true" class="inline-flex {% if not c.activa %}opacity-30{% endif %}">{% if c.desc %}{% include "components/icon.html" with name="arrow-down" cls="size-3.5" %}{% else %}{% include "components/icon.html" with name="arrow-up" cls="size-3.5" %}{% endif %}</span></a>
       </th>
       {% endfor %}
       <th class="w-0"><span class="sr-only">Acciones</span></th>
     </tr></thead>
     <tbody>
     {% for p in pagina %}
-      <tr data-href="{% url 'proyectos:detalle' p.pk %}" class="hover cursor-pointer{% if p.tipo %} fila-tipo badge-tipo-{{ p.tipo.color_idx }}{% endif %}">
-        <td class="whitespace-nowrap font-mono text-sm"><a class="link" href="{% url 'proyectos:detalle' p.pk %}">{{ p.codigo }}</a></td>
+      <tr data-href="{% url 'proyectos:detalle' p.pk %}" class="hover cursor-pointer{% if usa.tipo and p.tipo %} fila-tipo badge-tipo-{{ p.tipo.color_idx }}{% endif %}">
+        {% if usa.codigo %}<td class="whitespace-nowrap font-mono text-[0.6875rem]">{% if p.codigo %}<a class="link" href="{% url 'proyectos:detalle' p.pk %}">{{ p.codigo }}</a>{% else %}<span class="text-base-content/50">—</span>{% endif %}</td>{% endif %}
         <td>{{ p.nombre }}</td>
-        <td>{% include "proyectos/_badge_tipo.html" with tipo=p.tipo sin_tipo=termino_proyecto %}</td>
-        <td class="text-sm text-base-content/70">{{ p.comuna|default:p.ciudad|default:"—" }}</td>
-        <td>{% include "proyectos/_badge_estado.html" with estado=p.estado nombre=p.get_estado_display %}</td>
+        {% if usa.tipo %}<td>{% include "proyectos/_badge_tipo.html" with tipo=p.tipo sin_tipo=termino_proyecto %}</td>{% endif %}
+        {% if usa.tipo_inversion %}<td class="text-sm">{{ p.tipo_inversion|default:"—" }}</td>{% endif %}
+        {% if usa.ubicacion %}<td class="text-sm text-base-content/70">{{ p.comuna|default:p.ciudad|default:"—" }}</td>{% endif %}
+        <td>{% include "proyectos/_fase.html" with info=p.fase_info %}</td>
+        <td class="whitespace-nowrap">{% include "proyectos/_badge_estado.html" with info=p.estado_info %}</td>
         <td class="whitespace-nowrap text-right">
           {% if p.tiene_ubicacion %}<a href="?{{ qs_filtros }}{% if qs_filtros %}&amp;{% endif %}vista=mapa&amp;ubicar={{ p.pk }}" class="btn-icono icono-ver" title="Ubicar en el mapa" aria-label="Ubicar en el mapa">{% include "components/icon.html" with name="map-pin" cls="size-5" %}</a>{% endif %}
           <a href="{% url 'proyectos:detalle' p.pk %}" class="btn-icono icono-ver" title="Ver" aria-label="Ver">{% include "components/icon.html" with name="eye" cls="size-5" %}</a>
@@ -126,7 +134,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="6" class="py-8 text-center text-base-content/60">No hay {{ termino_proyectos|lower }}{% if q or estado %} con esos filtros{% endif %}.</td></tr>
+      <tr><td colspan="{{ n_columnas }}" class="py-8 text-center text-base-content/60">No hay {{ termino_proyectos|lower }}{% if q or estado %} con esos filtros{% endif %}.</td></tr>
     {% endfor %}
     </tbody>
   </table>

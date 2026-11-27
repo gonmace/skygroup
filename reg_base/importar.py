@@ -19,9 +19,10 @@ from django.utils.dateparse import parse_date, parse_datetime
 from proyectos.models import Proyecto
 
 FUENTE = 'reg'
-# Estados de obra del sistema legacy → estado del proyecto.
-ESTADO_OBRA_LEGACY = {'construccion': 'CONSTRUCCION', 'paralizado': 'PARALIZADO',
-                      'cancelado': 'CANCELADO', 'concluido': 'CONCLUIDO'}
+# Estados de obra del sistema legacy → estado y fase del proyecto.
+OBRA_LEGACY = {'estado': 'EN_CURSO', 'fase': 'CONSTRUCCION'}   # el sistema de origen es de obras
+ESTADO_OBRA_LEGACY = {'construccion': OBRA_LEGACY, 'paralizado': {'estado': 'PARALIZADO'},
+                      'cancelado': {'estado': 'CANCELADO'}, 'concluido': {'estado': 'CONCLUIDO'}}
 
 # Rol de skygroup según el `user_type` original: (nombre del RolEmpresa, rol base si hay que crearlo).
 ROLES = {
@@ -276,6 +277,7 @@ class Importador:
                     codigo = f"{codigo[:34]}-{s['id']}"
                     self.aviso(f'Código duplicado en «{s["name"]}»: se usó {codigo}.')
                 p = Proyecto.objects.create(
+                    **OBRA_LEGACY,
                     empresa=self.empresa, nombre=s['name'][:160], codigo=codigo,
                     codigo_operador=(s.get('operator_id') or '')[:60], tipo=tipos.get((s.get('tipo_sitio') or '').upper()),
                     region=(s.get('region') or '')[:80], comuna=(s.get('comuna') or '')[:80], descripcion=s.get('tipo_estructura') or '',
@@ -409,8 +411,7 @@ class Importador:
                                       nombre_obra=(f.get('proyecto') or '')[:120], descripcion=(f.get('descripcion') or '')[:255],
                                       revision=f.get('revision') or 0)
                         if f.get('estado_obra') in ESTADO_OBRA_LEGACY:   # el estado de la obra vive ahora en el proyecto
-                            campos_estado = ESTADO_OBRA_LEGACY[f['estado_obra']]
-                            Proyecto.objects.filter(pk=campos['proyecto'].pk).update(estado=campos_estado)
+                            Proyecto.objects.filter(pk=campos['proyecto'].pk).update(**ESTADO_OBRA_LEGACY[f['estado_obra']])
                     r = modelo(**campos)
                     try:
                         with transaction.atomic():

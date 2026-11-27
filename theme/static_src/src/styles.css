@@ -403,12 +403,12 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
   transition: background-color .15s, color .15s, box-shadow .15s;
 }
 .segmentado > *:hover { color: var(--mod-ink, var(--color-base-content)); }
-.segmentado > :is([aria-current], [aria-pressed="true"]) {
+.segmentado > :is([aria-current], [aria-pressed="true"], :has(> input:checked)) {
   /* La opción activa, como el botón «Abrir»: pastel del módulo, texto de su color y contorno fino. */
   background: var(--mod-soft, color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100))); color: var(--mod-ink, var(--p-text)); font-weight: 600;
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--mod-ink, var(--p-text)) 45%, transparent);
 }
-.segmentado > :focus-visible { outline: 2px solid var(--mod-ink, var(--color-primary)); outline-offset: -2px; }
+.segmentado > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--mod-ink, var(--color-primary)); outline-offset: -2px; }
 /* Sobre el mapa de Leaflet: fondo semitransparente para que se lea. */
 .leaflet-control.segmentado {
   background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
@@ -465,6 +465,27 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 
 /* Registros · pasos como app móvil: título a la izquierda, primer botón en una columna central unida por una línea
    vertical y el resto de botones a la derecha (≥ 56 px, táctiles). El color del botón indica el estado. */
+/* Elección de 2–4 opciones dentro de un formulario de paso: botones a la vista, 2 por fila. La elegida = pastel + tinta
+   + contorno del color del módulo, con check (nunca solo color). */
+.opciones-campo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.opciones-campo > label { display: flex; cursor: pointer; }
+.opciones-campo span { display: flex; flex: 1; align-items: center; justify-content: center; gap: .375rem; min-height: 2.75rem; padding: .375rem .625rem;
+  border-radius: .75rem; text-align: center; font-size: .875rem; line-height: 1.2; box-shadow: 0 0 0 1px color-mix(in oklab, var(--mod-line, var(--color-base-content)) 60%, transparent); }
+.opciones-campo span > svg { display: none; flex: none; }
+.opciones-campo input:checked + span { font-weight: 600; background: var(--mod-soft, color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100)));
+  color: var(--mod-ink, var(--p-text)); box-shadow: 0 0 0 1.5px var(--mod-ink, var(--p-text)); }
+.opciones-campo input:checked + span > svg { display: block; }
+.opciones-campo input:focus-visible + span { outline: 2px solid var(--mod-ink, var(--p-text)); outline-offset: 2px; }
+.opciones-campo input:disabled + span, .opciones-campo > label:has(input:disabled) { cursor: default; }
+/* Enlace a Google Maps con la apariencia de Google (blanco, contorno gris, texto azul): no toma el color del módulo. */
+.btn-gmaps { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3rem; padding: .5rem 1rem;
+  border-radius: 9999px; font-size: 1rem; font-weight: 500; color: #1a73e8; background: #fff; border: 1px solid #dadce0;
+  box-shadow: 0 1px 2px rgb(60 64 67 / .18); transition: background-color .15s, box-shadow .15s; }
+.btn-gmaps.hidden { display: none; }
+.btn-gmaps:hover { background: #f6fafe; box-shadow: 0 1px 3px rgb(60 64 67 / .3), 0 4px 8px 3px rgb(60 64 67 / .1); }
+.btn-gmaps:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+[data-theme="dark"] .btn-gmaps { color: #8ab4f8; background: #202124; border-color: #5f6368; }
+[data-theme="dark"] .btn-gmaps:hover { background: #2d2f33; }
 .paso-linea { list-style: none; margin: 0; padding: 0; }
 /* Formularios de los pasos en el celular: 16 px evita el zoom de iOS al enfocar y 48 px es un blanco táctil cómodo */
 @media (max-width: 40rem) {
@@ -476,6 +497,53 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 /* Antes «botón tecla» con relieve; ahora es un botón estándar. Se conserva solo el comportamiento táctil (sin retardo de doble toque
    ni resaltado del navegador), útil en el celular. */
 .btn-tactil { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+/* Componente opcional y sin datos: el mismo patrón que los botones de estado (pastel + contorno de 1 px), en gris. */
+.btn.tactil-fijo { --c-ink: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+  --btn-bg: color-mix(in oklab, var(--color-base-content) 7%, var(--color-base-100)); --btn-fg: var(--c-ink);
+  background-color: var(--btn-bg); color: var(--c-ink);
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 35%, transparent); box-shadow: none; }
+@media (hover: hover) {
+  .btn.tactil-fijo:hover { background-color: var(--color-base-content); border-color: var(--color-base-content); color: var(--color-base-100); }
+}
+/* Botones circulares de los pasos de un registro (todos sus estados): aspecto de pulsador. Un canto más oscuro debajo, brillo arriba
+   y, al presionar, el botón baja hasta el canto. `:not(#_)` solo sube la especificidad sobre las reglas de color de `.btn`. */
+.btn.btn-circle.btn-tactil:not(#_) {
+  --canto: 5px; --color-canto: color-mix(in oklab, var(--c-ink) 85%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--c-ink) 75%, transparent);
+  /* Cara convexa: reflejo arriba, sombra hacia el borde inferior y biseles interiores. */
+  background-image: radial-gradient(ellipse 75% 50% at 50% 14%, rgb(255 255 255 / .5), rgb(255 255 255 / 0) 100%),
+    linear-gradient(to bottom, rgb(255 255 255 / .12), rgb(255 255 255 / 0) 50%, rgb(0 0 0 / .13));
+  box-shadow: inset 0 2px 1px rgb(255 255 255 / .75), inset 0 -3px 4px rgb(0 0 0 / .14),
+    0 var(--canto) 0 var(--color-canto), 0 calc(var(--canto) + 4px) 10px rgb(0 0 0 / .28);
+  transition: transform .1s ease, box-shadow .1s ease, background-color .2s, color .2s, border-color .2s;
+}
+.btn.btn-circle.btn-tactil:not(#_):active { --canto: 1px; transform: translateY(3px); }
+.btn.btn-circle.btn-tactil:not(#_):focus-visible { outline: 2px solid var(--c-ink); outline-offset: 3px; }
+/* Colores de la cara de los botones de paso: los comparten el botón y su punto en la leyenda (`.punto-paso-*`). */
+:root, [data-theme] { --paso-verde: color-mix(in oklab, #22c55e 70%, white); --paso-ambar: color-mix(in oklab, #fbbf24 85%, white); --paso-rojo: color-mix(in oklab, #ef4444 65%, white); --paso-gris: color-mix(in oklab, var(--color-base-content) 18%, var(--color-base-100)); }
+[data-theme="dark"] { --paso-verde: color-mix(in oklab, #16a34a 80%, black); --paso-ambar: color-mix(in oklab, #d97706 80%, black); --paso-rojo: color-mix(in oklab, #dc2626 85%, black); }
+.punto-paso-verde { background-color: var(--paso-verde); }
+.punto-paso-ambar { background-color: var(--paso-ambar); }
+.punto-paso-rojo { background-color: var(--paso-rojo); }
+.punto-paso-gris { background-color: var(--paso-gris); }
+/* Colores más vivos que en el resto de botones (se miran en obra, a pleno sol): cara más saturada e icono más oscuro. */
+.btn.btn-circle.btn-tactil.btn-success:not(#_) { --c-soft: var(--paso-verde); --c-ink: color-mix(in oklab, #16a34a 45%, black); }
+.btn.btn-circle.btn-tactil.btn-warning:not(#_) { --c-soft: var(--paso-ambar); --c-ink: color-mix(in oklab, #d97706 50%, black); }
+.btn.btn-circle.btn-tactil.btn-error:not(#_) { --c-soft: var(--paso-rojo); --c-ink: color-mix(in oklab, #dc2626 40%, black); }
+.btn.btn-circle.btn-tactil.tactil-fijo:not(#_) { --c-ink: color-mix(in oklab, var(--color-base-content) 85%, var(--color-base-100));
+  --btn-bg: var(--paso-gris); }
+[data-theme="dark"] .btn.btn-circle.btn-tactil:is(.btn-success, .btn-warning, .btn-error):not(#_) { --c-ink: white; }
+[data-theme="dark"] .btn.btn-circle.btn-tactil.btn-success:not(#_) { --c-soft: var(--paso-verde); }
+[data-theme="dark"] .btn.btn-circle.btn-tactil.btn-warning:not(#_) { --c-soft: var(--paso-ambar); }
+[data-theme="dark"] .btn.btn-circle.btn-tactil.btn-error:not(#_) { --c-soft: var(--paso-rojo); }
+[data-theme="dark"] .btn.btn-circle.btn-tactil:not(#_) {
+  --color-canto: color-mix(in oklab, var(--c-soft, var(--btn-bg)) 55%, black);
+  border-color: rgb(255 255 255 / .25);
+  background-image: radial-gradient(ellipse 75% 50% at 50% 14%, rgb(255 255 255 / .22), rgb(255 255 255 / 0) 100%),
+    linear-gradient(to bottom, rgb(255 255 255 / .08), rgb(255 255 255 / 0) 50%, rgb(0 0 0 / .25));
+  box-shadow: inset 0 2px 1px rgb(255 255 255 / .18), inset 0 -3px 4px rgb(0 0 0 / .3),
+    0 var(--canto) 0 var(--color-canto), 0 calc(var(--canto) + 4px) 11px rgb(0 0 0 / .55);
+}
 /* Interruptor apagado en oscuro: pista transparente con borde y perilla gris (no una píldora blanca) */
 [data-theme="dark"] .toggle:not(:checked) { color: color-mix(in oklab, white 55%, transparent); background-color: transparent; }
 /* «Concluido» y similares: el interruptor encendido es verde (la regla general de .toggle:checked lo pinta de azul) */
@@ -549,17 +617,22 @@ li:is(.row-concluido, .row-parcial, .row-vacio) {
 .toggle { --input-color: color-mix(in oklab, var(--color-base-content) 45%, transparent); box-shadow: none;
   background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
   border-color: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
-.toggle:before { box-shadow: 0 1px 2px rgb(0 0 0 / .25); border-radius: 9999px; }
+/* Movimiento suave: la perilla se desliza y frena al llegar, y pista, contorno y color cambian al mismo ritmo (no de golpe).
+   `prefers-reduced-motion` ya lo anula arriba. */
+.toggle { --giro: .6s cubic-bezier(.45, .05, .25, 1);   /* arranca y frena con suavidad */
+  transition: grid-template-columns var(--giro), background-color var(--giro), border-color var(--giro), color var(--giro); }
+.toggle:before { box-shadow: 0 1px 2px rgb(0 0 0 / .25); border-radius: 9999px;
+  transition: background-color var(--giro), translate var(--giro), inset-inline-start var(--giro); }
 .toggle { border-radius: 9999px; }
 .toggle:is(:checked, [aria-checked="true"], :has(> input:checked)) {
   --input-color: var(--color-success);
   background-color: color-mix(in oklab, var(--color-success) 14%, var(--color-base-100));
   border-color: color-mix(in oklab, var(--color-success) 55%, transparent); color: var(--color-success); }
 .toggle:after { content: ""; grid-row-start: 1; grid-column-start: 2; place-self: center; width: 52%; height: 52%; z-index: 2; pointer-events: none;
-  background: #fff; opacity: 0; transition: opacity .15s;
+  background: #fff; opacity: 0; transition: opacity .3s ease;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
-.toggle:is(:checked, [aria-checked="true"], :has(> input:checked)):after { opacity: 1; }
+.toggle:is(:checked, [aria-checked="true"], :has(> input:checked)):after { opacity: 1; transition-delay: .25s; }   /* el check aparece al ir llegando */
 .toggle:focus-visible, .toggle:has(:focus-visible) { outline: 2px solid var(--mod-ink, var(--p-text)); outline-offset: 2px; }
 
 /* Casillas y botones de opción: contorno fino del módulo; marcados, tinta del módulo. */
@@ -583,6 +656,21 @@ li:is(.row-concluido, .row-parcial, .row-vacio) {
 
 /* Botón de icono suelto (acciones de fila): cuadrado de 34 px, sin fondo ni contorno; con tinte al pasar el cursor.
    Color por significado: .icono-ver (azul), .icono-editar (turquesa), .icono-ok (verde), .icono-peligro (rojo intenso). */
+/* Fila en forma de tarjeta dentro de una tarjeta de registro (hallazgos, revisiones, visitas): 12 px y contorno del módulo.
+   Con `.fila-estado-*` lleva además la franja de estado; `.reg-fila-actual` marca la que se está viendo. */
+.reg-fila { --borde: color-mix(in oklab, var(--mod-line, var(--color-base-content)) 55%, transparent); display: flex; align-items: center; gap: .75rem;
+  min-width: 0; min-height: 3.25rem; padding: .625rem .75rem; border-radius: .75rem; background: var(--color-base-100);
+  box-shadow: inset 0 0 0 1px var(--borde); transition: background-color .15s; }
+.reg-fila.fila-estado { padding-left: 1rem; box-shadow: inset 4px 0 0 var(--e), inset 0 0 0 1px var(--borde); }
+a.reg-fila:hover { background: color-mix(in oklab, var(--mod-soft, var(--color-base-200)) 40%, var(--color-base-100)); }
+a.reg-fila:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); outline-offset: 2px; }
+.reg-fila-actual { --borde: color-mix(in oklab, var(--mod-ink, var(--p-text)) 45%, transparent);
+  background: color-mix(in oklab, var(--mod-soft, var(--color-base-200)) 55%, var(--color-base-100)); }
+/* Estado vacío de una tarjeta de registro. */
+.reg-vacio { display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: 1.25rem 1rem; text-align: center; border-radius: .75rem;
+  font-size: .875rem; color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+  border: 1px dashed color-mix(in oklab, var(--mod-line, var(--color-base-content)) 70%, transparent); }
+
 .btn-icono { display: inline-grid; place-items: center; flex: none; width: 2.125rem; height: 2.125rem; padding: 0; border: 0; border-radius: .75rem; cursor: pointer;
   background: transparent; color: color-mix(in oklab, var(--color-base-content) 62%, transparent); transition: background-color .15s, color .15s; }
 .btn-icono:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
@@ -590,6 +678,48 @@ li:is(.row-concluido, .row-parcial, .row-vacio) {
 .btn-icono:disabled, .btn-icono.disabled { opacity: .35; pointer-events: none; }
 .icono-ver { color: var(--ver); } .icono-editar { color: var(--edit); } .icono-ok { color: var(--color-success); } .icono-peligro { color: var(--color-error); }
 @media (pointer: coarse) { .btn-icono { width: 2.75rem; height: 2.75rem; } }
+
+/* Widget «Lista» de los pasos. Cada elemento es UNA ficha-campo de una línea (crece con lo escrito). Mientras se escribe
+   solo queda el micrófono; fuera de la escritura, subir, bajar y quitar. */
+.reg-lista-item { display: flex; align-items: center; border-radius: .75rem;
+  border: 1px solid color-mix(in oklab, var(--mod-line, var(--color-base-content)) 60%, transparent);
+  background: color-mix(in oklab, var(--color-base-content) 4%, transparent); }
+.reg-lista-item:focus-within { background: var(--color-base-100); border-color: var(--mod-ink, var(--p-text));
+  outline: 3px solid color-mix(in oklab, var(--mod-ink, var(--p-text)) 25%, transparent); outline-offset: 0; }
+.reg-lista-texto { flex: 1; min-width: 0; }
+.reg-lista-texto textarea { display: block; width: 100%; min-height: 2.75rem; resize: none; overflow: hidden; field-sizing: content;
+  border: 0; background: transparent; box-shadow: none; outline: 0; padding: .625rem; font-size: 1rem; line-height: 1.5rem; color: inherit; }
+.reg-lista-texto textarea:focus { outline: 0; box-shadow: none; }
+/* Lista de textos: campos de varias líneas; los botones de la fila van en columna para dejar ancho al texto. */
+.reg-lista-multi .reg-lista-item { align-items: flex-start; }
+.reg-lista-multi .reg-lista-texto textarea { min-height: 8.5rem; }
+.reg-lista-multi .reg-lista-acciones { flex-direction: column; }
+.reg-lista-multi .reg-lista-quitar { margin-left: 0; }
+.reg-lista-multi [data-reg-lista-filas] > li:only-child [data-reg-lista-quitar] { display: none; }   /* como en Hallazgos */
+.reg-lista-multi .reg-lista-num { margin-top: .625rem; }
+.reg-lista-num { flex: none; display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; margin-left: .5rem; padding: 0 .25rem;
+  border-radius: 9999px; font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--mod-ink, var(--p-text));
+  background: color-mix(in oklab, var(--mod-ink, var(--p-text)) 12%, var(--color-base-100)); }
+.reg-lista-num + .reg-lista-texto textarea { padding-left: .5rem; }
+.reg-lista-acciones { flex: none; display: flex; align-items: center; }
+.reg-lista-quitar { margin-left: .25rem; }   /* separado de las flechas: evita borrar por error con el dedo */
+[data-reg-lista-filas] > li:only-child :is([data-reg-lista-subir], [data-reg-lista-bajar]) { display: none; }
+/* Hallazgos: una sola fila sin guardar no es un hallazgo todavía; no hay nada que borrar. */
+[data-hallazgos-filas] > li:only-child:not([data-id]) [data-hallazgo-quitar] { display: none; }
+/* Escribiendo (o dictando): solo el micrófono. Sin dictado en el navegador, ningún icono. */
+.reg-lista-acciones .dictado-en-linea { display: none; }
+.reg-lista-item:has(textarea:focus, .dictado-en-linea:focus, .dictado-activo) .reg-lista-acciones > :not(.dictado-en-linea) { display: none; }
+.reg-lista-item:has(textarea:focus, .dictado-en-linea:focus, .dictado-activo) .reg-lista-acciones .dictado-en-linea { display: inline-grid; }
+/* En la lista de textos el micrófono se ve siempre (en la lista simple, solo al escribir). */
+.reg-lista-multi .reg-lista-item .reg-lista-acciones .dictado-en-linea { display: inline-grid; }
+.btn-icono.dictado-activo { color: var(--color-primary); }
+/* Táctil: botones angostos pero con 44 px de alto, para dejar ancho al texto. */
+@media (pointer: coarse) {
+  .reg-lista-acciones .btn-icono { width: 2.25rem; }
+  .reg-lista-acciones .dictado-en-linea { width: 2.75rem; }
+}
+/* En el celular las tarjetas del paso usan menos margen interior: más ancho para escribir. */
+@media (max-width: 39.99rem) { .reg-paso .card-body { padding: .875rem .625rem; } }
 
 /* Aviso (toast): superficie con un 9 % del color del estado, contorno 1 px, icono en ficha, título + detalle, acción opcional,
    cierre con icono y barra de tiempo que se detiene al pasar el cursor. La región es `.toast.toast-top.toast-end` (daisyUI). */
@@ -614,6 +744,20 @@ li:is(.row-concluido, .row-parcial, .row-vacio) {
 .aviso-confirmar .aviso__fila { display: flex; gap: .75rem; align-items: flex-start; }
 .aviso-confirmar .aviso__botones { display: flex; justify-content: flex-end; gap: .5rem; }
 @keyframes aviso-entra { from { opacity: 0; transform: translateX(24px); } }
+/* Estado discreto en listas, con los colores de los toast: superficie al 9 % y contorno al 45 % del color. */
+.estado-toast { --c: var(--color-success); display: inline-flex; align-items: center; justify-content: center; gap: .375rem; padding: .25rem .5rem;
+  border-radius: .75rem; font-size: .75rem; line-height: 1; white-space: nowrap;
+  background: color-mix(in oklab, var(--c) 9%, var(--color-base-100)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--c) 45%, transparent);
+  color: color-mix(in oklab, var(--c) 45%, var(--color-base-content)); }
+.estado-toast > svg { color: var(--c); flex: none; }
+.estado-toast-ok { --c: var(--color-success); } .estado-toast-aviso { --c: var(--color-warning); } .estado-toast-error { --c: var(--color-error); }
+.estado-toast-apilado { flex-direction: column; gap: .125rem; min-width: 4.25rem; padding: .1875rem .375rem; border-radius: .625rem; font-size: .6875rem; line-height: 1.05; }
+/* Mismo estilo para las fases: un tono por cada color que puede elegir la empresa (ver proyectos.estados.COLORES). */
+.estado-toast-c-gris { --c: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+.estado-toast-c-celeste { --c: var(--color-info); } .estado-toast-c-ambar { --c: var(--color-warning); }
+.estado-toast-c-verde { --c: var(--color-success); } .estado-toast-c-rojo { --c: var(--color-error); }
+.estado-toast-c-azul { --c: #2563eb; } .estado-toast-c-violeta { --c: #7c3aed; }
+[data-theme="dark"] .estado-toast-c-azul { --c: #60a5fa; } [data-theme="dark"] .estado-toast-c-violeta { --c: #a78bfa; }
 @keyframes aviso-barra { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .aviso { animation: none; } .aviso[data-ms]::after { animation: none; display: none; } }
 
@@ -640,6 +784,23 @@ li:is(.row-concluido, .row-parcial, .row-vacio) {
 .foto-galeria:hover { transform: translateY(-2px); box-shadow: var(--elev-2); }
 .foto-galeria .foto-marco { position: relative; aspect-ratio: 4 / 3; overflow: hidden; }
 .foto-chat { display: block; max-width: 13.75rem; overflow: hidden; border-radius: .75rem; box-shadow: 0 0 0 1px color-mix(in oklab, var(--mod-ink, var(--color-base-content)) 35%, transparent); }
+/* Galería ordenable: número de posición y estados mientras se mueve. */
+.foto-galeria .foto-numero { position: absolute; top: .5rem; left: .5rem; display: grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding: 0 .35rem;
+  border-radius: 9999px; font-size: .8125rem; font-weight: 700; color: #fff; background: rgb(0 0 0 / .65); pointer-events: none; }
+.fotos-ordenables [data-foto-asa] { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.foto-galeria.foto-elegida { box-shadow: 0 0 0 2px var(--mod-ink, var(--p-text)), 0 18px 32px -12px rgb(0 0 0 / .45); }
+.foto-galeria.foto-elegida [data-foto-asa] { cursor: grabbing; }
+/* La copia que sigue al cursor no debe llevar la transición ni el «levantar» de la tarjeta: se quedaría atrás. */
+.foto-galeria.sortable-fallback { transition: none !important; cursor: grabbing; }
+.foto-galeria.sortable-fallback img { transition: none; transform: none; }
+/* El hueco donde caerá la foto. */
+.foto-galeria.foto-hueco { background: color-mix(in oklab, var(--mod-ink, var(--p-text)) 10%, var(--color-base-100)); box-shadow: none; outline: 2px dashed var(--mod-ink, var(--p-text)); outline-offset: -2px; }
+.foto-galeria.foto-hueco > * { visibility: hidden; }
+/* Pie compacto de la foto: fecha y GPS sobre la imagen, descripción en una línea baja y botones pequeños. */
+.foto-galeria .foto-datos { position: absolute; top: .5rem; right: .5rem; display: inline-flex; align-items: center; gap: .25rem; max-width: calc(100% - 3rem);
+  padding: .1875rem .4rem; border-radius: 9999px; font-size: .625rem; line-height: 1.2; white-space: nowrap; color: #fff; background: rgb(0 0 0 / .55); pointer-events: none; }
+.input.foto-desc { height: 2.125rem; min-height: 2.125rem; padding-inline: .625rem; }
+.btn-icono.foto-btn { width: 2.25rem; height: 2rem; }     /* algo más bajos que en las tablas, también en táctil: 4 filas caben en la tarjeta */
 @media (prefers-reduced-motion: reduce) { .foto-mini.cargando { animation: none; } .foto-mini:hover > img, .foto-galeria:hover img, .foto-galeria:hover { transform: none; } }
 
 /* Fila de tabla con estado: franja izquierda de 4 px + fondo al 6 % + línea teñida (acompañar siempre con insignia de icono y texto). */
@@ -648,6 +809,11 @@ li:is(.row-concluido, .row-parcial, .row-vacio) {
 .table tbody tr.fila-estado > td { background: color-mix(in oklab, var(--e) 6%, var(--color-base-100)); border-top-color: color-mix(in oklab, var(--e) 18%, transparent); }
 .table tbody tr.fila-estado > td:first-child { box-shadow: inset 4px 0 0 var(--e); }
 .table tbody tr.fila-estado:hover > td { background: color-mix(in oklab, var(--e) 12%, var(--color-base-100)); }
+/* Variante sobria (listas largas): solo la franja; sin tinte ni línea teñida. */
+/* La misma franja en una tarjeta (celular); el color lo fija `.fila-estado-ok / -parcial / -vacio`. */
+.tarjeta-franja { box-shadow: inset 4px 0 0 var(--e), var(--elev-1); }
+.table tbody tr.fila-estado-sobria > td { background: var(--color-base-100); border-top-color: color-mix(in oklab, var(--color-base-content) 8%, transparent); }
+.table tbody tr.fila-estado-sobria:hover > td { background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100)); }
 
 /* Progreso de la IA: capa en la capa superior del navegador (popover) para quedar al centro de la pantalla y por encima de cualquier modal.
    Órbitas que giran según el % (--giro) y anillo de avance. Componente: templates/components/progreso.html. */

@@ -14,7 +14,7 @@ from apu_catalogo.acceso import acceso_apu, es_admin_o_super
 from apu_catalogo.models import ItemModelo, PerfilCalculo, PlantillaAPU, ProyectoAPU
 from core.n8n import N8NError
 from cuentas.capacidades import tiene_capacidad
-from proyectos.models import Proyecto
+from proyectos.models import AsignacionProyecto, Proyecto
 
 from . import asistente, creditos, ia
 from .asistente import Conflicto, ErrorPaso
@@ -45,11 +45,11 @@ def _habilitados(empresa):
 
 
 def _puede_con(request, borrador):
-    """Quien lo creó, el equipo del proyecto y los administradores."""
+    """Quien lo creó, las personas asignadas al proyecto y los administradores."""
     user = request.user
     if borrador.creado_por_id == user.pk or es_admin_o_super(user, request.empresa):
         return True
-    return borrador.proyecto.equipo.filter(user=user, activa=True).exists()
+    return AsignacionProyecto.objects.vigentes().de_usuario(user).filter(proyecto=borrador.proyecto).exists()
 
 
 def _borrador(request, pk, editable=True):
@@ -507,7 +507,8 @@ def pendientes(request):
     qs = APUBorrador.objects.filter(empresa=request.empresa, eliminado=False, guardado=False).select_related(
         'proyecto', 'creado_por')
     if not es_admin_o_super(request.user, request.empresa):
-        qs = qs.filter(Q(creado_por=request.user) | Q(proyecto__equipo__user=request.user, proyecto__equipo__activa=True)).distinct()
+        asignados = AsignacionProyecto.objects.vigentes().de_usuario(request.user).values('proyecto_id')
+        qs = qs.filter(Q(creado_por=request.user) | Q(proyecto_id__in=asignados))
     todos = list(qs.order_by('-actualizado'))
     mios = [b for b in todos if b.creado_por_id == request.user.pk]
     solo_mios = request.GET.get('mios') == '1' and bool(mios)

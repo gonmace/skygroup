@@ -81,7 +81,8 @@ class SincronizacionTests(ReporteBase):
         from unittest import mock
         with mock.patch('jor_actividades.servicios.sincronizar_items', side_effect=RuntimeError('boom')):
             j = self.ini(self.perfil(self.emp))
-            self.fin(j.pk, self.perfil(self.emp), 'algo', 'otra cosa')
+            self.fin(j.pk, self.perfil(self.emp), 'Se revisaron todos los equipos instalados en la obra durante la jornada',
+                     'Continuar con la revisión de los equipos restantes')
         self.assertEqual(ReporteDiario.objects.count(), 1)
         self.assertFalse(ItemActividad.objects.exists())
 
@@ -293,17 +294,18 @@ class MenuProyectosTests(JornadasBase):
         r = self.client.get('/tekon/jornadas/equipo/')
         return [(i['seccion'], i['nombre']) for i in r.context['menu_lateral']]
 
-    def test_proyectos_es_un_grupo_propio_despues_del_de_equipo_y_antes_de_ajustes(self):
+    def test_el_reporte_tiene_su_seccion_y_proyectos_no_se_repite_en_jornadas(self):
         m = self.menu(self.pmo)
         secciones = list(dict.fromkeys(s for s, _ in m))
-        self.assertEqual(secciones[secciones.index('Equipo') + 1:], ['Reportes', 'Proyectos', 'Ajustes'])
-        self.assertIn(('Proyectos', 'Proyectos'), m)
+        self.assertEqual(secciones[secciones.index('Equipo') + 1:], ['Reportes', 'Ajustes'])
+        self.assertNotIn('Proyectos', [n for _, n in m])                       # su entrada está en el menú de Inicio
         self.assertNotIn('Reporte de personal', [n for s, n in m if s == 'Equipo'])   # el reporte va en su propia sección
         self.assertEqual([n for s, n in m if s == 'Reportes'], ['Reporte de personal'])
 
     def test_usa_el_termino_de_la_empresa(self):
         self.a.termino_proyecto_plural = 'Sitios'
         self.a.save()
-        m = self.menu(self.pmo)
-        self.assertIn(('Sitios', 'Sitios'), m)
+        self.client.force_login(self.pmo)
+        m = [(i['seccion'], i['nombre']) for i in self.client.get('/tekon/').context['menu_lateral']]
+        self.assertIn(('', 'Sitios'), m)
         self.assertFalse([x for x in m if '{proyectos}' in x[0] + x[1]])

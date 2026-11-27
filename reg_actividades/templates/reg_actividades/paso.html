@@ -8,7 +8,7 @@
   <span class="inline-block size-4 shrink-0 rounded-full {% if color == 'verde' %}bg-success{% elif color == 'amarillo' %}bg-warning{% else %}bg-error{% endif %}"></span>
   <div class="min-w-0">
     <p class="truncate font-semibold">{{ paso.titulo }}</p>
-    <p class="truncate text-xs text-base-content/60">{{ r.proyecto.codigo|default:"—" }} · {{ r.proyecto.nombre|default:"—" }} · {{ r.fecha|date:"d/m/Y" }}</p>
+    <p class="truncate text-xs text-base-content/60">{% if r.proyecto.codigo %}{{ r.proyecto.codigo }} · {% endif %}{{ r.proyecto.nombre|default:"—" }} · {{ r.fecha|date:"d/m/Y" }}</p>
   </div>
 </div>
 {% if paso.descripcion and not solo %}<p class="mb-4 text-sm text-base-content/70">{{ paso.descripcion }}</p>{% endif %}
@@ -24,7 +24,7 @@
       <div class="flex items-center gap-2">
         <span class="inline-block size-2.5 rounded-full {% if b.nivel >= 3 %}bg-success{% elif b.nivel == 2 %}bg-warning{% else %}bg-error{% endif %}"></span>
         <h2 class="card-title text-base">{{ b.etiqueta|default:b.widget.nombre }}</h2>
-        {% if b.pw.config.opcional %}<span class="badge badge-ghost badge-xs">opcional</span>{% endif %}
+        {% if b.opcional %}<span class="badge badge-ghost badge-xs">opcional</span>{% endif %}
       </div>
       {% for e in b.errores %}<p class="text-sm text-error">{{ e }}</p>{% endfor %}
       {% include b.plantilla %}
@@ -53,6 +53,6 @@
   <script src="{% static 'js/reg-ubicacion.js' %}" defer></script>
   <script src="{% static 'js/reg-tabla-avance.js' %}" defer></script>
   <script src="{% static 'js/reg-tabla.js' %}" defer></script>
-  <script src="{% static 'js/reg-lista.js' %}" defer></script>
+  <script src="{% static 'js/reg-lista.js' %}?v=5" defer></script>
   <script src="{% static 'js/reg-firma.js' %}" defer></script>
 {% endblock %}

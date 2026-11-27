@@ -55,7 +55,8 @@ def _bloque_widget(pw, w, datos, ctx, archivo):
         d = datos or {}
         if d.get('lat') is None:
             return ''
-        return f'<h3>{etiqueta}</h3><p>{_t(d["lat"])}, {_t(d["lon"])}</p>'
+        texto = f'<h3>{etiqueta}</h3><p>{_t(d["lat"])}, {_t(d["lon"])}</p>'
+        return texto + _imagen_mapa_html(mapas.mapa_ubicacion(ctx.registro, ctx.paso.nombre, d), archivo)
     if slug in ('form_dinamico_widget', 'poste_form_widget'):
         campos = w.contexto(datos, pw.config, ctx).get('campos') or []
         filas = ''
@@ -82,6 +83,15 @@ def _bloque_widget(pw, w, datos, ctx, archivo):
 def _mapa_html(pw, w, ctx, etiqueta, archivo):
     """Imagen de mapa ya guardada del paso (no se consulta a Google al generar el PDF); '' si no existe."""
     imagen = mapas.imagen_de(ctx.registro, ctx.paso.nombre)
+    cuerpo = _imagen_mapa_html(imagen, archivo)
+    if not cuerpo:
+        return ''
+    dist = formatear_distancia(imagen.distancia_total_metros) if imagen.distancia_total_metros is not None else ''
+    return f'<h3>{etiqueta}</h3>' + cuerpo + (f'<p class="sub">Distancia: {_t(dist)}</p>' if dist else '')
+
+
+def _imagen_mapa_html(imagen, archivo):
+    """La imagen de un mapa ya guardado, añadida al archivo en memoria; '' si no hay o no se puede leer."""
     if imagen is None:
         return ''
     try:
@@ -91,9 +101,7 @@ def _mapa_html(pw, w, ctx, etiqueta, archivo):
         return ''
     nombre = f'mapa_{imagen.pk}.png'
     archivo.add(contenido, nombre)
-    dist = formatear_distancia(imagen.distancia_total_metros) if imagen.distancia_total_metros is not None else ''
-    return (f'<h3>{etiqueta}</h3><p><img src="{nombre}" style="width: 300pt;"></p>'
-            + (f'<p class="sub">Distancia: {_t(dist)}</p>' if dist else ''))
+    return f'<p><img src="{nombre}" style="width: 300pt;"></p>'
 
 
 def _fotos_html(registro, titulos, archivo):

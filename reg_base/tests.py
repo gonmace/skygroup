@@ -259,6 +259,7 @@ class PanelConstruccionTests(BaseRegistros):
         hoy = timezone.localdate()
         ProyectoUbicacion.objects.create(proyecto=self.p1, etiqueta='Mandato', lat='-33.1', lon='-70.1')
         ProyectoUbicacion.objects.create(proyecto=self.p1, etiqueta='Construcción', lat='-33.5', lon='-70.5')
+        Proyecto.objects.filter(pk__in=[self.p1.pk, self.t1.pk]).update(estado='EN_CURSO', fase='CONSTRUCCION')
         self.t2.estado = Proyecto.Estado.CONCLUIDO
         self.t2.save()
         # (el avance lo recalcula la tabla de avance al guardar, por eso se fija con update)
@@ -287,6 +288,15 @@ class PanelConstruccionTests(BaseRegistros):
         self.assertEqual({g['codigo']: g['proyectos'] for g in c['contratistas']}, {'C1': 1, 'C2': 2})
         self.assertEqual(sum(e['n'] for e in c['estados']), 3)
 
+    def test_la_tarjeta_cuenta_sitios_y_no_visitas(self):
+        from reg_construccion.models import RegConstruccion
+        RegConstruccion.objects.create(empresa=self.a, proyecto=self.p1, user=self.ito1, contratista=self.c1,
+                                       fecha=date(2026, 1, 5))        # segunda visita (antigua) del mismo sitio
+        RegConstruccion.objects.filter(proyecto=self.p1).update(avance_pct=40)   # al crear se recalcula
+        tarjeta = next(t for t in self.contexto(self.pmo)['tarjetas'] if t['nombre'] == 'Construcción')
+        self.assertEqual([texto for _, texto in tarjeta['por_obra']], ['En curso 2', 'Concluido 1'])
+        self.assertEqual(tarjeta['avance_medio'], 60)
+
     def test_el_alcance_acota_el_panel(self):
         self.assertEqual(self.contexto(self.ito1)['kpis']['proyectos'], 1)     # solo lo suyo
         self.assertEqual(self.contexto(self.dir2)['kpis']['proyectos'], 2)     # solo su contratista
@@ -308,7 +318,7 @@ class PanelConstruccionTests(BaseRegistros):
 
 class AdministradorSoloLecturaTests(BaseRegistros):
     """El administrador de sistema (Plataforma → Administradores) que no es miembro ve todos los registros de la
-    empresa, pero no carga, concluye, reabre ni elimina nada."""
+    empresa, pero no carga datos, concluye, reabre ni elimina registros. La excepción son las fotos, que sí gestiona."""
 
     def setUp(self):
         super().setUp()
@@ -338,10 +348,16 @@ class AdministradorSoloLecturaTests(BaseRegistros):
         ajeno = RegTxtss.objects.create(empresa=self.b, proyecto=self.pb, user=self.pmo_b)
         self.assertEqual(self.get(f'txtss/{ajeno.pk}/').status_code, 404)
 
+    def test_gestiona_fotos_mientras_el_registro_no_este_concluido(self):
+        ruta = f'txtss/{self.tx.pk}/fotos/general/subir/'
+        self.assertEqual(self.post(ruta).status_code, 302)   # sin archivos: vuelve a la galería con el aviso
+        type(self.tx).objects.filter(pk=self.tx.pk).update(concluido=True)
+        self.assertEqual(self.post(ruta).status_code, 403)
+
     def test_no_edita_concluye_reabre_ni_elimina(self):
         for ruta in (f'txtss/{self.tx.pk}/concluir/', f'txtss/{self.tx.pk}/eliminar/', f'txtss/{self.tx.pk}/formatear/',
                      f'txtss/{self.tx.pk}/fecha/', f'txtss/{self.tx.pk}/responsable/', f'construccion/{self.co.pk}/concluir/',
-                     f'construccion/{self.co.pk}/eliminar/', f'txtss/{self.tx.pk}/fotos/general/subir/',
+                     f'construccion/{self.co.pk}/eliminar/',
                      f'txtss/{self.tx.pk}/paso/sitio/guardar/', 'txtss/activar/'):
             self.assertEqual(self.post(ruta).status_code, 403, ruta)
         self.tx.refresh_from_db()

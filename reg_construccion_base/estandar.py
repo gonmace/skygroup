@@ -2,7 +2,7 @@
 
 Está definida en código y se copia a cada empresa (como pasos y plantilla editables): la empresa puede ajustar su
 copia y volver al estándar con `sembrar_estandar(empresa, restaurar=True)`. Los pasos llevan subtítulo y NO se
-numeran; los opcionales (instrucciones y libro de obras) vacíos no dejan la visita incompleta.
+numeran; los opcionales (como las instrucciones) vacíos no dejan la visita incompleta.
 Cada widget de un paso es un BOTÓN de la línea de tiempo del registro.
 """
 from django.db import transaction
@@ -11,26 +11,33 @@ CLAVE = 'construccion-base'
 NOMBRE_PLANTILLA = 'Supervisión Campo (estándar)'
 # (nombre, título, descripción, [(widget_slug, config), …]) en el orden de la plantilla. Cada widget es un BOTÓN del paso.
 PASOS = [
-    ('cb_datos', 'Datos de la visita', 'Objetivo de la visita y ubicación de llegada.', [
-        ('form_dinamico_widget', {'label': 'Objetivo de la Visita', 'solo_obligatorios': True, 'campos': (
-            'motivo | select | Objetivo de la Visita | Rutinaria,Inspección de actividad,Recepción,'
-            'Prueba o ensayo,Verificación de observaciones,Otro | *\n'
-            'comentario | textarea | Comentario')}),
+    ('cb_datos', 'Datos de la visita', 'Tipo de visita, situación de los trabajos y ubicación de llegada.', [
+        ('form_dinamico_widget', {'label': 'Tipo de visita y situación', 'solo_obligatorios': True, 'campos': (
+            'motivo | select | Tipo de visita | Rutinaria,Control de actividad crítica,Recepción,Extraordinaria | * | '
+            'Extraordinaria: por un incidente, reclamo o solicitud (explícalo en el comentario).\n'
+            'situacion | select | Situación de los trabajos | En ejecución,En ejecución con restricciones,'
+            'Paralizados,Otro | * | Cómo estaban los trabajos al llegar. Si es «Otro», explícalo en el comentario.\n'
+            'comentario | textarea | Comentario | Contexto de la visita. Si hubo una afectación, indica la causa. | '
+            '*si motivo=Extraordinaria o si situacion=Otro | '
+            'Obligatorio si la visita es extraordinaria o la situación es «Otro».')}),
         ('ubicacion_widget', {'label': 'Ubicación GPS de llegada', 'opcional': True}),
     ]),
     ('cb_actividades', 'Actividades', 'Lo que se está ejecutando en el frente, con sus imágenes.', [
         ('lista_widget', {'label': 'Actividades en ejecución', 'numerada': False, 'max_items': 50,
                           'placeholder': 'Una actividad por línea'}),
-        # Mínimo 4 imágenes y cada una con fecha y ubicación (EXIF): así se descartan las reenviadas por WhatsApp.
-        ('camera_widget', {'label': 'Imágenes de las actividades', 'foto_min': 4, 'exigir_metadatos': True}),
+        # Mínimo 4 imágenes. Como en toda cámara, cada una debe traer fecha y ubicación (EXIF).
+        ('camera_widget', {'label': 'Imágenes de las actividades', 'foto_min': 4}),
     ]),
-    ('cb_recursos', 'Recursos presentes', 'Personal y equipo pesado que se vio en el frente.', [
-        # Una línea por recurso (personal y equipo), mínimo dos, y se pueden ir agregando más.
-        ('lista_widget', {'label': 'Recursos presentes', 'numerada': False, 'min_items': 2, 'max_items': 50,
-                          'placeholder': 'Ej.: 12 trabajadores · 1 retroexcavadora'}),
+    ('cb_recursos', 'Recursos presentes',
+     'Personal y equipo pesado que se vio en el frente. Si los trabajos están paralizados, puede quedar vacío.', [
+        # Una línea por recurso (personal y equipo), mínimo una; con los trabajos paralizados no se exige ninguna.
+        ('lista_widget', {'label': 'Recursos presentes', 'numerada': False, 'min_items': 1, 'max_items': 50,
+                          'placeholder': 'Un recurso por línea', 'ayuda': '12 trabajadores\n1 retroexcavadora',
+                          'opcional_si': {'paso': 'cb_datos', 'campo': 'situacion', 'valor': 'Paralizados',
+                                          'aviso': 'Opcional: los trabajos están paralizados.'}}),
     ]),
     ('cb_hallazgos', 'Hallazgos y observaciones',
-     'Lo encontrado en esta visita: código, descripción, tipo, severidad, responsable y plazo.', [
+     'Lo encontrado en esta visita que requiere atención o seguimiento.', [
         ('hallazgos_widget', {'label': 'Hallazgos de esta visita'}),
         ('camera_widget', {'label': 'Imágenes', 'foto_min': 0, 'opcional': True}),
     ]),
@@ -39,11 +46,12 @@ PASOS = [
         ('seguimiento_widget', {'label': 'Observaciones de visitas anteriores'}),
         ('camera_widget', {'label': 'Imágenes de respaldo', 'foto_min': 0, 'opcional': True}),
     ]),
-    ('cb_instrucciones', 'Instrucciones y acuerdos en sitio', 'Opcional: lo que se indicó y se acordó, y el libro de obras.', [
-        ('lista_widget', {'label': 'Instrucciones y acuerdos', 'numerada': True, 'max_items': 50, 'opcional': True,
-                          'placeholder': 'Una instrucción o acuerdo por línea'}),
-        ('camera_libro_widget', {'label': 'Imágenes del libro de obras', 'foto_min': 0, 'etapa': 'cb_libro',
-                                 'opcional': True}),
+    ('cb_instrucciones', 'Instrucciones y acuerdos en sitio', 
+     'Lo que se indicó y se acordó (opcional) y al menos una imagen del libro de obras.', [
+        ('lista_texto_widget', {'label': 'Instrucciones y acuerdos', 'numerada': True, 'max_items': 50, 'opcional': True,
+                                'placeholder': 'Describe la instrucción o el acuerdo',
+                                'nota': 'Registra cada instrucción o acuerdo por separado: qué se indicó o acordó, con quién y para cuándo.'}),
+        ('camera_libro_widget', {'label': 'Imágenes del libro de obras', 'foto_min': 1, 'etapa': 'cb_libro'}),
     ]),
 ]
 

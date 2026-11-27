@@ -12,7 +12,7 @@ from proyectos.models import Proyecto, ProyectoUbicacion
 from reg_base import estado
 from reg_base.tests import BaseRegistros
 from reg_construccion.models import RegConstruccion
-from reg_fotos.tests import STORAGES_TEST, imagen, subida
+from reg_fotos.tests import STORAGES_TEST, con_metadatos, imagen, subida
 from reg_txtss.models import RegTxtss
 
 from . import servicios, widgets
@@ -36,7 +36,7 @@ class WidgetsTests(BaseRegistros):
 
     def test_el_registro_tiene_los_tipos_esperados(self):
         self.assertEqual(sorted(w.slug for w in widgets.todos()), sorted([
-            'comentario_widget', 'lista_widget', 'form_dinamico_widget', 'ubicacion_widget', 'distancia_widget',
+            'comentario_widget', 'lista_widget', 'lista_texto_widget', 'form_dinamico_widget', 'ubicacion_widget', 'distancia_widget',
             'camera_widget', 'camera_libro_widget', 'imgs_desc_widget', 'tabla_avance_widget', 'poste_form_widget',
             'mapa_1p', 'mapa_2_puntos', 'tabla_widget', 'firma_widget', 'hallazgos_widget', 'seguimiento_widget']))
 
@@ -269,10 +269,10 @@ class MotorTests(MotorBase):
         colores = {p['paso'].nombre: p['color'] for p in servicios.resumen(self.r, 'txtss', self.ito1, True)}
         self.assertEqual(colores, {'datos': 'verde', 'medidas': 'rojo', 'fotos': 'rojo'})
         self.client.force_login(self.ito1)
-        self.client.post(f'/tekon/registros/txtss/{self.r.pk}/fotos/fotos/subir/', {'fotos': [subida()]})
+        self.client.post(f'/tekon/registros/txtss/{self.r.pk}/fotos/fotos/subir/', {'fotos': [con_metadatos()]})
         colores = {p['paso'].nombre: p['color'] for p in servicios.resumen(self.r, 'txtss', self.ito1, True)}
         self.assertEqual(colores['fotos'], 'amarillo')        # 1 de 2 fotos mínimas
-        self.client.post(f'/tekon/registros/txtss/{self.r.pk}/fotos/fotos/subir/', {'fotos': [subida('b.jpg', imagen((1, 2, 3)))]})
+        self.client.post(f'/tekon/registros/txtss/{self.r.pk}/fotos/fotos/subir/', {'fotos': [con_metadatos('b.jpg', (1, 2, 3))]})
         colores = {p['paso'].nombre: p['color'] for p in servicios.resumen(self.r, 'txtss', self.ito1, True)}
         self.assertEqual(colores['fotos'], 'verde')
 
@@ -542,7 +542,7 @@ class RecorridoCompletoTests(MotorBase):
             'form_dinamico_widget__estado': 'Bueno', 'form_dinamico_widget__acceso_camion': 'on'})
         self.client.post(f'/tekon/registros/txtss/{r.pk}/paso/sitio/guardar/', {
             'ubicacion_widget__lat': '-33.45', 'ubicacion_widget__lon': '-70.66', 'comentario_widget__comentario': 'ok'})
-        self.client.post(f'/tekon/registros/txtss/{r.pk}/fotos/sitio/subir/', {'fotos': [subida()]})
+        self.client.post(f'/tekon/registros/txtss/{r.pk}/fotos/sitio/subir/', {'fotos': [con_metadatos()]})
         colores = {p['paso'].nombre: p['color'] for p in servicios.resumen(r, 'txtss', self.ito1, True)}
         self.assertEqual(colores, {'sitio': 'verde', 'inspeccion': 'verde'})
         self.assertEqual(estado.color_estado(RegTxtss.objects.with_estado().get(pk=r.pk)), 'amarillo')

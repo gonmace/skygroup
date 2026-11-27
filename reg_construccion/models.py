@@ -9,7 +9,6 @@ from proyectos.models import Proyecto
 from reg_base.models import RegistroBase
 
 # El estado de la obra ES el estado del proyecto (una sola fuente): ver RegConstruccion.estado_obra.
-ESTADOS_OBRA = Proyecto.Estado.choices
 # Paso que contiene la tabla de ítems y avance (ver reg_actividades.widgets.tabla_avance).
 PASO_AVANCE = 'obra_avance'
 # Etapas (pasos) opcionales: sus datos y fotos NO cuentan para el color de la visita (verde/amarillo/rojo).
@@ -42,6 +41,10 @@ class RegConstruccion(RegistroBase):
     @property
     def estado_obra(self):
         return self.proyecto.estado if self.proyecto_id else ''
+
+    @property
+    def estado_obra_info(self):
+        return self.proyecto.estado_info if self.proyecto_id else None
 
     def get_estado_obra_display(self):
         return self.proyecto.get_estado_display() if self.proyecto_id else '—'

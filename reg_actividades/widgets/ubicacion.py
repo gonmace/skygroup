@@ -1,5 +1,10 @@
+from functools import partial
+
+from django.db import transaction
+
 from reg_base.geo import distancia_m, formatear_distancia
 
+from .. import mapas
 from . import registrar
 from .base import WidgetBase, texto_numero
 
@@ -33,15 +38,24 @@ class UbicacionWidget(WidgetBase):
             errores.append(f'Longitud: {e2}.')
         if not errores and (lat is None) != (lon is None):
             errores.append('Indica latitud y longitud juntas.')
+        incluir = self.nombre_campo('incluir_mapa') in post
         if errores:   # se devuelve lo escrito para volver a mostrarlo junto al error
-            return {'lat': post.get(self.nombre_campo('lat'), ''), 'lon': post.get(self.nombre_campo('lon'), '')}, errores
+            return {'lat': post.get(self.nombre_campo('lat'), ''), 'lon': post.get(self.nombre_campo('lon'), ''),
+                    'incluir_mapa': incluir}, errores
         datos = {}
         if lat is not None:
             datos = {'lat': lat, 'lon': lon}
             precision, _e = _coordenada(post.get(self.nombre_campo('accuracy')), 0, 100000)
             if precision is not None:
                 datos['accuracy'] = precision
+            if incluir:   # solo se guarda marcado: un `False` contaría como dato
+                datos['incluir_mapa'] = True
         return datos, []
+
+    def persistir(self, datos, config, ctx):
+        if datos.get('incluir_mapa'):   # fuera de la transacción: es una llamada a Google
+            transaction.on_commit(partial(mapas.generar_mapa_ubicacion, ctx.registro, ctx.paso.nombre,
+                                          datos['lat'], datos['lon']))
 
     def nivel(self, datos, config, ctx):
         datos = datos or {}
@@ -68,6 +82,9 @@ class UbicacionWidget(WidgetBase):
                 ('dentro de tolerancia', 'badge-success') if distancia <= 150 else
                 ('revisar', 'badge-warning') if distancia <= 200 else ('fuera de tolerancia', 'badge-warning'))
         return {
+            'campo_mapa': self.nombre_campo('incluir_mapa'), 'incluir_mapa': bool(datos.get('incluir_mapa')),
+            'hay_clave': mapas.hay_clave(ctx.registro.empresa),
+            'mapa_listo': mapas.mapa_ubicacion(ctx.registro, ctx.paso.nombre, datos) is not None if ctx.paso else False,
             'ejes_dms': (('lat', 'Latitud', (('S', 'Sur'), ('N', 'Norte'))),
                          ('lon', 'Longitud', (('W', 'Oeste'), ('E', 'Este')))),
             'precision_texto': precision_texto, 'precision_clase': precision_clase,

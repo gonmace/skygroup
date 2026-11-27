@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from cuentas.capacidades import tiene_capacidad
 from empresas.acceso import acceso_modulo
+from proyectos.estados import criterio_obra, estados_de
 from proyectos.forms import TipoProyectoForm
 from proyectos.models import TipoProyecto
 
@@ -40,19 +41,22 @@ def inicio(request):
             'por_obra': [],
         }
         if con_estado_obra:   # sitios por estado de obra, según su reporte más reciente
-            from reg_construccion.models import ESTADOS_OBRA
+            lista_estados = estados_de(empresa)
+            es_obra = criterio_obra(empresa)
             ultimo_avance = Subquery(base.filter(proyecto_id=OuterRef('proyecto_id')).order_by('-fecha', '-id')
                                      .values('avance_pct')[:1])
             conteo, avances = {}, []
-            for e, av in (base.exclude(proyecto__isnull=True).order_by().values('proyecto_id', 'proyecto__estado')
-                          .annotate(av=ultimo_avance).values_list('proyecto__estado', 'av')):
+            for _, e, fase, av in (base.exclude(proyecto__isnull=True).order_by()
+                                   .values('proyecto_id', 'proyecto__estado', 'proyecto__fase').annotate(av=ultimo_avance)
+                                   .values_list('proyecto_id', 'proyecto__estado', 'proyecto__fase', 'av')
+                                   .distinct()):                          # una fila por sitio, no por visita
                 conteo[e] = conteo.get(e, 0) + 1
-                if e == 'CONSTRUCCION':   # el avance medio es el de las obras en curso
+                if es_obra(e, fase):   # el avance medio es el de las obras en curso
                     avances.append(av or 0)
             if avances:
                 tarjeta['avance_medio'] = round(sum(avances) / len(avances))
-            tarjeta['por_obra'] = [(codigo, f'{nombre_e} {conteo[codigo]}') for codigo, nombre_e in ESTADOS_OBRA
-                                   if conteo.get(codigo)]
+            tarjeta['por_obra'] = [(e, f'{e["nombre"]} {conteo[e["clave"]]}') for e in lista_estados
+                                   if conteo.get(e['clave'])]
         return tarjeta
 
     tarjetas = []

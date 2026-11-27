@@ -1,0 +1,144 @@
+{% extends "shell.html" %}
+{% comment %}
+Lista «sitios arriba, reportes del sitio elegido abajo»: la usan Construcción y Supervisión Campo. Lo que cambia entre
+ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantilla por pantalla.
+{% endcomment %}
+{% block page_title %}{{ cfg.titulo }}{% endblock %}
+{% block content_main %}
+<div class="mb-3 flex items-center gap-2 sm:mb-4">
+  <form method="get" class="flex min-w-0 flex-1 items-center gap-2">
+    <input type="search" name="q" value="{{ q }}" placeholder="Nombre o código…" aria-label="Buscar {{ termino_proyecto|lower }} por nombre o código" enterkeyhint="search" data-autobuscar="3" autocomplete="off" class="input input-bordered input-sm min-w-0 flex-1 sm:max-w-xs">
+    <button class="btn btn-sm btn-compacto max-sm:px-2" title="Buscar" aria-label="Buscar">{% include "components/icon.html" with name="search" cls="size-4 sm:hidden" %}<span class="max-sm:hidden">Buscar</span></button>
+  </form>
+  {% if puede_activar %}{% url cfg.ruta_activar as url_activar %}<a href="{{ url_activar }}" class="btn btn-primary btn-sm btn-compacto max-sm:px-2" title="{% firstof cfg.texto_activar 'Activar' %}" aria-label="{% if cfg.texto_activar %}{{ cfg.texto_activar }}{% else %}Activar {{ termino_proyecto|lower }}{% endif %}">{% include "components/icon.html" with name="plus" cls="size-4" %}<span class="max-sm:hidden">{% if cfg.texto_activar %}{{ cfg.texto_activar }}{% else %}Activar {{ termino_proyecto|lower }}{% endif %}</span></a>{% endif %}
+</div>
+
+<div class="table-card mb-6 hidden max-h-72 overflow-y-auto sm:block">
+  <table class="table table-pin-rows [&_:is(th,td)]:px-3">
+    <thead><tr><th class="w-full">{{ termino_proyecto }}</th><th class="w-0 text-center">Fase</th><th class="w-0 text-center">Estado</th><th class="w-0 text-center">Reportes</th><th class="w-0 text-center">Días</th>{% if cfg.avance %}<th class="w-0 text-right">Avance</th>{% endif %}{% if cfg.hallazgos %}<th class="w-0 text-center leading-tight">Hallazgos<br>abiertos</th>{% endif %}<th class="w-0"><span class="sr-only">Acciones</span></th></tr></thead>
+    <tbody>
+    {% for s in sitios %}
+      <tr data-href="?{% if q %}q={{ q|urlencode }}&{% endif %}proyecto={{ s.proyecto_id }}" class="hover cursor-pointer {% if s.proyecto_id == sel %}bg-primary/10 font-semibold{% endif %}">
+        <td><a class="link font-medium" href="?{% if q %}q={{ q|urlencode }}&{% endif %}proyecto={{ s.proyecto_id }}">{{ s.proyecto__codigo|default:s.proyecto__nombre }}</a>{% if s.proyecto__codigo %} <span class="text-sm text-base-content/60">{{ s.proyecto__nombre }}</span>{% endif %}</td>
+        <td class="py-0 text-center">{% include "proyectos/_fase.html" with info=s.fase_obra_info apilado=True %}</td>
+        <td class="whitespace-nowrap text-center">{% include "proyectos/_badge_estado.html" with info=s.estado_obra_info %}</td>
+        <td class="text-center tabular-nums">{{ s.visitas }}</td>
+        <td class="text-center tabular-nums" title="Desde la primera visita: {{ s.inicio|date:"d/m/Y" }}">{{ s.dias }}</td>
+        {% if cfg.avance %}<td class="text-right"><div class="ml-auto flex items-center justify-end gap-2"><progress class="progress progress-primary w-24" value="{{ s.avance|floatformat:"0u" }}" max="100" aria-hidden="true"></progress><span class="w-10 tabular-nums">{{ s.avance|floatformat:0 }}%</span></div></td>{% endif %}
+        {% if cfg.hallazgos %}<td class="text-center tabular-nums">{% if s.n_abiertos %}<span class="badge badge-warning badge-soft">{{ s.n_abiertos }}</span>{% else %}0{% endif %}</td>{% endif %}
+        <td class="whitespace-nowrap text-right">
+          {% if puede_editar_sitio %}
+          <a href="{% url 'proyectos:editar' s.proyecto_id %}" class="btn-icono icono-editar" title="Editar {{ termino_proyecto|lower }}" aria-label="Editar {{ termino_proyecto|lower }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="{{ cfg.columnas_sitios }}" class="py-8 text-center text-base-content/60">No hay registros{% if q %} con esa búsqueda{% endif %}.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<ul class="mb-4 space-y-2 sm:hidden">
+  {% for s in sitios %}
+  {% with enlace_q=q|urlencode %}
+  <li class="superficie px-3 py-2 {% if s.proyecto_id == sel %}ring-2 ring-primary{% endif %}">
+    <a class="block" href="?{% if q %}q={{ enlace_q }}&{% endif %}proyecto={{ s.proyecto_id }}">
+      <div class="truncate"><span class="font-medium">{{ s.proyecto__codigo|default:s.proyecto__nombre }}</span>{% if s.proyecto__codigo %} <span class="text-sm text-base-content/60">{{ s.proyecto__nombre }}</span>{% endif %}</div>
+      <div class="mt-1 flex items-center gap-2 text-xs">
+        {% if s.fase_obra_info %}<span class="inline-flex min-w-0 items-center gap-1.5"><span class="size-2 shrink-0 rounded-full {{ s.fase_obra_info.barra }}" aria-hidden="true"></span><span class="truncate">{{ s.fase_obra_info.nombre }}</span></span>{% endif %}
+        <span class="shrink-0">{% include "proyectos/_badge_estado.html" with info=s.estado_obra_info %}</span>
+        <span class="ml-auto shrink-0 tabular-nums text-base-content/60" title="{{ s.visitas }} reporte{{ s.visitas|pluralize }} · desde la primera visita: {{ s.inicio|date:"d/m/Y" }}">{{ s.visitas }} rep. · {{ s.dias }} d</span>
+      </div>
+    </a>
+    <div class="flex items-center gap-2">
+      {% if cfg.avance %}<a class="flex min-w-0 flex-1 items-center gap-2 py-1.5" href="?{% if q %}q={{ enlace_q }}&{% endif %}proyecto={{ s.proyecto_id }}" tabindex="-1" aria-hidden="true"><progress class="progress progress-primary min-w-0 flex-1" value="{{ s.avance|floatformat:"0u" }}" max="100"></progress><span class="w-10 text-right text-sm tabular-nums">{{ s.avance|floatformat:0 }}%</span></a>
+      {% else %}<span class="min-w-0 flex-1 truncate text-xs tabular-nums text-base-content/70">{% if s.n_abiertos %}{{ s.n_abiertos }} hallazgo{{ s.n_abiertos|pluralize }} abierto{{ s.n_abiertos|pluralize }}{% else %}Sin hallazgos abiertos{% endif %}</span>{% endif %}
+      {% if puede_editar_sitio %}
+      <a href="{% url 'proyectos:editar' s.proyecto_id %}" class="btn-icono icono-editar -mr-1" title="Editar {{ termino_proyecto|lower }}" aria-label="Editar {{ termino_proyecto|lower }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
+      {% endif %}
+    </div>
+  </li>
+  {% endwith %}
+  {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-base-content/60">No hay registros{% if q %} con esa búsqueda{% endif %}.</li>{% endfor %}
+</ul>
+
+<div class="mb-2 flex min-h-8 items-center justify-between gap-2">
+  {# En celular el nombre va en una segunda línea para que no lo corte el botón. #}
+  <h2 class="min-w-0 text-sm font-semibold text-base-content/70 sm:truncate"{% if sitio_sel %} title="{{ sitio_sel.proyecto__codigo|default:'' }} {{ sitio_sel.proyecto__nombre }}"{% endif %}>Reportes{% if sitio_sel %} · {% if sitio_sel.proyecto__codigo %}{{ sitio_sel.proyecto__codigo }} <span class="font-normal max-sm:block max-sm:truncate">{{ sitio_sel.proyecto__nombre }}</span>{% else %}{{ sitio_sel.proyecto__nombre }}{% endif %}{% endif %}</h2>
+  {% if puede_nueva and sitio_sel %}
+  {% url cfg.url_nueva_visita sitio_sel.ultimo_id as url_nueva %}
+  <form method="post" action="{{ url_nueva }}" data-confirmar="¿Crear un reporte para {{ sitio_sel.proyecto__codigo|default:sitio_sel.proyecto__nombre }} con fecha de hoy?" class="shrink-0">{% csrf_token %}
+    <button type="submit" class="btn btn-primary btn-sm" title="Nuevo reporte" aria-label="Nuevo reporte">{% include "components/icon.html" with name="plus" cls="size-4" %} Reporte</button>
+  </form>
+  {% endif %}
+</div>
+{% if pagina is None %}
+  <p class="rounded-box bg-base-100 py-8 text-center text-sm text-base-content/60">Selecciona {{ termino_proyecto|lower }} para ver sus reportes.</p>
+{% else %}
+<form method="get" class="mb-3 flex items-center gap-2">
+  <input type="hidden" name="proyecto" value="{{ sel }}">{% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+  <select name="estado" class="select select-bordered select-sm min-w-0 flex-1 sm:w-auto sm:flex-none" aria-label="Situación del reporte">
+    <option value="">Todos los reportes</option>
+    <option value="rojo" {% if estado == 'rojo' %}selected{% endif %}>Vacío</option>
+    <option value="amarillo" {% if estado == 'amarillo' %}selected{% endif %}>En proceso</option>
+    <option value="verde" {% if estado == 'verde' %}selected{% endif %}>{{ cfg.texto_ok }}</option>
+  </select>
+  {% if cfg.fechas %}
+  <label class="text-xs text-base-content/60 max-sm:hidden">Desde <input type="date" name="desde" value="{{ desde }}" class="input input-bordered input-sm w-auto"></label>
+  <label class="text-xs text-base-content/60 max-sm:hidden">Hasta <input type="date" name="hasta" value="{{ hasta }}" class="input input-bordered input-sm w-auto"></label>
+  {% endif %}
+  <button class="btn btn-sm btn-compacto shrink-0">Filtrar</button>
+</form>
+<div class="table-card hidden sm:block">
+  <table class="table [&_:is(th,td)]:px-3">
+    <thead><tr><th class="w-0">Visita</th><th class="w-0 text-center">Reporte</th><th class="w-full">{{ cfg.persona }} y contratista</th>{% if cfg.avance %}<th class="w-0">Avance</th>{% endif %}{% if cfg.hallazgos %}<th class="w-0 text-center" title="Hallazgos abiertos">Hallazgos</th>{% endif %}{% if cfg.revision %}<th class="w-0 text-center">Revisión</th>{% endif %}<th class="w-0 text-right">Acciones</th></tr></thead>
+    <tbody>
+    {% for r in pagina %}
+      {% url cfg.url_detalle r.pk as url_detalle %}
+      <tr data-href="{{ url_detalle }}" class="hover cursor-pointer fila-estado fila-estado-sobria fila-estado-{% if r.color == 'verde' %}ok{% elif r.color == 'amarillo' %}parcial{% else %}vacio{% endif %}">
+        <td class="whitespace-nowrap py-0 leading-tight tabular-nums"><a class="link font-semibold" href="{{ url_detalle }}">#{{ r.n_visita }}</a><div class="mt-0.5 text-xs text-base-content/60">{{ r.fecha|date:"d/m/Y" }}</div></td>
+        <td class="whitespace-nowrap py-0 text-center">{% include "reg_base/_estado_fila.html" with c=r.color txt_ok=cfg.texto_ok sobrio=True apilado=True %}</td>
+        <td class="max-w-0 py-0 leading-tight"><div class="truncate text-sm" title="{{ cfg.persona }}">{{ r.responsable_nombre }}</div><div class="mt-0.5 truncate text-xs text-base-content/60" title="Contratista">{{ r.contratista.nombre|default:"Sin contratista" }}</div></td>
+        {% if cfg.avance %}<td class="text-right"><div class="ml-auto flex items-center justify-end gap-2"><progress class="progress progress-primary w-24 xl:w-48" value="{{ r.avance_pct|floatformat:"0u" }}" max="100" aria-hidden="true"></progress><span class="w-10 tabular-nums">{{ r.avance_pct|floatformat:0 }}%</span></div></td>{% endif %}
+        {% if cfg.hallazgos %}<td class="text-center text-sm tabular-nums">{% if r.n_abiertos %}<span class="badge badge-warning badge-soft" title="{{ r.n_abiertos }} hallazgo{{ r.n_abiertos|pluralize }} abierto{{ r.n_abiertos|pluralize }}">{{ r.n_abiertos }}</span>{% else %}<span class="text-base-content/40">0</span>{% endif %}</td>{% endif %}
+        {% if cfg.revision %}<td class="whitespace-nowrap text-center text-sm">{{ r.rev_etiqueta }}{% if r.n_revisiones > 1 %} <span class="text-xs text-base-content/50">de {{ r.n_revisiones }}</span>{% endif %}</td>{% endif %}
+        <td class="whitespace-nowrap text-right">
+          {% if r.concluido %}<a href="{{ url_detalle }}" class="btn-icono icono-ver" title="Ver" aria-label="Ver">{% include "components/icon.html" with name="eye" cls="size-5" %}</a>
+          {% else %}<a href="{{ url_detalle }}" class="btn-icono icono-editar" title="{{ cfg.texto_editar }}" aria-label="{{ cfg.texto_editar }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>{% endif %}
+          {% url cfg.url_pdf r.pk as url_pdf %}<a href="{{ url_pdf }}" target="_blank" rel="noopener" class="btn-icono" title="{% if r.concluido %}Generar PDF{% else %}Generar PDF (borrador){% endif %}" aria-label="Generar PDF">{% include "components/icon.html" with name="pdf" cls="size-5" %}</a>
+          {% if request.user.is_superuser and not r.concluido %}
+          {% url cfg.url_eliminar r.pk as url_eliminar %}<form method="post" action="{{ url_eliminar }}" data-confirmar="¿Eliminar esta visita?" class="inline">{% csrf_token %}
+            <button class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="{{ cfg.columnas_reportes }}" class="py-8 text-center text-base-content/60">No hay reportes{% if estado or desde or hasta %} con esos filtros{% endif %}.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<ul class="space-y-2 sm:hidden">
+  {% for r in pagina %}
+  <li class="superficie tarjeta-franja flex items-center gap-1 py-2 pl-4 pr-3 fila-estado-{% if r.color == 'verde' %}ok{% elif r.color == 'amarillo' %}parcial{% else %}vacio{% endif %}">
+    {% url cfg.url_detalle r.pk as url_detalle %}
+    <a class="block min-w-0 flex-1" href="{{ url_detalle }}">
+      <div class="flex items-center gap-2">
+        <span class="font-medium tabular-nums">#{{ r.n_visita }}</span>
+        <span class="text-sm tabular-nums text-base-content/70">{{ r.fecha|date:"d/m/Y" }}</span>
+        <span class="ml-auto shrink-0 text-xs">{% include "reg_base/_estado_fila.html" with c=r.color txt_ok=cfg.texto_ok sobrio=True %}</span>
+      </div>
+      <div class="mt-1 truncate text-xs text-base-content/70">{{ r.contratista.nombre|default:"Sin contratista" }} · <span title="{{ cfg.persona }}">{{ r.responsable_nombre }}</span></div>
+      {% if cfg.avance %}<div class="mt-1 flex items-center gap-2"><progress class="progress progress-primary min-w-0 flex-1" value="{{ r.avance_pct|floatformat:"0u" }}" max="100" aria-hidden="true"></progress><span class="w-10 text-right text-xs tabular-nums">{{ r.avance_pct|floatformat:0 }}%</span></div>{% endif %}
+      {% if cfg.revision %}<div class="mt-0.5 truncate text-xs tabular-nums text-base-content/70">{{ r.rev_etiqueta }}{% if r.n_abiertos %} · {{ r.n_abiertos }} hallazgo{{ r.n_abiertos|pluralize }} abierto{{ r.n_abiertos|pluralize }}{% endif %}</div>{% endif %}
+    </a>
+    {% if cfg.pdf_movil %}{% url cfg.url_pdf r.pk as url_pdf %}<a href="{{ url_pdf }}" target="_blank" rel="noopener" class="btn-icono -mr-1" title="Generar PDF" aria-label="Generar PDF">{% include "components/icon.html" with name="pdf" cls="size-5" %}</a>{% endif %}
+    {% if request.user.is_superuser and not r.concluido %}
+    {% url cfg.url_eliminar r.pk as url_eliminar %}<form method="post" action="{{ url_eliminar }}" data-confirmar="¿Eliminar esta visita?" class="-mr-1 flex">{% csrf_token %}
+      <button class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-base-content/60">No hay reportes{% if estado or desde or hasta %} con esos filtros{% endif %}.</li>{% endfor %}
+</ul>
+{% include "tar_tickets/parciales/_paginacion.html" %}
+{% endif %}
+{% endblock %}

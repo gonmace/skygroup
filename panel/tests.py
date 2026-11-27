@@ -115,6 +115,26 @@ class PanelTests(TestCase):
         for url in ('/tekon/config/marca/', '/tekon/config/miembros/', '/tekon/config/roles/'):
             self.assertEqual(self.client.get(url).status_code, 403, url)
 
+    def test_campos_de_proyecto_los_define_solo_el_superusuario(self):
+        from empresas.models import Empresa
+        from proyectos.campos import campos_de
+        empresa = Empresa.objects.order_by('pk').first()
+        url = f'/panel/empresas/{empresa.pk}/campos-proyecto/'
+        self.assertIn(self.client.get(url).status_code, (302, 403))
+        jefe = User.objects.create_superuser('jefe-campos@example.com', 'x')
+        self.client.force_login(jefe)
+        self.assertContains(self.client.get(url), 'name="usar_solicitante"')
+        for fijo in ('Nombre', 'Fase', 'Estado'):
+            self.assertContains(self.client.get(url), f'aria-label="El campo {fijo} se usa siempre"')
+        self.client.post(url, {'usar_codigo': 'on', 'usar_solicitante': 'on', 'nombre_solicitante': 'Área'})
+        empresa.refresh_from_db()
+        c = campos_de(empresa)
+        self.assertEqual((c['solicitante'], c['region']['usar']), ({'usar': True, 'nombre': 'Área'}, False))
+        # Dos columnas con el mismo nombre: no se guarda.
+        self.client.post(url, {'usar_codigo': 'on', 'nombre_codigo': 'Nombre'})
+        empresa.refresh_from_db()
+        self.assertEqual(campos_de(empresa)['solicitante']['nombre'], 'Área')
+
     def test_panel_global_solo_superusuario(self):
         self.client.force_login(self.pmo)
         self.assertEqual(self.client.get('/panel/').status_code, 403)

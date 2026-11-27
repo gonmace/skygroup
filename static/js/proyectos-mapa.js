@@ -5,7 +5,6 @@
 
   var SATELITE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
   var CALLES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-  var COLORES = { INGENIERIA: '#7c3aed', CONSTRUCCION: '#2563eb', PARALIZADO: '#d97706', CONCLUIDO: '#16a34a', CANCELADO: '#dc2626' };
 
   function popup(p) {
     var d = document.createElement('div');
@@ -59,7 +58,7 @@
       var tip = document.createElement('span');
       tip.textContent = p.nombre;   // elemento, no string: Leaflet insertaría un string como HTML
       var m = L.circleMarker([p.lat, p.lon], {
-        radius: 8, color: '#fff', weight: 2, fillColor: COLORES[p.estado] || '#6b7280', fillOpacity: 1
+        radius: 8, color: '#fff', weight: 2, fillColor: p.color || '#6b7280', fillOpacity: 1
       }).bindPopup(popup(p)).bindTooltip(tip);
       return { id: p.id, tipo: p.tipo, marcador: m, latlng: [p.lat, p.lon] };
     });

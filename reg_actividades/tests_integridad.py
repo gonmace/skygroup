@@ -57,11 +57,11 @@ class IntegridadTests(AvanceBase):
     def test_cambiar_la_fecha_se_bloquea_con_una_posterior_concluida(self):
         self.concluir_v2()
         self.client.force_login(self.pmo)
-        self.client.post(self.url(self.v1, 'datos'), {'fecha': '2026-03-10', 'estado_obra': 'CONSTRUCCION', 'revision': 0,
+        self.client.post(self.url(self.v1, 'datos'), {'fecha': '2026-03-10', 'estado_obra': 'EN_CURSO', 'revision': 0,
                                                        'nombre_obra': 'X', 'descripcion': '', 'user': self.ito1.pk})
         self.assertEqual(RegConstruccion.objects.get(pk=self.v1.pk).fecha, date(2026, 3, 1))
         # Mover la fecha DESPUÉS de la concluida también cambia el orden: tampoco se permite.
-        self.client.post(self.url(self.v1, 'datos'), {'fecha': '2026-05-10', 'estado_obra': 'CONSTRUCCION', 'revision': 0,
+        self.client.post(self.url(self.v1, 'datos'), {'fecha': '2026-05-10', 'estado_obra': 'EN_CURSO', 'revision': 0,
                                                        'nombre_obra': 'X', 'descripcion': '', 'user': self.ito1.pk})
         self.assertEqual(RegConstruccion.objects.get(pk=self.v1.pk).fecha, date(2026, 3, 1))
 
@@ -78,13 +78,13 @@ class IntegridadTests(AvanceBase):
         self.client.force_login(self.pmo)
         r = self.client.get(self.url(self.v1, '').rstrip('/') + '/')
         self.assertIn('user', r.context['form'].fields)
-        self.client.post(self.url(self.v1, 'datos'), {'fecha': '2026-03-01', 'estado_obra': 'CONSTRUCCION', 'revision': 0,
+        self.client.post(self.url(self.v1, 'datos'), {'fecha': '2026-03-01', 'estado_obra': 'EN_CURSO', 'revision': 0,
                                                        'nombre_obra': 'X', 'descripcion': '', 'user': self.ito2.pk})
         self.assertEqual(RegConstruccion.objects.get(pk=self.v1.pk).user_id, self.ito2.pk)
         self.client.force_login(self.ito2)
         self.assertNotIn('user', self.client.get(self.url(self.v1, '').rstrip('/') + '/').context['form'].fields)
         # Un ITO no puede reasignar aunque forje el campo.
-        self.client.post(self.url(self.v1, 'datos'), {'fecha': '2026-03-01', 'estado_obra': 'CONSTRUCCION', 'revision': 0,
+        self.client.post(self.url(self.v1, 'datos'), {'fecha': '2026-03-01', 'estado_obra': 'EN_CURSO', 'revision': 0,
                                                        'nombre_obra': 'X', 'descripcion': '', 'user': self.ito1.pk})
         self.assertEqual(RegConstruccion.objects.get(pk=self.v1.pk).user_id, self.ito2.pk)
 
@@ -111,7 +111,7 @@ class IntegridadTests(AvanceBase):
         nueva = RegConstruccion.objects.get(fecha=date(2026, 5, 1))
         self.assertRedirects(r, f'/tekon/registros/construccion/{nueva.pk}/')
         self.assertEqual((nueva.revision, nueva.estado_obra, nueva.nombre_obra, nueva.descripcion, nueva.contratista_id),
-                         (2, 'CONSTRUCCION', 'Torre Sur II', 'Ampliación', self.c1.pk))
+                         (2, 'SIN_INICIAR', 'Torre Sur II', 'Ampliación', self.c1.pk))
         self.assertEqual(nueva.user_id, self.v1.user_id)                  # el coordinador no se vuelve responsable
         self.assertEqual(nueva.numero_visita, 3)
 

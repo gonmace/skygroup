@@ -1593,7 +1593,7 @@ class PendientesPaginaTests(Base):
         self.borrador(paso=2, actividad='De otro', creado_por=self.otro)
         self.client.force_login(self.ejec)
         self.assertNotContains(self.client.get(self.URL), 'De otro')
-        self.proyecto.equipo.add(self.m_ejec)
+        self.proyecto.asignaciones.create(membresia=self.m_ejec)
         self.assertContains(self.client.get(self.URL), 'De otro')
         self.client.force_login(self.adm)
         self.assertContains(self.client.get(self.URL), 'De otro')
@@ -2577,7 +2577,7 @@ class PaginasTests(Base):
 
     def test_pendientes_los_ve_el_equipo_del_proyecto_y_no_otros(self):
         b = self.borrador(paso=2)
-        self.proyecto.equipo.add(self.m_ejec)
+        self.proyecto.asignaciones.create(membresia=self.m_ejec)
         self.client.force_login(self.ejec)
         self.assertContains(self.client.get('/tekon/apu/pendientes/'), 'Muro de ladrillo')
         otro = User.objects.create_user('otro@example.com', 'x')

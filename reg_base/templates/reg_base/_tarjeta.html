@@ -1,9 +1,10 @@
 {# Contenedor estándar bajo los pasos de un registro. Se usa con {% reg_tarjeta %} (reg_base/templatetags/reg_ui.py). #}
 <section class="card bg-base-100 {{ clase }}"><div class="card-body gap-3 p-4 sm:p-6">
   {% if titulo %}
-  <div class="flex items-center justify-between gap-2">
-    <h2 class="card-title text-base">{{ titulo }}{% if contador is not None %} <span class="badge badge-ghost tabular-nums">{{ contador }}</span>{% endif %}</h2>
-    {% if enlace_url %}<a href="{{ enlace_url }}" class="link text-sm">{{ enlace_texto }}</a>{% endif %}
+  <div class="flex items-center gap-3">
+    {% if icono %}<span class="ficha">{% include "components/icon.html" with name=icono cls="size-5" %}</span>{% endif %}
+    <h2 class="card-title min-w-0 flex-1 flex-wrap text-base leading-tight">{{ titulo }}{% if contador is not None %} <span class="badge badge-ghost tabular-nums">{{ contador }}</span>{% endif %}</h2>
+    {% if enlace_url %}<a href="{{ enlace_url }}" class="btn btn-ghost btn-sm shrink-0 gap-1">{{ enlace_texto }} {% include "components/icon.html" with name="chevron-right" cls="size-4" %}</a>{% endif %}
   </div>
   {% endif %}
   {{ contenido }}

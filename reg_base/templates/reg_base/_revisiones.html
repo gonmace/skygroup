@@ -1,11 +1,11 @@
 {# Panel de revisiones de un registro. Contexto: r, revisiones, tipo_rev, puede_revisar, puede_elegir. #}
 {% load reg_ui %}
 {% if revisiones %}
-{% reg_tarjeta "Revisiones" %}
+{% reg_tarjeta "Revisiones" icono="layers" %}
   <p class="text-sm text-base-content/70">Cada revisión conserva sus propios datos y fotos. La <strong>vigente</strong> es la que cuenta para el {{ termino_proyecto|lower }}; puedes elegir otra cuando mejor se acomode.</p>
-  <ul class="divide-y divide-base-300">
+  <ul class="space-y-2">
     {% for v in revisiones %}
-    <li class="flex flex-wrap items-start gap-3 py-2 {% if v.pk == r.pk %}bg-base-200/60 -mx-2 px-2 rounded-md{% endif %}">
+    <li class="reg-fila flex-wrap{% if v.pk == r.pk %} reg-fila-actual{% endif %}">
       <div class="min-w-0 flex-1">
         <p class="text-sm font-medium">{{ v.rev_etiqueta }}
           {% if v.rev_vigente %}<span class="badge badge-success badge-soft badge-xs">Vigente</span>{% endif %}
@@ -26,10 +26,10 @@
     {% endfor %}
   </ul>
   {% if puede_revisar %}
-  <form method="post" action="{% url 'reg_base:revision_nueva' tipo_rev.clave r.pk %}" class="space-y-2 border-t border-base-300 pt-3">{% csrf_token %}
+  <form method="post" action="{% url 'reg_base:revision_nueva' tipo_rev.clave r.pk %}" class="space-y-2 border-t border-base-content/10 pt-3">{% csrf_token %}
     <label class="block text-sm font-medium" for="rev-comentario">Nueva revisión a partir de {{ r.rev_etiqueta }}</label>
     <textarea id="rev-comentario" name="comentario" rows="2" maxlength="1000" required placeholder="¿Qué cambia en esta revisión? Se copian los datos y fotos de {{ r.rev_etiqueta }}." class="textarea textarea-bordered w-full"></textarea>
-    <div class="text-right"><button class="btn btn-primary btn-sm gap-1">{% include "components/icon.html" with name="copy" cls="size-4" %} Crear revisión</button></div>
+    <div class="flex justify-end"><button class="btn btn-primary w-full gap-1 sm:btn-sm sm:w-auto">{% include "components/icon.html" with name="copy" cls="size-4" %} Crear revisión</button></div>
   </form>
   {% endif %}
 {% endreg_tarjeta %}

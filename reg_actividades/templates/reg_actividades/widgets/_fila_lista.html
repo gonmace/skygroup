@@ -1,9 +1,11 @@
-<li class="flex items-center gap-2" data-reg-lista-fila>
-  <span class="w-7 shrink-0 text-right text-base font-medium text-base-content/60 {% if not b.numerada %}hidden{% endif %}" data-reg-lista-num></span>
-  <input type="text" name="{{ b.campo }}" value="{{ valor }}" maxlength="1000" placeholder="{{ b.placeholder }}" class="input input-bordered w-full min-w-0">
-  <div class="flex shrink-0 items-center">
+<li class="reg-lista-item" data-reg-lista-fila data-dictado-fila>
+  {% if b.numerada %}<span class="reg-lista-num" data-reg-lista-num aria-hidden="true"></span>{% endif %}
+  <div class="reg-lista-texto">
+    <textarea name="{{ b.campo }}" rows="{% if b.multilinea %}3{% else %}1{% endif %}" maxlength="{{ b.max_caracteres }}" placeholder="{{ b.placeholder }}" aria-label="{{ b.etiqueta }}"{% if not b.multilinea %} enterkeyhint="enter"{% endif %} autocapitalize="sentences">{{ valor }}</textarea>
+  </div>
+  <div class="reg-lista-acciones" data-dictado-destino>
     <button type="button" class="btn-icono" data-reg-lista-subir title="Subir" aria-label="Subir">{% include "components/icon.html" with name="arrow-up" cls="size-4" %}</button>
     <button type="button" class="btn-icono" data-reg-lista-bajar title="Bajar" aria-label="Bajar">{% include "components/icon.html" with name="arrow-down" cls="size-4" %}</button>
-    <button type="button" class="btn-icono icono-peligro" data-reg-lista-quitar title="Quitar" aria-label="Quitar">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>
+    <button type="button" class="btn-icono icono-peligro reg-lista-quitar" data-reg-lista-quitar title="Quitar" aria-label="Quitar">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>
   </div>
 </li>

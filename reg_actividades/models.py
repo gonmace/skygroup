@@ -20,6 +20,14 @@ class Plantilla(models.Model):
         verbose_name='Aplica a proyectos de tipo', help_text='Vacío = a cualquier proyecto.',
     )
     activa = models.BooleanField('Activa', default=True)
+    # En blanco = el predeterminado del tipo de registro (ver reg_actividades/terminos.py).
+    accion_cierre = models.CharField(
+        'Acción de cierre', max_length=10, blank=True, choices=[('concluir', 'Concluir'), ('emitir', 'Emitir')],
+        help_text='Texto del interruptor que deja el registro de solo lectura.')
+    documento = models.CharField(
+        'Nombre del documento', max_length=10, blank=True,
+        choices=[('visita', 'Visita'), ('reporte', 'Reporte'), ('informe', 'Informe'), ('registro', 'Registro')],
+        help_text='Cómo se le llama en botones, avisos y confirmaciones.')
 
     class Meta:
         ordering = ['tipo_registro', 'nombre']
@@ -89,6 +97,10 @@ class PasoWidget(models.Model):
         if not isinstance(self.config, dict):
             raise ValidationError({'config': 'La configuración debe ser un objeto JSON.'})
         errores = widget.validar_config(self.config)
+        cond = self.config.get('opcional_si')
+        if cond is not None and not (isinstance(cond, dict) and all(isinstance(cond.get(k), str) and cond[k]
+                                     for k in ('paso', 'campo')) and cond.get('valor') not in (None, '', [])):
+            errores = [*errores, 'opcional_si debe indicar «paso», «campo» y «valor».']
         if errores:
             raise ValidationError({'config': errores})
 

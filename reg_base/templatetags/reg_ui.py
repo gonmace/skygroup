@@ -13,7 +13,7 @@ register = template.Library()
 
 
 @register.simple_block_tag(takes_context=True)
-def reg_tarjeta(context, content, titulo='', contador=None, enlace_url='', enlace_texto='', clase=''):
+def reg_tarjeta(context, content, titulo='', contador=None, enlace_url='', enlace_texto='', clase='', icono=''):
     return render_to_string('reg_base/_tarjeta.html', {
         'titulo': titulo, 'contador': contador, 'enlace_url': enlace_url, 'enlace_texto': enlace_texto,
-        'clase': clase, 'contenido': content}, request=context.get('request'))
+        'clase': clase, 'icono': icono, 'contenido': content}, request=context.get('request'))

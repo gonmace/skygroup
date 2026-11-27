@@ -1,13 +1,18 @@
 {% if puede_escribir %}
-<div data-reg-lista data-max="{{ b.max_items }}" class="space-y-3">
-  <ol class="space-y-2" data-reg-lista-filas>
+<div data-reg-lista data-max="{{ b.max_items }}"{% if b.multilinea %} data-multilinea{% endif %} class="space-y-3{% if b.multilinea %} reg-lista-multi{% endif %}">
+  <ol class="space-y-1.5" data-reg-lista-filas>
     {% for i in b.items %}{% include "reg_actividades/widgets/_fila_lista.html" with valor=i %}{% endfor %}
     {% for v in b.filas_vacias %}{% include "reg_actividades/widgets/_fila_lista.html" with valor=v %}{% endfor %}
   </ol>
-  {% if b.minimo %}<p class="text-xs text-base-content/60">Mínimo {{ b.minimo }} elemento{{ b.minimo|pluralize }}; agrega los que necesites.</p>{% endif %}
-  <button type="button" class="btn btn-success btn-sm gap-1" data-reg-lista-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar</button>
+  {% if b.ayuda %}<div class="text-xs text-base-content/60"><p>Ejemplo:</p>
+    <ul class="list-disc pl-5">{% for l in b.ayuda %}<li>{{ l }}</li>{% endfor %}</ul></div>{% endif %}
+  <template data-reg-lista-plantilla>{% include "reg_actividades/widgets/_fila_lista.html" with valor="" %}</template>
+  {% if b.opcional_por_condicion %}<p class="text-xs text-base-content/60">{{ b.aviso_opcional|default:"Opcional en este registro: puede quedar vacío." }}</p>
+  {% elif b.minimo > 1 %}<p class="text-xs text-base-content/60">Mínimo {{ b.minimo }} elementos; agrega los que necesites.</p>{% endif %}
+  <button type="button" class="btn btn-success w-full gap-1 sm:btn-sm sm:w-auto" data-reg-lista-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar</button>
+  {% if b.nota %}<p class="text-xs text-base-content/60">{{ b.nota }}</p>{% endif %}
 </div>
 {% elif b.items %}
-  {% if b.numerada %}<ol class="list-decimal space-y-1 pl-5 text-sm">{% for i in b.items %}<li>{{ i }}</li>{% endfor %}</ol>
-  {% else %}<ul class="list-disc space-y-1 pl-5 text-sm">{% for i in b.items %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+  {% if b.numerada %}<ol class="list-decimal space-y-1 pl-5 text-sm">{% for i in b.items %}<li class="whitespace-pre-line break-words">{{ i }}</li>{% endfor %}</ol>
+  {% else %}<ul class="list-disc space-y-1 pl-5 text-sm">{% for i in b.items %}<li class="whitespace-pre-line break-words">{{ i }}</li>{% endfor %}</ul>{% endif %}
 {% else %}<p class="text-sm text-base-content/50">Sin elementos.</p>{% endif %}

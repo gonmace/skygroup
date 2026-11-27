@@ -64,20 +64,23 @@ PROYECTOS = [
 
 # Estado según el último informe consolidado (RL-EMB-SUPPROY-07, 21/09–20/10/2026) y los informes individuales.
 # Sin entrada = sin dato (Pre-encalado: «sin actividad reportada»; OFCOM: sin estado en los informes).
-E = 'CONSTRUCCION'
+E = ('EN_CURSO', 'CONSTRUCCION')      # (estado, fase)
+I = ('EN_CURSO', 'INGENIERIA')
+C = ('CONCLUIDO', '')
+P = ('PARALIZADO', '')
 ESTADOS = {
-    'Pozo Profundo PPA09': E, 'Taller Electromecánico': 'CONCLUIDO', 'Montaje de Tanques de Jarabe Simple – Fase 2': E,
-    'Obras Playa Este Piñami 2': 'INGENIERIA', 'Pavimento Rígido Av. Elías Meneses': E,
-    'Cerramiento del Predio El Paso y Sede del Complejo Deportivo': 'INGENIERIA', 'Módulo de Servicios (Piñami 1)': 'INGENIERIA',
-    'Bodegas de Sacaba y KM 10': 'INGENIERIA', 'Adecuación de Tanque Enchaquetado': 'CONCLUIDO',
-    'Sistema de Tratamiento de Efluentes PTAR MBR': 'PARALIZADO', 'Perforación de Pozo Profundo PPA-08': E,
-    'Subestación Eléctrica 5.5 MVA (Fases I y II)': E, 'CD El Alto': E, 'Módulo de Tesorería / Liquidación Praxair': 'INGENIERIA',
-    'Centro de Distribución Sur': 'CONCLUIDO', 'Rehabilitación de Pisos en Picking (PI06)': 'CONCLUIDO',
-    'Línea de Soplado PI-51 – Sopladora REF-PET': E, 'Nueva Línea K-168': 'INGENIERIA', 'Sistema CIP – Fase 3': E,
-    'Tratamiento de Efluentes + PEM': 'PARALIZADO', 'Checkmat Fase 2 – Unidad de Inspección de Botellas (K-108)': 'CONCLUIDO',
-    'Incremento de Capacidad OW – Líneas K140 y C380': 'INGENIERIA', 'Aducción de Agua – Pozo #6 (ex Hilandería)': 'INGENIERIA',
-    'Reposición de Pisos Piñami 3': 'CONCLUIDO', 'Túnel Subterráneo de Pallets (TSPP) y Ampliación de Pisos Piñami 1': 'INGENIERIA',
-    'Montaje de Compresor de Aire 7 Bar': 'CONCLUIDO',
+    'Pozo Profundo PPA09': E, 'Taller Electromecánico': C, 'Montaje de Tanques de Jarabe Simple – Fase 2': E,
+    'Obras Playa Este Piñami 2': I, 'Pavimento Rígido Av. Elías Meneses': E,
+    'Cerramiento del Predio El Paso y Sede del Complejo Deportivo': I, 'Módulo de Servicios (Piñami 1)': I,
+    'Bodegas de Sacaba y KM 10': I, 'Adecuación de Tanque Enchaquetado': C,
+    'Sistema de Tratamiento de Efluentes PTAR MBR': P, 'Perforación de Pozo Profundo PPA-08': E,
+    'Subestación Eléctrica 5.5 MVA (Fases I y II)': E, 'CD El Alto': E, 'Módulo de Tesorería / Liquidación Praxair': I,
+    'Centro de Distribución Sur': C, 'Rehabilitación de Pisos en Picking (PI06)': C,
+    'Línea de Soplado PI-51 – Sopladora REF-PET': E, 'Nueva Línea K-168': I, 'Sistema CIP – Fase 3': E,
+    'Tratamiento de Efluentes + PEM': P, 'Checkmat Fase 2 – Unidad de Inspección de Botellas (K-108)': C,
+    'Incremento de Capacidad OW – Líneas K140 y C380': I, 'Aducción de Agua – Pozo #6 (ex Hilandería)': I,
+    'Reposición de Pisos Piñami 3': C, 'Túnel Subterráneo de Pallets (TSPP) y Ampliación de Pisos Piñami 1': I,
+    'Montaje de Compresor de Aire 7 Bar': C,
 }
 
 
@@ -145,11 +148,13 @@ class Command(BaseCommand):
             if e.proyecto_id != proyecto.pk:
                 e.proyecto = proyecto
                 e.save(update_fields=['proyecto'])
-            estado = ESTADOS.get(nombre)
-            if estado and proyecto.estado != estado and (accion.startswith('proyecto NUEVO') or actualizar_estados):
-                proyecto.estado = estado
-                proyecto.save(update_fields=['estado'])
-                accion += f'; estado {estado}'
+            estado, fase = ESTADOS.get(nombre, ('', ''))
+            fase = fase or proyecto.fase       # el informe sin fase no borra la que haya
+            if (estado and (proyecto.estado, proyecto.fase) != (estado, fase)
+                    and (accion.startswith('proyecto NUEVO') or actualizar_estados)):
+                proyecto.estado, proyecto.fase = estado, fase
+                proyecto.save(update_fields=['estado', 'fase'])
+                accion += f'; estado {estado}' + (f', fase {fase}' if fase else '')
             self.stdout.write(f'\n✓ {nombre}  ←  «{e.nombre}»  ({accion})')
             for v in raices:
                 if v.pk in ids_principales or v.pk not in reclamos or nombre not in reclamos[v.pk]:

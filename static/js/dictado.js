@@ -1,5 +1,7 @@
 // Dictado por voz en todos los <textarea> (Web Speech API del navegador: sin servidor ni claves).
 // Cada textarea recibe un botón de micrófono; los nuevos que se inserten en la página también (MutationObserver).
+// El micrófono va en la esquina del textarea; si este está dentro de un `[data-dictado-fila]` con un
+// `[data-dictado-destino]` (barra de botones de la fila), va ahí como un botón de icono más.
 // Excluir uno: atributo `data-sin-dictado`. Navegadores sin soporte (Firefox): no se muestra nada.
 // Dentro de un iframe (p. ej. «External sites» de Nextcloud) el micrófono exige `allow="microphone"` en el iframe
 // del padre; si falta, sale el toast de «sin permiso».
@@ -17,13 +19,13 @@
 
   function avisar(texto, tipo) { if (window.avisar) window.avisar(texto, tipo); }
 
-  function icono() {
+  function icono(clase) {
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2');
     svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
-    svg.setAttribute('class', 'size-4'); svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', clase); svg.setAttribute('aria-hidden', 'true');
     [['rect', { x: 9, y: 2, width: 6, height: 12, rx: 3 }],
      ['path', { d: 'M19 11a7 7 0 0 1-14 0' }],
      ['path', { d: 'M12 18v4' }]].forEach(function (p) {
@@ -106,22 +108,27 @@
     if (ta.dataset.dictadoListo || ta.hasAttribute('data-sin-dictado')) return;
     if (ta.disabled || ta.readOnly || !ta.parentNode) return;
     ta.dataset.dictadoListo = '1';
-    var caja = document.createElement('span');
-    caja.className = 'dictado-caja';
-    ta.parentNode.insertBefore(caja, ta);
-    caja.appendChild(ta);
-    ta.classList.add('dictado-con-btn');
+    var fila = ta.closest('[data-dictado-fila]');
+    var destino = fila && fila.querySelector('[data-dictado-destino]');
+    var caja = null;
+    if (!destino) {
+      caja = document.createElement('span');
+      caja.className = 'dictado-caja';
+      ta.parentNode.insertBefore(caja, ta);
+      caja.appendChild(ta);
+      ta.classList.add('dictado-con-btn');
+    }
     var btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'dictado-btn btn btn-ghost btn-xs btn-circle';
+    btn.type = 'button'; btn.className = destino ? 'btn-icono dictado-en-linea' : 'dictado-btn btn btn-ghost btn-xs btn-circle';
     btn.title = 'Dictar por voz'; btn.setAttribute('aria-label', 'Dictar por voz'); btn.setAttribute('aria-pressed', 'false');
-    btn.appendChild(icono());
+    btn.appendChild(icono(destino ? 'size-5' : 'size-4'));
     // mousedown: que el clic no le quite el foco (ni el cursor) al textarea
     btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
     btn.addEventListener('click', function () {
       if (activo && activo.ta === ta) { detener(); return; }
       ta.focus(); iniciar(ta, btn);
     });
-    caja.appendChild(btn);
+    if (destino) destino.insertBefore(btn, destino.firstChild); else caja.appendChild(btn);
     if (ta.form) ta.form.addEventListener('submit', function () { if (activo && activo.ta === ta) detener(); });
   }
 

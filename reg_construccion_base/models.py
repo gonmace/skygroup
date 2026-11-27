@@ -16,7 +16,7 @@ from reg_base.models import RegistroBase, RevisionesMixin
 
 CLAVE = 'construccion-base'
 # Pasos opcionales: sus datos y fotos NO cuentan para el color de la visita (y un paso opcional vacío no la deja incompleta).
-ETAPAS_OPCIONALES = ('cb_instrucciones', 'cb_libro')
+ETAPAS_OPCIONALES = ('cb_instrucciones',)
 
 
 class RegConstruccionBaseQuerySet(EstadoQuerySet, models.QuerySet):
@@ -152,8 +152,7 @@ class Hallazgo(models.Model):
     numero = models.PositiveIntegerField('N°', default=0, editable=False)   # correlativo por proyecto (H-001…)
     descripcion = models.TextField('Descripción')
     tipo = models.CharField('Tipo', max_length=12, choices=Tipo.choices, default=Tipo.CALIDAD)
-    severidad = models.CharField('Severidad', max_length=8, choices=Severidad.choices, default=Severidad.MENOR)
-    responsable = models.CharField('Responsable de corregirlo', max_length=120, blank=True)
+    severidad = models.CharField('Severidad', max_length=8, choices=Severidad.choices, default=Severidad.MAYOR)
     plazo = models.DateField('Plazo de corrección', null=True, blank=True)
     estado = models.CharField('Estado', max_length=10, choices=Estado.choices, default=Estado.ABIERTO, db_index=True)
     cerrado_en = models.ForeignKey(RegConstruccionBase, null=True, blank=True, on_delete=models.SET_NULL,

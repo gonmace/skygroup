@@ -73,10 +73,10 @@ class EmpresaForm(EstiloMixin, forms.ModelForm):
         widgets = {**WIDGETS_MARCA, 'logo_proveedor': ImagenWidget()}
 
     tipos_proyecto = forms.CharField(
-        label='Tipos de proyecto (opcional)', required=False,
+        label='Tipos de estructura (opcional)', required=False,
         widget=forms.Textarea(attrs={'rows': 3, 'placeholder': 'Poste, Torre'}),
         help_text='Separados por coma o uno por línea (p. ej. en telecomunicaciones: Poste, Torre). '
-                  'Puedes dejarlo vacío y definirlos más adelante en Proyectos → Tipos.',
+                  'Puedes dejarlo vacío y definirlos más adelante en Proyectos → Tipos de estructura.',
     )
 
     def __init__(self, *args, **kwargs):

@@ -30,12 +30,13 @@
       <details class="text-xs text-base-content/60"><summary class="cursor-pointer">Ayuda de configuración</summary>
         <ul class="mt-2 list-disc space-y-1 pl-5">
           <li><code>comentario_widget</code>: <code>{"label": "Comentarios", "max_length": 500}</code></li>
-          <li><code>lista_widget</code>: <code>{"label": "Pendientes", "max_items": 20, "numerada": true}</code></li>
+          <li><code>lista_widget</code>: <code>{"label": "Pendientes", "max_items": 20, "numerada": true}</code> — <code>"ayuda"</code>: ejemplo bajo la lista (una línea por elemento, separadas con <code>\n</code>).</li>
           <li><code>form_dinamico_widget</code>: <code>{"campos": "nombre | tipo | Etiqueta | opciones | * | ayuda"}</code> — tipos: text, textarea, toggle, number, date, select. Un campo por línea (o separados por <code>;</code>).</li>
-          <li><code>camera_widget</code> / <code>camera_libro_widget</code>: <code>{"foto_min": 4, "opcional": false}</code></li>
+          <li><code>camera_widget</code> / <code>camera_libro_widget</code>: <code>{"foto_min": 4, "opcional": false}</code>. Cada foto debe traer fecha y ubicación; <code>"exigir_metadatos": false</code> lo desactiva.</li>
           <li><code>imgs_desc_widget</code>: <code>{"descripciones": "Frente, Lateral, Acceso"}</code></li>
           <li><code>ubicacion_widget</code> y <code>distancia_widget</code>: <code>{"label": "…"}</code></li>
           <li><code>"opcional": true</code> excluye el elemento del color del paso.</li>
+          <li><code>"opcional_si": {"paso": "cb_datos", "campo": "situacion", "valor": "Paralizados"}</code> lo hace opcional solo cuando otro paso tiene ese dato (<code>valor</code> admite una lista).</li>
         </ul></details>
       <div class="card-actions justify-end"><button class="btn btn-primary btn-sm">Agregar</button></div>
     </div></form>

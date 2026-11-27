@@ -18,7 +18,7 @@
 <div class="table-card">
   <table class="table">
     <thead><tr>
-      {% include "components/th_orden.html" with col=orden.proyecto texto=termino_proyecto %}<th>Estado</th>{% include "components/th_orden.html" with col=orden.tipo texto="Tipo" %}{% include "components/th_orden.html" with col=orden.alt texto="Alt." %}{% include "components/th_orden.html" with col=orden.fecha texto="Fecha" %}{% include "components/th_orden.html" with col=orden.responsable texto="Responsable" %}<th class="text-center">Acciones</th>
+      {% include "components/th_orden.html" with col=orden.proyecto texto=termino_proyecto %}<th>Estado</th>{% include "components/th_orden.html" with col=orden.tipo texto="Tipo de estructura" %}{% include "components/th_orden.html" with col=orden.alt texto="Alt." %}{% include "components/th_orden.html" with col=orden.fecha texto="Fecha" %}{% include "components/th_orden.html" with col=orden.responsable texto="Responsable" %}<th class="text-center">Acciones</th>
     </tr></thead>
     <tbody>
     {% for r in pagina %}
@@ -57,7 +57,7 @@
   <div class="table-card">
     <table class="table">
       <thead><tr>
-        {% include "components/th_orden.html" with col=orden_b.proyecto texto=termino_proyecto %}{% include "components/th_orden.html" with col=orden_b.tipo texto="Tipo" %}{% include "components/th_orden.html" with col=orden_b.alt texto="Alt." %}{% include "components/th_orden.html" with col=orden_b.fecha texto="Fecha" %}{% include "components/th_orden.html" with col=orden_b.responsable texto="Responsable" %}{% include "components/th_orden.html" with col=orden_b.borrado texto="Borrado" %}<th class="text-center">Acciones</th>
+        {% include "components/th_orden.html" with col=orden_b.proyecto texto=termino_proyecto %}{% include "components/th_orden.html" with col=orden_b.tipo texto="Tipo de estructura" %}{% include "components/th_orden.html" with col=orden_b.alt texto="Alt." %}{% include "components/th_orden.html" with col=orden_b.fecha texto="Fecha" %}{% include "components/th_orden.html" with col=orden_b.responsable texto="Responsable" %}{% include "components/th_orden.html" with col=orden_b.borrado texto="Borrado" %}<th class="text-center">Acciones</th>
       </tr></thead>
       <tbody>
       {% for b in borrados %}

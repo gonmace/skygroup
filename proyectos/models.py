@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 
 class ProyectoQuerySet(models.QuerySet):
@@ -21,8 +22,8 @@ class TipoProyecto(models.Model):
 
     class Meta:
         ordering = ['empresa', 'orden', 'nombre']
-        verbose_name = 'Tipo de proyecto'
-        verbose_name_plural = 'Tipos de proyecto'
+        verbose_name = 'Tipo de estructura'
+        verbose_name_plural = 'Tipos de estructura'
         constraints = [
             models.UniqueConstraint(Lower('nombre'), 'empresa', name='proyectos_tipo_nombre_unico'),
         ]
@@ -41,9 +42,13 @@ class Proyecto(models.Model):
     (En reg se llama «Sitio»: es solo el término configurable de la empresa.)"""
 
     class Estado(models.TextChoices):
-        INGENIERIA = 'INGENIERIA', 'Ingeniería'
-        CONSTRUCCION = 'CONSTRUCCION', 'Construcción'
+        """Los estados por defecto: cómo marcha el proyecto (la etapa es la `fase`). Cada empresa puede definir su
+        propia lista: ver `proyectos.estados`."""
+
+        SIN_INICIAR = 'SIN_INICIAR', 'Sin iniciar'
+        EN_CURSO = 'EN_CURSO', 'En curso'
         PARALIZADO = 'PARALIZADO', 'Paralizado'
+        STAND_BY = 'STAND_BY', 'Postergado'
         CONCLUIDO = 'CONCLUIDO', 'Concluido'
         CANCELADO = 'CANCELADO', 'Cancelado'
 
@@ -51,13 +56,21 @@ class Proyecto(models.Model):
     nombre = models.CharField('Nombre', max_length=160)
     codigo = models.CharField('Código', max_length=40, blank=True)
     codigo_operador = models.CharField('Código del operador', max_length=60, blank=True)
-    tipo = models.ForeignKey(TipoProyecto, null=True, blank=True, on_delete=models.PROTECT, related_name='proyectos')
-    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.CONSTRUCCION)
+    tipo = models.ForeignKey(TipoProyecto, verbose_name='Tipo de estructura', null=True, blank=True, on_delete=models.PROTECT, related_name='proyectos')
+    estado = models.CharField('Estado', max_length=12, default=Estado.SIN_INICIAR)   # clave; la lista es de cada empresa
+    fase = models.CharField('Fase', max_length=12, blank=True)   # clave; opcional, la lista es de cada empresa
+    # La pone `save()` cuando cambia el estado; vacía = anterior a este registro. Solo el superusuario la corrige.
+    fecha_estado = models.DateField('Fecha del estado', null=True, blank=True)
     region = models.CharField('Región', max_length=80, blank=True)
     comuna = models.CharField('Comuna', max_length=80, blank=True)
-    ciudad = models.CharField('Ciudad', max_length=80, blank=True)
+    ciudad = models.CharField('Ciudad/Sede/Localidad', max_length=80, blank=True)
     descripcion = models.TextField('Descripción', blank=True)
-    equipo = models.ManyToManyField('cuentas.Membresia', blank=True, related_name='proyectos')
+    # Datos de la cartera de inversión (planilla oficial de la empresa). Todos opcionales.
+    gestion = models.PositiveSmallIntegerField('Gestión', null=True, blank=True)
+    tipo_inversion = models.CharField('Tipo de inversión', max_length=20, blank=True)
+    solicitante = models.CharField('Solicitante', max_length=60, blank=True)
+    cuenta = models.CharField('Cuenta', max_length=60, blank=True)   # registro SAP u otro que identifique al proyecto
+    presupuesto = models.DecimalField('Presupuesto', max_digits=16, decimal_places=2, null=True, blank=True)
     is_deleted = models.BooleanField(default=False, db_index=True)
     creado = models.DateTimeField(auto_now_add=True)
     actualizado = models.DateTimeField(auto_now=True)
@@ -81,6 +94,36 @@ class Proyecto(models.Model):
 
     def __str__(self):
         return f'{self.codigo} · {self.nombre}' if self.codigo else self.nombre
+
+    def save(self, *args, **kwargs):
+        """Al crear el proyecto o cambiar su estado se anota la fecha de hoy, salvo que en el mismo guardado se haya
+        indicado otra. Cubre todo lo que guarda con `save()`; un `QuerySet.update()` no pasa por aquí."""
+        campos = kwargs.get('update_fields')
+        if campos is None or 'estado' in campos:
+            antes = (type(self).objects.filter(pk=self.pk).values_list('estado', 'fecha_estado').first()
+                     if self.pk else None)
+            if antes is None:
+                self.fecha_estado = self.fecha_estado or timezone.localdate()
+            elif antes[0] != self.estado:
+                if self.fecha_estado == antes[1]:
+                    self.fecha_estado = timezone.localdate()
+                if campos is not None:
+                    kwargs['update_fields'] = [*campos, 'fecha_estado']
+        super().save(*args, **kwargs)
+
+    @property
+    def estado_info(self):
+        """Nombre y colores del estado según la empresa. En listas, usar `select_related('empresa')`."""
+        from .estados import info
+        return info(self.empresa, self.estado)
+
+    def get_estado_display(self):
+        return self.estado_info['nombre']
+
+    @property
+    def fase_info(self):
+        from .estados import FASES, info
+        return info(self.empresa, self.fase, FASES) if self.fase else None
 
     @property
     def coordenada_principal(self):
@@ -110,3 +153,48 @@ class ProyectoUbicacion(models.Model):
 
     def __str__(self):
         return f'{self.proyecto.codigo or self.proyecto.nombre} · {self.etiqueta}'
+
+
+class AsignacionQuerySet(models.QuerySet):
+    def vigentes(self):
+        """Las que rigen hoy: ya empezaron y no han terminado (`hasta` incluido)."""
+        hoy = timezone.localdate()
+        return self.filter(models.Q(hasta__isnull=True) | models.Q(hasta__gte=hoy), desde__lte=hoy)
+
+    def de_usuario(self, user):
+        """Las de una persona cuya membresía sigue activa."""
+        return self.filter(membresia__user=user, membresia__activa=True)
+
+
+class AsignacionProyecto(models.Model):
+    """Quién participa en un proyecto. No es información del proyecto: cambia en el tiempo y da acceso (chat del
+    proyecto, APU pendientes). Para quitar a alguien conservando el historial se le pone fecha en `hasta`.
+    Para saber quién tiene acceso hoy usar siempre `AsignacionProyecto.objects.vigentes()`."""
+
+    proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='asignaciones')
+    membresia = models.ForeignKey('cuentas.Membresia', verbose_name='Persona', on_delete=models.CASCADE,
+                                  related_name='asignaciones')
+    papel = models.CharField('Papel', max_length=60, blank=True)      # «Supervisor», «Responsable»…
+    desde = models.DateField('Desde', default=timezone.localdate)
+    hasta = models.DateField('Hasta', null=True, blank=True)          # vacío = sigue asignada
+
+    objects = AsignacionQuerySet.as_manager()
+
+    class Meta:
+        ordering = ['proyecto', '-desde', 'pk']
+        verbose_name = 'Asignación a proyecto'
+        verbose_name_plural = 'Asignaciones a proyectos'
+        constraints = [
+            # Una sola asignación abierta por persona y proyecto; las terminadas quedan como historial.
+            models.UniqueConstraint(fields=['proyecto', 'membresia'], condition=models.Q(hasta__isnull=True),
+                                    name='proyectos_asignacion_abierta_unica'),
+            models.CheckConstraint(condition=models.Q(hasta__isnull=True) | models.Q(hasta__gte=models.F('desde')),
+                                   name='proyectos_asignacion_fechas'),
+        ]
+
+    def __str__(self):
+        return f'{self.proyecto} · {self.membresia}' + (f' ({self.papel})' if self.papel else '')
+
+    def clean(self):
+        if self.proyecto_id and self.membresia_id and self.proyecto.empresa_id != self.membresia.empresa_id:
+            raise ValidationError({'membresia': 'La persona pertenece a otra empresa.'})

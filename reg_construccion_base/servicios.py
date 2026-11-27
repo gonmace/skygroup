@@ -97,7 +97,7 @@ def faltan_para_emitir(visita):
     asignados = pasos.asignados_de(visita, clave)
     faltan = []
     for a in asignados:
-        bloques, _ = pasos.construir_paso(visita, clave, a.paso, datos.get(a.paso.nombre), None, False)
-        if any(not b['pw'].config.get('opcional') and b['nivel'] < 3 for b in bloques):
+        bloques, _ = pasos.construir_paso(visita, clave, a.paso, datos.get(a.paso.nombre), None, False, datos)
+        if any(not b['opcional'] and b['nivel'] < 3 for b in bloques):
             faltan.append(a.paso.titulo)
     return faltan

@@ -1,0 +1,44 @@
+{% extends "shell.html" %}
+{% block page_title %}Campos de {{ obj.termino_proyecto_plural|lower }}{% endblock %}
+{% block content_main %}
+<a href="{% url 'panel:empresas' %}" class="link text-sm">← Empresas</a>
+<p class="mb-4 mt-2 text-sm text-base-content/70">
+  Elige qué campos usa <strong>{{ obj.nombre }}</strong> y cómo se llaman. Nombre, Fase y Estado se usan siempre.
+  Apagar un campo no borra sus datos: solo deja de mostrarse en el formulario, la ficha, la lista y la importación.
+</p>
+<form method="post">
+  {% csrf_token %}
+  <div class="table-card overflow-x-auto">
+    <table class="table">
+      <thead><tr><th class="w-0">Usar</th><th>Campo</th><th>Nombre en esta empresa</th><th class="text-right">Con datos (de {{ total }})</th></tr></thead>
+      <tbody>
+      {% for c in fijos %}
+        <tr>
+          <td><input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" checked disabled aria-label="El campo {{ c.nombre }} se usa siempre"></td>
+          <td>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div><span class="font-medium">{{ c.nombre }}</span><p class="text-xs text-base-content/60">Se usa siempre.</p></div>
+              {% if c.opciones %}<a href="{{ c.opciones }}" class="btn btn-primary btn-sm gap-1" aria-label="Definir opciones de {{ c.nombre }}">{% include "components/icon.html" with name="list" cls="size-4" %}Definir opciones</a>{% endif %}
+            </div>
+          </td>
+          <td><input type="text" class="input input-bordered input-sm w-full min-w-40" value="{{ c.nombre }}" disabled data-sin-dictado aria-label="Nombre del campo {{ c.nombre }}"></td>
+          <td class="text-right tabular-nums">{{ c.con_datos }}</td>
+        </tr>
+      {% endfor %}
+      {% for f in filas %}
+        <tr>
+          <td><input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" name="usar_{{ f.clave }}" {% if f.usar %}checked{% endif %} aria-label="Usar el campo {{ f.original }}"></td>
+          <td><span class="font-medium">{{ f.original }}</span>{% if f.ayuda %}<p class="text-xs text-base-content/60">{{ f.ayuda }}</p>{% endif %}</td>
+          <td><input type="text" class="input input-bordered input-sm w-full min-w-40" name="nombre_{{ f.clave }}" value="{{ f.nombre }}" maxlength="{{ largo }}" placeholder="{{ f.original }}" aria-label="Nombre del campo {{ f.original }}"></td>
+          <td class="text-right tabular-nums">{{ f.con_datos }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="mt-4 flex justify-end gap-2">
+    <a href="{% url 'panel:empresas' %}" class="btn btn-ghost">Cancelar</a>
+    <button type="submit" class="btn btn-primary">Guardar</button>
+  </div>
+</form>
+{% endblock %}

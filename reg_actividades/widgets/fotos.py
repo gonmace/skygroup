@@ -14,6 +14,7 @@ def _entero(config, *claves, defecto):
 
 class _FotosBase(WidgetBase):
     guarda_datos = False
+    contador = True   # False: no se muestra «tomadas/mínimo» (botón, paso ni galería)
     insignia_texto = ''   # texto fijo en la esquina del botón (en vez del contador); la config `insignia` lo reemplaza
     plantilla = 'reg_actividades/widgets/camera.html'
 
@@ -49,9 +50,9 @@ class _FotosBase(WidgetBase):
 
     def contexto(self, datos, config, ctx):
         fotos = list(self._fotos(config, ctx))
-        return {'fotos': fotos[:12], 'total': len(fotos), 'minimo': self.minimo(config),
+        return {'fotos': fotos[:12], 'total': len(fotos), 'minimo': self.minimo(config), 'contador': self.contador,
                 'etapa': self.etapa(config, ctx), 'etiqueta': config.get('label', self.nombre),
-                'exigir_metadatos': bool(config.get('exigir_metadatos'))}
+                'exigir_metadatos': config.get('exigir_metadatos', True)}
 
 
 @registrar
@@ -65,6 +66,7 @@ class CameraLibroWidget(_FotosBase):
     """Segunda cámara de un paso: sus fotos van a una etapa propia (config `etapa`, por defecto «obra_libro»)."""
     slug = 'camera_libro_widget'
     nombre = 'Libro de obras'
+    contador = False
     insignia_texto = 'Libro de Obras'   # el ícono solo no basta para reconocerlo: el botón lleva su nombre en la esquina
 
     def etapa(self, config, ctx):

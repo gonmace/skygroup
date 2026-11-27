@@ -32,7 +32,8 @@ class ChatWebSocketTests(TransactionTestCase):
         for u in (self.ana, self.beto, self.cami):
             self.m[u.pk] = agregar_miembro(u, self.a, rol_por_base(self.a, RolBase.MIEMBRO))
         self.p = Proyecto.objects.create(empresa=self.a, nombre='Secreto', codigo='S')
-        self.p.equipo.add(self.m[self.ana.pk], self.m[self.beto.pk])   # cami queda fuera del proyecto
+        for u in (self.ana, self.beto):   # cami queda fuera del proyecto
+            self.p.asignaciones.create(membresia=self.m[u.pk])
         self.app = URLRouter(websocket_urlpatterns)
 
     def com(self, slug, user):

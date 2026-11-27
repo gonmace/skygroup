@@ -102,6 +102,21 @@ class Empresa(models.Model):
         help_text='Ej. «Sitios».',
     )
 
+    campos_proyecto = models.JSONField(
+        'Campos de proyecto', default=dict, blank=True, editable=False,
+        help_text='Qué campos de proyecto usa la empresa y cómo los llama (ver proyectos.campos).',
+    )
+
+    estados_proyecto = models.JSONField(
+        'Estados de proyecto', default=list, blank=True, editable=False,
+        help_text='Lista de estados de proyecto de la empresa; vacía = los de siempre (ver proyectos.estados).',
+    )
+
+    fases_proyecto = models.JSONField(
+        'Fases de proyecto', default=list, blank=True, editable=False,
+        help_text='Lista de fases de proyecto de la empresa; vacía = Ingeniería y Construcción (ver proyectos.estados).',
+    )
+
     # ── Término para el reporte de personal (Asistencia) ──
     termino_certificado = models.CharField(
         'Nombre del reporte de personal', max_length=60, blank=True, default=REPORTE_CONTROL_PERSONAL,

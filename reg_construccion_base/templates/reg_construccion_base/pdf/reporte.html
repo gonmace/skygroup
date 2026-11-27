@@ -1,116 +1,162 @@
 {% load l10n %}
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="UTF-8"><title>Reporte inspección - supervisión — {{ codigo }}</title></head>
+<head><meta charset="UTF-8"><title>Reporte de Supervisión de campo — {{ codigo|default:proyecto.nombre }}</title>
+<style>:root { --pdf-color: {{ colores.color }}; --pdf-texto: {{ colores.texto }}; --pdf-tinta: {{ colores.tinta }}; }</style></head>
 <body>
 {% if borrador %}<div class="marca-agua">BORRADOR</div>{% endif %}
 
 <div id="page-header">
   <table class="header-table"><tr>
     <td class="header-logo left">{% if logo_empresa %}<img src="{{ logo_empresa }}" alt="{{ empresa.nombre }}">{% endif %}</td>
-    <td class="header-title"><h1>Reporte Inspección - Supervisión<br>{% if codigo %}{{ codigo }} · {% endif %}{{ proyecto.nombre }}{% if registro.rev_numero %} · Rev. {{ registro.rev_numero }}{% endif %}</h1></td>
+    <td class="header-title">
+      <h1>Reporte de Supervisión de campo</h1>
+      <div class="header-proyecto">{% if codigo %}{{ codigo }} · {% endif %}{{ proyecto.nombre }}</div>
+      <div class="header-fecha">{{ registro.fecha|date:"d/m/Y" }}</div>
+    </td>
     <td class="header-logo right">{% if logo_proveedor %}<img src="{{ logo_proveedor }}" alt="{{ proveedor|default:'Proveedor' }}">{% endif %}</td>
   </tr></table>
 </div>
+<div id="page-footer">{% if codigo %}{{ codigo }}{% else %}{{ proyecto.nombre|truncatechars:50 }}{% endif %} · Visita {{ registro.numero }} · {{ registro.rev_etiqueta }}{% if borrador %} · BORRADOR{% endif %}</div>
 
-<div class="seccion-2col">
-  <article class="seccion-2col-izq">
+<table class="fichas"><tr>
+  <td class="ficha">
+    <h3>Proyecto</h3>
     <table class="datos-2col">
-      <tr><th>Nombre:</th><td>{{ proyecto.nombre }}</td></tr>
-      <tr><th>Código:</th><td>{{ codigo }}</td></tr>
-      <tr><th>Tipo:</th><td>{{ proyecto.tipo.nombre|default:"—" }}</td></tr>
-      <tr><th>Primera visita:</th><td>{{ fecha_inicio|date:"d/m/Y"|default:"—" }}</td></tr>
-      <tr><th>Contratista:</th><td>{{ registro.contratista.nombre|default:"—" }}</td></tr>
+      {% for etiqueta, valor in ficha_proyecto %}<tr><th>{{ etiqueta }}</th><td>{{ valor|linebreaksbr }}</td></tr>
+      {% endfor %}
+      <tr><th>Contratista</th><td>{{ registro.contratista.nombre|default:"—" }}</td></tr>
     </table>
-  </article>
-  <article class="seccion-2col-der">
-    <h2>Datos de la Visita</h2>
+  </td>
+  <td class="ficha-separador"></td>
+  <td class="ficha">
+    <h3>Visita</h3>
     <table class="datos-2col">
-      <tr><th>Supervisor:</th><td>{{ supervisor }}</td></tr>
-      <tr><th>Fecha:</th><td>{{ registro.fecha|date:"d/m/Y" }}</td></tr>
-      <tr><th>Semana:</th><td>{{ registro.fecha|date:"W" }}</td></tr>
-      <tr><th>Días transcurridos:</th><td>{{ dias_transcurridos|default_if_none:"—" }}</td></tr>
-      <tr><th>Objeto:</th><td>{{ motivo|default:"—" }}</td></tr>
-      {% if registro.concluido and registro.emitido_en %}<tr><th>Emitida:</th><td>{{ registro.emitido_en|date:"d/m/Y H:i" }}</td></tr>{% endif %}
+      <tr><th>Fecha</th><td>{{ registro.fecha|date:"d/m/Y" }} · semana {{ registro.fecha|date:"W" }}</td></tr>
+      <tr><th>Días desde 1.ª visita</th><td>{{ dias_transcurridos|default_if_none:"—" }}</td></tr>
+      <tr><th>Supervisor</th><td>{{ supervisor|default:"—" }}</td></tr>
+      <tr><th>Tipo de visita</th><td>{{ motivo|default:"—" }}</td></tr>
+      <tr><th>Trabajos</th><td>{{ situacion|default:"—" }}</td></tr>
+      <tr><th>Estado del reporte</th><td>{% if borrador %}Borrador (sin emitir){% else %}Emitido{% if registro.emitido_en %} el {{ registro.emitido_en|date:"d/m/Y" }}{% endif %}{% endif %}</td></tr>
+      {% if registro.rev_numero and registro.rev_comentario %}<tr><th>Motivo de la revisión</th><td>{{ registro.rev_comentario }}</td></tr>{% endif %}
     </table>
-    <h2>Coordenadas</h2>
-    <table class="coords">
-      <tr><th>Lat.</th><td>{{ coord_lat }}</td><td class="coords-dec">{{ coord_lat_deg }}</td></tr>
-      <tr><th>Lon.</th><td>{{ coord_lon }}</td><td class="coords-dec">{{ coord_lon_deg }}</td></tr>
-    </table>
-  </article>
-</div>
+  </td>
+</tr></table>
 
-{% if comentario %}<article><h2>Comentario</h2><div class="parrafos">{{ comentario|linebreaks }}</div></article>{% endif %}
+{% if descripcion_proyecto %}<article id="descripcion"><h3>{{ descripcion_proyecto.etiqueta }}</h3><div class="parrafos">{{ descripcion_proyecto.texto|linebreaks }}</div></article>{% endif %}
 
-<article id="actividades">
-  <h2>Actividades en Ejecución</h2>
-  {% if actividades %}<ol class="lista-numerada">{% for a in actividades %}<li>{{ a }}</li>{% endfor %}</ol>
-  {% else %}<p class="sin-datos">Sin actividades registradas.</p>{% endif %}
+<article id="resumen">
+  <h2>Resumen</h2>
+  <table class="cifras"><tr>
+    <td><div class="cifra">{{ resumen.nuevas }}</div><div class="cifra-titulo">Observaciones</div>
+      <div class="cifra-detalle">{% for s in resumen.nuevas_severidad %}{{ s.nombre }}: {{ s.n }}{% if not forloop.last %} · {% endif %}{% endfor %}</div></td>
+    <td><div class="cifra">{{ resumen.anteriores }}</div><div class="cifra-titulo">Estado de las observaciones</div>
+      <div class="cifra-detalle">Abiertas: {{ resumen.abiertas }} · En proceso: {{ resumen.en_proceso }} · Cerradas: {{ resumen.cerradas }}</div></td>
+    <td><div class="cifra">{{ resumen.vencidas }}</div><div class="cifra-titulo">Observaciones vencidas</div>
+      <div class="cifra-detalle">De visitas anteriores, a la fecha del reporte</div></td>
+  </tr><tr>
+    <td><div class="cifra">{{ resumen.verificadas }}</div><div class="cifra-titulo">Verificadas en esta visita</div></td>
+    <td><div class="cifra">{{ actividades|length }}</div><div class="cifra-titulo">Actividades en ejecución</div></td>
+    <td><div class="cifra">{{ recursos|length }}</div><div class="cifra-titulo">Recursos registrados</div></td>
+  </tr></table>
 </article>
 
-{% if recursos or trabajadores or equipo_pesado %}
-<article id="recursos">
-  <h2>Recursos Presentes</h2>
-  {% if recursos %}<ul class="lista-puntos">{% for r in recursos %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
-  {% if trabajadores or equipo_pesado %}<table class="datos-2col">
-    {% if trabajadores %}<tr><th>Trabajadores (aprox.):</th><td>{{ trabajadores|floatformat:"0" }}</td></tr>{% endif %}
-    {% if equipo_pesado %}<tr><th>Equipo pesado:</th><td>{{ equipo_pesado }}</td></tr>{% endif %}
-  </table>{% endif %}
+{% if hay_coordenadas %}
+<article id="ubicacion">
+  <h2>Ubicación de la Inspección</h2>
+  <table class="ubicacion"><tr>
+    <td class="ubicacion-datos">
+      {% if not con_gps %}<p class="nota">La visita no registró GPS: se muestran las coordenadas del proyecto.</p>{% endif %}
+      <dl>
+        <dt>Latitud</dt><dd>{{ coord_lat }} <span class="subdato">({{ coord_lat_deg }})</span></dd>
+        <dt>Longitud</dt><dd>{{ coord_lon }} <span class="subdato">({{ coord_lon_deg }})</span></dd>
+        {% if precision is not None %}<dt>Precisión del GPS</dt><dd>± {{ precision }} m</dd>{% endif %}
+      </dl>
+    </td>
+    {% if mapa_llegada %}<td class="ubicacion-mapa"><img src="{{ mapa_llegada }}" style="height: {{ alto_mapa|default:230 }}pt" alt="Mapa de la ubicación de la inspección"></td>{% endif %}
+  </tr></table>
 </article>
 {% endif %}
 
-<article id="hallazgos">
-  <h2>Hallazgos y Observaciones</h2>
+{% if not solo_portada %}
+{% if comentario %}<article id="contexto"><h2>Objeto de la Visita</h2><div class="parrafos">{{ comentario|linebreaks }}</div></article>{% endif %}
+
+<table class="fichas bloque-listas"><tr>
+  <td class="ficha-libre">
+    <h2>Actividades en Ejecución</h2>
+    {% if actividades %}<ol class="lista-numerada">{% for a in actividades %}<li>{{ a }}</li>{% endfor %}</ol>
+    {% else %}<p class="sin-datos">Sin actividades registradas.</p>{% endif %}
+  </td>
+  <td class="ficha-separador"></td>
+  <td class="ficha-libre">
+    <h2>Recursos Presentes</h2>
+    {% if recursos %}<ul class="lista-puntos">{% for r in recursos %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+    {% if trabajadores or equipo_pesado %}<table class="datos-2col">
+      {% if trabajadores %}<tr><th>Trabajadores (aprox.)</th><td>{{ trabajadores|floatformat:"0" }}</td></tr>{% endif %}
+      {% if equipo_pesado %}<tr><th>Equipo pesado</th><td>{{ equipo_pesado }}</td></tr>{% endif %}
+    </table>{% endif %}
+    {% if not recursos and not trabajadores and not equipo_pesado %}<p class="sin-datos">{% if situacion == "Paralizados" %}Sin recursos en el frente (trabajos paralizados).{% else %}Sin recursos registrados.{% endif %}</p>{% endif %}
+  </td>
+</tr></table>
+
+<article id="observaciones">
+  <h2>Observaciones</h2>
   {% if hallazgos %}
   <table class="tabla-hallazgos">
-    <thead><tr><th>Cód.</th><th>Tipo</th><th>Severidad</th><th>Descripción</th><th>Responsable</th><th>Plazo</th><th>Estado</th></tr></thead>
+    <thead><tr><th class="col-cod">Cód.</th><th class="col-corta">Tipo</th><th class="col-corta">Severidad</th><th>Descripción</th><th class="col-fecha">Plazo</th><th class="col-corta">Estado</th></tr></thead>
     <tbody>
     {% for h in hallazgos %}
-      <tr><td>{{ h.codigo }}</td><td>{{ h.get_tipo_display }}</td><td><span class="sev sev-{{ h.severidad }}">{{ h.get_severidad_display }}</span></td>
-          <td>{{ h.descripcion }}</td><td>{{ h.responsable|default:"—" }}</td>
-          <td class="{% if h.vencido %}vencido{% endif %}">{{ h.plazo|date:"d/m/Y"|default:"—" }}</td>
-          <td><span class="est est-{{ h.estado }}">{{ h.get_estado_display }}</span></td></tr>
+      <tr><td class="codigo">{{ h.codigo }}</td><td>{{ h.get_tipo_display }}</td><td><span class="sev sev-{{ h.severidad }}">{{ h.get_severidad_display }}</span></td>
+          <td>{{ h.descripcion|linebreaksbr }}</td>
+          <td>{{ h.plazo|date:"d/m/Y"|default:"—" }}{% if h.vencido_fecha %}<div class="vencido">Vencida</div>{% endif %}</td>
+          <td><span class="est est-{{ h.estado_fecha }}">{{ h.estado_texto }}</span></td></tr>
     {% endfor %}
     </tbody>
   </table>
-  {% elif sin_hallazgos %}<p class="sin-datos">Sin hallazgos en esta visita.</p>
-  {% else %}<p class="sin-datos">Sin hallazgos registrados.</p>{% endif %}
-  <div class="resumen-obs"><strong>Observaciones abiertas del proyecto:</strong> {{ resumen.total }}
-    {% for nombre, n in resumen.por_severidad %}<span>· {{ nombre }}: {{ n }}</span>{% endfor %}
-    {% if resumen.vencidos %}<span class="vencido">· Vencidas: {{ resumen.vencidos }}</span>{% endif %}</div>
+  {% elif sin_hallazgos %}<p class="sin-datos">Sin observaciones en esta visita.</p>
+  {% else %}<p class="sin-datos">Sin observaciones registradas.</p>{% endif %}
 </article>
 
-{% if seguimientos %}
-<article id="seguimiento">
-  <h2>Verificación de Observaciones Previas</h2>
+<article id="estado-observaciones">
+  <h2>Estado de las Observaciones</h2>
+  {% if anteriores %}
+  <p class="nota">Observaciones de visitas anteriores, según su estado al {{ registro.fecha|date:"d/m/Y" }}.</p>
   <table class="tabla-hallazgos">
-    <thead><tr><th>Cód.</th><th>Descripción</th><th>Visita de origen</th><th>Resultado</th><th>Comentario</th></tr></thead>
+    <thead><tr><th class="col-cod">Cód.</th><th class="col-corta">Severidad</th><th>Descripción</th><th class="col-fecha">Origen</th><th class="col-dias">Días abierta</th><th class="col-fecha">Plazo</th><th class="col-corta">Estado</th></tr></thead>
     <tbody>
-    {% for s in seguimientos %}
-      <tr><td>{{ s.hallazgo.codigo }}</td><td>{{ s.hallazgo.descripcion }}</td><td>N° {{ s.hallazgo.visita.numero }}</td>
-          <td><span class="est est-{{ s.estado }}">{{ s.get_estado_display }}</span></td><td>{{ s.comentario|default:"—" }}</td></tr>
+    {% for h in anteriores %}
+      <tr{% if h.vencido_fecha %} class="fila-vencida"{% endif %}><td class="codigo">{{ h.codigo }}</td>
+          <td><span class="sev sev-{{ h.severidad }}">{{ h.get_severidad_display }}</span></td>
+          <td>{{ h.descripcion|linebreaksbr }}<div class="subdato">{{ h.get_tipo_display }}</div>
+            {% if h.verificacion.comentario %}<div class="verificacion"><strong>En esta visita:</strong> {{ h.verificacion.comentario|linebreaksbr }}</div>{% endif %}</td>
+          <td>{{ h.visita.fecha|date:"d/m/Y" }}</td><td class="num">{{ h.dias_abierto }}</td>
+          <td>{{ h.plazo|date:"d/m/Y"|default:"Sin plazo" }}{% if h.vencido_fecha %}<div class="vencido">Vencida</div>{% endif %}</td>
+          <td><span class="est est-{{ h.estado_fecha }}">{{ h.estado_texto }}</span>{% if h.cerrado_el %}<div class="subdato">{{ h.cerrado_el|date:"d/m/Y" }}</div>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>
+  {% else %}<p class="sin-datos">Sin observaciones de visitas anteriores.</p>{% endif %}
 </article>
-{% endif %}
 
 {% if instrucciones %}
 <article id="instrucciones">
-  <h2>Instrucciones y Acuerdos en Sitio</h2>
-  <ol class="lista-numerada">{% for i in instrucciones %}<li>{{ i }}</li>{% endfor %}</ol>
+  <h2>Instrucciones y Acuerdos</h2>
+  <ol class="lista-numerada">{% for i in instrucciones %}<li>{{ i|linebreaksbr }}</li>{% endfor %}</ol>
 </article>
 {% endif %}
 
-{% if fotos_actividades %}<article id="fotos-actividades"><h2>Registro Fotográfico — Actividades</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_actividades cols=fotos_actividades_cols %}</article>{% endif %}
-{% if fotos_hallazgos %}<article id="fotos-hallazgos"><h2>Registro Fotográfico — Hallazgos</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_hallazgos cols=fotos_hallazgos_cols %}</article>{% endif %}
-{% if fotos_seguimiento %}<article id="fotos-seguimiento"><h2>Registro Fotográfico — Verificación</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_seguimiento cols=fotos_seguimiento_cols %}</article>{% endif %}
-{% if fotos_libro %}<article id="libro-obras"><h2>Libro de Obras</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_libro cols=fotos_libro_cols %}</article>{% endif %}
+<div class="firmas"><div class="linea">Supervisor<br><strong>{{ supervisor }}</strong>
+  {% if registro.concluido and registro.emitido_en %}<div class="emitido">{{ registro.emitido_en|date:"d/m/Y H:i" }}</div>{% endif %}</div></div>
 
-<table class="firmas"><tr>
-  <td><div class="linea">Supervisor<br><strong>{{ supervisor }}</strong></div></td>
-  <td><div class="linea">Contratista (representante)<br><strong>{{ registro.contratista.nombre|default:" " }}</strong></div></td>
-</tr></table>
+{% if hay_anexo %}
+<div class="anexo">
+  <p class="anexo-titulo">Anexo: Reporte fotográfico</p>
+  {% if fotos_actividades %}<article id="fotos-actividades"><h2>Actividades</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_actividades cols=fotos_actividades_cols %}</article>{% endif %}
+  {% if fotos_hallazgos %}<article id="fotos-hallazgos"><h2>Observaciones</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_hallazgos cols=fotos_hallazgos_cols %}</article>{% endif %}
+  {% if fotos_seguimiento %}<article id="fotos-seguimiento"><h2>Verificación</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_seguimiento cols=fotos_seguimiento_cols %}</article>{% endif %}
+  {% if fotos_libro %}<article id="libro-obras"><h2>Libro de Obras</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_libro cols=fotos_libro_cols %}</article>{% endif %}
+</div>
+{% endif %}
+{% endif %}
 </body>
 </html>

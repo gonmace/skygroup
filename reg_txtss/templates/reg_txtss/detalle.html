@@ -5,7 +5,7 @@
 <div class="mx-auto mb-3 flex max-w-2xl items-center gap-2">
   <a href="{% url 'reg_txtss:lista' %}" class="btn btn-ghost btn-sm -ml-2 min-h-11">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Registros</a>
   <span class="ml-auto badge {% if r.concluido %}badge-success{% else %}badge-ghost{% endif %} gap-1.5">
-    <span class="inline-block size-2 rounded-full {% if r.color == 'verde' %}bg-success{% elif r.color == 'amarillo' %}bg-warning{% else %}bg-error{% endif %}"></span>{% if r.concluido %}Concluido{% else %}Abierto{% endif %}
+    <span class="inline-block size-2 rounded-full {% if r.color == 'verde' %}bg-success{% elif r.color == 'amarillo' %}bg-warning{% else %}bg-error{% endif %}"></span>{% if r.concluido %}{{ terminos.Hecho }}{% else %}Abierto{% endif %}
   </span>
 </div>
 <div class="mx-auto grid max-w-2xl gap-4">
@@ -27,7 +27,7 @@
           <button class="btn h-10 min-h-10 rounded-lg">Guardar fecha</button>
         </form>
       </details>
-    {% elif r.concluido %}<p class="text-sm text-base-content/60">El registro está concluido y es de solo lectura.</p>{% endif %}
+    {% elif r.concluido %}<p class="text-sm text-base-content/60">{{ terminos.El }} {{ terminos.doc }} está {{ terminos.hecho }} y es de solo lectura.</p>{% endif %}
   </div></section>
 
   <section class="order-first"><div>

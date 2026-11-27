@@ -1,15 +1,100 @@
-/* Complementos de «Reporte de Visita de Supervisión» sobre la hoja de Construcción. */
-.tabla-hallazgos { width: 100%; border-collapse: collapse; font-size: 9pt; margin: .4em 0 1em; }
-.tabla-hallazgos th { background: #e60000; color: #fff; text-align: left; padding: 4px 6px; border: 1px solid #000; font-size: 8.5pt; font-weight: 700; text-transform: uppercase; }
-.tabla-hallazgos td { padding: 4px 6px; border: 1px solid #000; vertical-align: top; }
-.tabla-hallazgos tr { page-break-inside: avoid; }
-.sev { display: inline-block; padding: 1px 6px; border-radius: 8px; font-size: 8pt; font-weight: 700; color: #fff; }
-.sev-critica { background: #c62828; } .sev-mayor { background: #e08a00; } .sev-menor { background: #757575; }
-.est { font-weight: 700; } .est-abierto { color: #c62828; } .est-en_proceso { color: #e08a00; } .est-cerrado { color: #2e7d32; }
-.vencido { color: #c62828; font-weight: 700; }
-.resumen-obs { border-left: 4px solid #e60000; padding: 6px 10px; margin: .6em 0; font-size: 9.5pt; background: #f5f5f5; }
-.resumen-obs span { margin-right: 14px; }
-.firmas { width: 100%; margin-top: 3cm; page-break-inside: avoid; border-collapse: collapse; }
-.firmas td { width: 50%; text-align: center; padding: 0 1cm; }
-.firmas .linea { border-top: .5px solid #000; padding-top: 4px; font-size: 9.5pt; }
-.header-logo.left img { display: block; margin: 0 auto; max-height: 40px; max-width: 100%; height: auto; width: auto; border: none; }
+/* «Reporte de Visita de Supervisión» sobre la hoja de Construcción (que no se modifica).
+   Los colores --pdf-* los define la plantilla con el color de la empresa. Rojo, ámbar y verde son solo de estado. */
+@page {
+  size: A4;
+  margin: 3.1cm 1.5cm 1.8cm;
+  @top-center { content: element(page-header); width: 100%; vertical-align: bottom; padding-bottom: .35cm; }
+  @bottom-left { content: element(page-footer); vertical-align: middle; }
+  @bottom-center { content: none; }
+  @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 8pt; color: #6b7280; margin: 0; vertical-align: middle; }
+}
+html { font-size: 10pt; color: #1f2937; line-height: 1.35; }
+
+/* Cabecera y pie */
+#page-header { position: running(page-header); padding-bottom: 6px; border-bottom: .5pt solid #000; }
+#page-footer { position: running(page-footer); font-size: 8pt; color: #6b7280; white-space: nowrap; }
+.header-title h1 { font-size: 11.5pt; color: #111827; letter-spacing: .02em; }
+.header-proyecto { font-size: 11.5pt; line-height: 1.2; font-weight: 700; color: var(--pdf-texto); margin-top: 2px; }
+.header-fecha { font-size: 8.5pt; color: #4b5563; }
+.header-logo.left img, .header-logo.right img { display: block; margin: 0 auto; max-height: 40px; max-width: 100%; height: auto; width: auto; border: none; }
+
+/* Títulos */
+h2 { color: var(--pdf-texto); font-size: 10.5pt; font-weight: 700; letter-spacing: .04em; margin: 15px 0 7px; padding-bottom: 3px; border-bottom: 1px solid var(--pdf-color); break-after: avoid; }
+h3 { margin: 0 0 3px; font-size: 9pt; font-weight: 700; letter-spacing: .06em; color: var(--pdf-texto); }
+.nota { font-size: 8.5pt; color: #6b7280; margin: 0 0 5px; break-after: avoid; }
+.subdato { font-size: 8pt; font-weight: 400; color: #6b7280; }
+
+/* Fichas en dos columnas */
+.fichas { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.fichas > tbody > tr > td { vertical-align: top; }
+.ficha { border: 1px solid #d1d5db; border-top: 3px solid var(--pdf-color); padding: 7px 10px 3px; }
+.ficha-libre { padding: 0; }
+.fichas td.ficha-separador { width: 14px; padding: 0; }
+.datos-2col { font-size: 9pt; margin: 2px 0; }
+.datos-2col th { width: 43%; color: #6b7280; padding: 2.5px 8px 2.5px 0; }
+.datos-2col td { color: #111827; padding: 2.5px 0; }
+
+/* Resumen ejecutivo */
+.cifras { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 7px; margin: 0 -7px; width: calc(100% + 14px); break-inside: avoid; }
+.cifras td { background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 10px; vertical-align: top; }
+.cifra { font-size: 21pt; font-weight: 800; line-height: 1.1; color: #374151; }   /* solo grises: en color parecían alarmas */
+.cifra-titulo { font-size: 8.5pt; font-weight: 700; color: #111827; }
+.cifra-detalle { font-size: 7.5pt; color: #4b5563; margin-top: 2px; }
+
+.parrafos { font-size: 9.5pt; }
+.parrafos p { margin: 0 0 4px; }
+/* Parte de los datos del proyecto: mismo recuadro y título que las fichas. */
+#descripcion { margin-top: 8px; border: 1px solid #d1d5db; padding: 7px 10px 3px; }
+#descripcion h3 { text-transform: uppercase; }
+#descripcion .parrafos { font-size: 9pt; }
+.bloque-listas h2 { margin-top: 12px; }
+.lista-numerada, .lista-puntos { margin: 0 0 4px 16px; padding: 0; font-size: 9.5pt; }
+.lista-numerada li, .lista-puntos li { margin-bottom: 3px; }
+
+/* Tablas de observaciones */
+.tabla-hallazgos { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8.5pt; margin: 0 0 6px; }
+.tabla-hallazgos th { background: var(--pdf-color); color: var(--pdf-tinta); text-align: left; vertical-align: bottom; padding: 4px 5px; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; }
+.tabla-hallazgos td { padding: 5px; border-bottom: 1px solid #d1d5db; vertical-align: top; overflow-wrap: break-word; }
+.tabla-hallazgos tr { break-inside: avoid; }
+.tabla-hallazgos .col-cod { width: 1.25cm; }
+.tabla-hallazgos .col-corta { width: 1.9cm; }
+.tabla-hallazgos .col-fecha { width: 1.9cm; }
+.tabla-hallazgos .col-dias { width: 1.35cm; }
+.tabla-hallazgos .col-ancha { width: 3.8cm; }
+.tabla-hallazgos .codigo { font-weight: 700; white-space: nowrap; }
+.tabla-hallazgos .num { text-align: center; }
+.fila-vencida td { background: #fef2f2; }
+.fila-vencida td:first-child { border-left: 3px solid #b91c1c; }
+
+.sev { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 7.5pt; font-weight: 700; border: 1px solid; white-space: nowrap; }
+.sev-critica { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
+.sev-mayor { color: #92400e; background: #fef3c7; border-color: #fcd34d; }
+.sev-menor { color: #374151; background: #f3f4f6; border-color: #d1d5db; }
+.est { font-weight: 700; }
+.est-abierto { color: #b91c1c; } .est-en_proceso { color: #92400e; } .est-cerrado { color: #166534; } .est-sin_cambios { color: #4b5563; }
+.vencido { color: #b91c1c; font-weight: 700; }
+
+.verificacion { margin-top: 3px; font-size: 8pt; color: #374151; }
+
+/* Ubicación: datos a la izquierda y mapa a la derecha; el alto del mapa lo calcula `_alto_mapa` */
+#ubicacion { break-inside: avoid; }
+#ubicacion h2 { margin-top: 8px; }
+.ubicacion { width: 100%; border-collapse: collapse; }
+.ubicacion td { vertical-align: top; padding: 0; }
+.ubicacion-datos dl { margin: 0; font-size: 9pt; }
+.ubicacion-datos dt { color: #6b7280; }
+.ubicacion-datos dd { margin: 0 0 7px; font-weight: 600; color: #111827; }
+.ubicacion-mapa { width: 1%; text-align: right; padding-left: 12px !important; }
+.ubicacion-mapa img { display: block; width: auto; max-width: 13.4cm; object-fit: contain; border: 1px solid #d1d5db; }
+
+/* Firma del supervisor */
+.firmas { width: 8cm; margin: 2.2cm auto 0; text-align: center; break-inside: avoid; }
+.firmas .linea { border-top: .5px solid #111827; padding-top: 4px; font-size: 9pt; }
+.firmas .emitido { margin-top: 3px; font-size: 8pt; color: #6b7280; }
+
+/* Anexo fotográfico: en página aparte */
+.anexo { break-before: page; }
+.anexo-titulo { margin: 0; text-align: center; font-size: 15pt; font-weight: 800; color: #111827; }
+.anexo .fotos-tabla { width: 100%; margin: 0; border-spacing: 8px; }
+.anexo .foto-card-landscape { margin-bottom: 0; }
+.anexo h2 { margin-top: 8px; margin-bottom: 0; }

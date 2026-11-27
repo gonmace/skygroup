@@ -115,7 +115,7 @@ def _puntos(user, empresa):
             detalle.append(f'{abiertos[p.pk]} hallazgo{"s" if abiertos[p.pk] != 1 else ""} abierto{"s" if abiertos[p.pk] != 1 else ""}')
         puntos.append({
             'id': p.pk, 'lat': float(u.lat), 'lon': float(u.lon), 'nombre': p.nombre, 'codigo': p.codigo,
-            'estado': p.estado, 'estado_txt': p.get_estado_display(), 'tipo': p.tipo.nombre if p.tipo_id else sin_tipo,
+            'estado_txt': p.get_estado_display(), 'color': p.estado_info['hex'], 'tipo': p.tipo.nombre if p.tipo_id else sin_tipo,
             'url': reverse('reg_construccion_base:detalle', args=[v.pk]), 'detalle': ' · '.join(detalle),
         })
     return puntos

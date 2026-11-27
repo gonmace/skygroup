@@ -15,6 +15,7 @@ from reg_base.alcance import puede_escribir, registros_visibles
 from reg_base.estado import color_estado
 
 from reg_actividades.servicios import contexto_pasos
+from reg_actividades.terminos import terminos
 
 from .forms import ActivarTxtssForm, ResponsableForm
 from .models import ALTERNATIVAS, RegTxtss
@@ -165,7 +166,8 @@ def detalle(request, pk):
 def concluir(request, pk):
     r = acciones.obtener_registro(request, RegTxtss, pk)
     concluido = acciones.alternar_concluido(request.user, r)
-    messages.success(request, 'Registro concluido.' if concluido else 'Registro reabierto.')
+    t = terminos(r, 'txtss')
+    messages.success(request, f'{t.Doc} {t.hecho if concluido else t.reabierto}.')
     return redirect('reg_txtss:detalle', pk=r.pk)
 
 

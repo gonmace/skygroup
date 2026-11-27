@@ -270,6 +270,41 @@ def regenerar_afectados(registro, clave, paso_cambiado):
             guardar_imagen(registro, a.paso.nombre, puntos)
 
 
+# ── mapa de un widget de ubicación («incluir imagen en el informe») ───────────────
+
+def etapa_ubicacion(nombre_paso):
+    """La imagen de la ubicación se guarda aparte de la de los widgets de mapa del mismo paso."""
+    return f'{nombre_paso}:ubicacion'
+
+
+def _puntos_ubicacion(lat, lon):
+    return [{'lat': float(lat), 'lon': float(lon), 'label': 'U', 'color': '#ea4335'}]
+
+
+def mapa_ubicacion(registro, nombre_paso, datos):
+    """La imagen que debe ir en el informe: solo si se pidió y corresponde a las coordenadas guardadas hoy."""
+    datos = datos or {}
+    if not datos.get('incluir_mapa') or datos.get('lat') in (None, '') or datos.get('lon') in (None, ''):
+        return None
+    imagen = imagen_de(registro, etapa_ubicacion(nombre_paso))
+    if imagen is None or not misma_geometria(imagen.coordenadas, _puntos_ubicacion(datos['lat'], datos['lon'])):
+        return None
+    return imagen
+
+
+def generar_mapa_ubicacion(registro, nombre_paso, lat, lon):
+    """Pide la imagen a Google solo si no existe o cambiaron las coordenadas. Un fallo no impide guardar el paso."""
+    etapa, puntos = etapa_ubicacion(nombre_paso), _puntos_ubicacion(lat, lon)
+    existente = imagen_de(registro, etapa)
+    if existente is not None and misma_geometria(existente.coordenadas, puntos):
+        return existente
+    try:
+        return guardar_imagen(registro, etapa, puntos)
+    except Exception:
+        logger.exception('No se pudo generar el mapa de la ubicación «%s» del registro %s', nombre_paso, registro.pk)
+        return None
+
+
 # Tipos de registro cuyos mapas se generan solos (sin que la persona pulse «Guardar imagen»), como en reg.tekon-rl.cl:
 # TX/TSS lleva siempre sus dos imágenes (mandato y desfase). Los demás tipos siguen pidiéndola la persona.
 AUTOMATICOS = ('txtss',)

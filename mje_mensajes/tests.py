@@ -48,7 +48,7 @@ class ChatTests(TestCase):
         cls.beto, cls.m_beto = mk('beto@x.cl', RolBase.MIEMBRO)
         cls.ext, _ = mk('ext@x.cl', RolBase.COORDINADOR, cls.otra)
         cls.p = Proyecto.objects.create(empresa=cls.e, nombre='Torre Norte', codigo='TN')
-        cls.p.equipo.add(cls.m_ana)
+        cls.p.asignaciones.create(membresia=cls.m_ana)
 
     def setUp(self):
         # Los adjuntos van a un MEDIA_ROOT temporal, nunca a la carpeta media/ real.

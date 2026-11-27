@@ -17,6 +17,9 @@ from reg_base import acciones, revisiones
 from reg_base.acceso import acceso_tipo
 from reg_base.alcance import puede_escribir, registros_visibles
 from reg_base.estado import color_estado
+from reg_actividades.terminos import terminos
+from reg_base.lista_sitios import (PLANTILLA, ListaSitios, completar_sitios, CAMPOS_SITIO, primera_fecha,
+                                  recordar_filtros, url_lista)
 
 from . import servicios
 from .forms import DatosVisitaForm, HallazgoForm, NuevaVisitaForm
@@ -24,6 +27,11 @@ from .models import CLAVE, Hallazgo, RegConstruccionBase
 
 POR_PAGINA = 25
 ESTADOS = {'rojo': 3, 'amarillo': 1, 'verde': 2}
+FILTROS_LISTA = ('q', 'proyecto', 'estado', 'desde', 'hasta', 'page')
+LISTA = 'reg_construccion_base:lista'
+CFG_LISTA = ListaSitios(titulo='Supervisión Campo', app='reg_construccion_base', ruta_activar='reg_construccion_base:nueva',
+                        texto_activar='', texto_ok='Emitido', persona='Supervisor',
+                        texto_editar='Completar la visita', hallazgos=True, revision=True, fechas=True, pdf_movil=True)
 
 
 def _acceso(*caps):
@@ -38,6 +46,7 @@ def _visibles(request):
 def lista(request):
     """Arriba, los proyectos con visitas (activados); abajo, las visitas del proyecto elegido."""
     empresa, user = request.empresa, request.user
+    recordar_filtros(request, LISTA, FILTROS_LISTA)
     base = _visibles(request).vigentes()
     q = request.GET.get('q', '').strip()
     sitios_qs = base
@@ -46,10 +55,11 @@ def lista(request):
     abiertos = (Hallazgo.objects.filter(proyecto_id=OuterRef('proyecto_id'), is_deleted=False, visita__in=base)
                 .exclude(estado='cerrado').order_by().values('proyecto_id').annotate(c=Count('pk')).values('c'))
     ultima = base.filter(proyecto_id=OuterRef('proyecto_id')).order_by('-fecha', '-id')
-    sitios = list(sitios_qs.order_by().values('proyecto_id', 'proyecto__codigo', 'proyecto__nombre')
-                  .annotate(visitas=Count('id'), ultima=Max('fecha'), ultimo_id=Subquery(ultima.values('id')[:1]),
+    sitios = list(sitios_qs.order_by().values(*CAMPOS_SITIO)
+                  .annotate(visitas=Count('id'), ultima=Max('fecha'), inicio=primera_fecha(base), ultimo_id=Subquery(ultima.values('id')[:1]),
                             n_abiertos=Coalesce(Subquery(abiertos), 0))
                   .order_by('proyecto__codigo', 'proyecto__nombre'))
+    completar_sitios(sitios, empresa)
     try:
         sel = int(request.GET.get('proyecto', ''))
     except ValueError:
@@ -77,9 +87,12 @@ def lista(request):
         pagina = Paginator(qs.order_by('-fecha', '-id'), POR_PAGINA).get_page(request.GET.get('page'))
         for r in pagina:
             r.color = color_estado(r)
-    return render(request, 'reg_construccion_base/lista.html', {
+            r.n_visita = r.numero
+    return render(request, PLANTILLA, {
+        'cfg': CFG_LISTA,
         'pagina': pagina, 'q': q, 'estado': estado, 'desde': request.GET.get('desde', ''),
         'hasta': request.GET.get('hasta', ''), 'sitios': sitios, 'sel': sel,
+        'sitio_sel': next((s for s in sitios if s['proyecto_id'] == sel), None),
         'puede_activar': tiene_capacidad(user, 'reg.activar', empresa),
         'puede_nueva': tiene_capacidad(user, 'reg.cargar_datos', empresa),
         'puede_editar_sitio': tiene_capacidad(user, 'proyectos.manage', empresa),
@@ -123,13 +136,19 @@ def detalle(request, pk):
     user, empresa = request.user, request.empresa
     r.color = color_estado(RegConstruccionBase.objects.filter(pk=r.pk).with_estado().get())
     escribe = puede_escribir(user, r)
+    puede_emitir = tiene_capacidad(user, 'reg.concluir', empresa) and not r.concluido
+    faltan = servicios.faltan_para_emitir(r) if puede_emitir else []
     from reg_base.tipos import tipo
     return render(request, 'reg_construccion_base/detalle.html', {
         'r': r, **contexto_pasos(request, r, CLAVE, escribe), 'puede_escribir': escribe,
+        'url_lista': url_lista(request, LISTA, r.proyecto_id),
         'form': DatosVisitaForm(instance=r, usuario=user,
                                 puede_cambiar_responsable=tiene_capacidad(user, 'reg.cambiar_responsable', empresa))
         if escribe else None,
-        'puede_emitir': tiene_capacidad(user, 'reg.concluir', empresa) and not r.concluido,
+        'puede_emitir': puede_emitir,
+        'aviso_faltan': f'Faltan datos en: {", ".join(faltan)}.' if faltan else '',
+        'confirmar_incompleta': (f'Faltan datos en: {", ".join(faltan)}. Si emites ahora quedará incompleta y de solo '
+                                 'lectura; para completarla tendrás que crear una revisión.') if faltan else '',
         'puede_reabrir': r.concluido and (user.is_superuser or tiene_capacidad(user, 'reg.reabrir', empresa)),
         'hallazgos': r.hallazgos.filter(is_deleted=False).order_by('numero'),
         'pendientes': servicios.pendientes_de_seguimiento(r).count(),
@@ -160,20 +179,22 @@ def datos(request, pk):
 @require_POST
 @_acceso('reg.concluir')
 def emitir(request, pk):
-    """Emite la visita (queda de solo lectura). Exige que los pasos obligatorios estén completos. Para corregir una
-    visita emitida se crea una REVISIÓN (no se reabre)."""
+    """Emite la visita (queda de solo lectura). Se puede emitir aunque falten datos obligatorios: la pantalla lo advierte
+    antes de confirmar y aquí queda el aviso con lo que faltó. Para corregir una visita emitida se crea una REVISIÓN."""
     r = _obtener(request, pk)
     if r.concluido:
         raise Http404
     if not puede_escribir(request.user, r):
         raise PermissionDenied
     faltan = servicios.faltan_para_emitir(r)
-    if faltan:
-        messages.error(request, 'Antes de emitir completa: ' + ', '.join(faltan) + '.')
-        return redirect('reg_construccion_base:detalle', pk=pk)
     r.concluido, r.emitido_en, r.emitido_por = True, timezone.now(), request.user
     r.save(update_fields=['concluido', 'emitido_en', 'emitido_por', 'updated_at'])
-    messages.success(request, 'Visita emitida: quedó de solo lectura.')
+    t = terminos(r, 'construccion-base')
+    if faltan:
+        messages.warning(request, f'{t.Doc} {t.hecho} con datos incompletos y de solo lectura. Faltan datos en: '
+                                  f'{", ".join(faltan)}. Para completarlos, crea una revisión.')
+    else:
+        messages.success(request, f'{t.Doc} {t.hecho}: quedó de solo lectura.')
     return redirect('reg_construccion_base:detalle', pk=pk)
 
 
@@ -188,7 +209,8 @@ def reabrir(request, pk):
         raise PermissionDenied
     r.concluido, r.emitido_en, r.emitido_por = False, None, None
     r.save(update_fields=['concluido', 'emitido_en', 'emitido_por', 'updated_at'])
-    messages.success(request, 'Visita reabierta: ya se puede editar.')
+    t = terminos(r, 'construccion-base')
+    messages.success(request, f'{t.Doc} {t.reabierto}: ya se puede editar.')
     return redirect('reg_construccion_base:detalle', pk=pk)
 
 
@@ -198,15 +220,17 @@ def eliminar(request, pk):
     acciones.exigir_superusuario(request.user)
     r = _obtener(request, pk)
     if r.concluido:
-        messages.error(request, 'Una visita emitida no se puede eliminar: crea una revisión.')
+        t = terminos(r, 'construccion-base')
+        messages.error(request, f'{t.Un} {t.doc} {t.hecho} no se puede eliminar: crea una revisión.')
         return redirect('reg_construccion_base:detalle', pk=pk)
+    t = terminos(r, 'construccion-base')
     r.soft_delete()
     if r.rev_vigente:   # si era la vigente, la más reciente de las que quedan toma su lugar
         resto = r.revisiones().order_by('-rev_numero').first()
         if resto is not None:
             revisiones.elegir_vigente(resto)
-    messages.success(request, 'Visita eliminada.')
-    return redirect('reg_construccion_base:lista')
+    messages.success(request, f'{t.Doc} {t.eliminado}.')
+    return redirect(url_lista(request, LISTA))
 
 
 @require_POST

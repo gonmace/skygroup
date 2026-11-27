@@ -64,7 +64,7 @@ class DatosVisitaForm(EstiloMixin, forms.ModelForm):
 class HallazgoForm(EstiloMixin, forms.ModelForm):
     class Meta:
         model = Hallazgo
-        fields = ('descripcion', 'tipo', 'severidad', 'responsable', 'plazo')
+        fields = ('descripcion', 'tipo', 'severidad', 'plazo')
         widgets = {'descripcion': forms.Textarea(attrs={'rows': 4}), 'plazo': FECHA}
 
     def __init__(self, *args, empresa, **kwargs):

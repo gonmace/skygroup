@@ -1,0 +1,4 @@
+{# Fase del proyecto. Pasar `info` (o vacío). En línea: punto de color + nombre (la insignia queda para el estado). Con `apilado` (tablas): etiqueta sin icono con los colores de los toast (`.estado-toast`); un nombre largo va en dos filas, dentro de la altura de la fila. #}
+{% if not info %}<span class="text-sm text-base-content/50">—</span>
+{% elif apilado %}<span class="estado-toast estado-toast-apilado estado-toast-c-{{ info.color }}"><span class="max-w-20 whitespace-normal text-balance text-center">{{ info.nombre }}</span></span>
+{% else %}<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm"><span class="size-2 shrink-0 rounded-full {{ info.barra }}" aria-hidden="true"></span>{{ info.nombre }}</span>{% endif %}

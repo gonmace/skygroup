@@ -100,6 +100,10 @@ def _widgets_paso(registro, clave, paso, dato, titulos, user):
                                 'coords': f'{lat:.6f}, {lon:.6f}'.replace('.', ','),
                                 'dms': f"{_dms(lat, 'N', 'S')}, {_dms(lon, 'E', 'O')}",
                                 'precision': round(datos['accuracy']) if datos.get('accuracy') else None})
+            imagen = mapas.mapa_ubicacion(registro, paso.nombre, datos)      # solo si se marcó incluirla
+            uri = _data_uri(imagen.imagen)[0] if imagen else None
+            if uri:
+                bloques.append({'tipo': 'mapa', 'src': uri, 'leyenda': [], 'nota': ['']})
         elif slug == 'poste_form_widget' and datos:
             c = w.contexto(datos, config, ctx)
             t = c['textos']

@@ -111,7 +111,7 @@ class Command(BaseCommand):
         from cuentas.services import sembrar_roles
         from django.contrib.auth.hashers import make_password
         from empresas.models import Contratista, Empresa
-        from proyectos.models import Proyecto, ProyectoUbicacion, TipoProyecto
+        from proyectos.models import AsignacionProyecto, Proyecto, ProyectoUbicacion, TipoProyecto
 
         rng, n = self.rng, self.count
         self.E = 2  # solo EMBOL y PTI
@@ -195,7 +195,8 @@ class Command(BaseCommand):
                     descripcion='Proyecto generado por seed_junk.'))
                 if creado:
                     self.tick(Proyecto)
-                    proy.equipo.set(rng.sample(miembros, min(len(miembros), 3)))
+                    for m in rng.sample(miembros, min(len(miembros), 3)):
+                        self.create(AsignacionProyecto, proyecto=proy, membresia=m)
                 self.proyectos[e.pk].append(proy)
                 for etiqueta in (['Construcción', 'Ingeniería'] if tipo is self.tipos[e.pk][1] else ['Referencia'])[:2]:
                     self.get_or_create(ProyectoUbicacion, proyecto=proy, etiqueta=etiqueta, defaults=dict(

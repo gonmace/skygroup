@@ -14,20 +14,36 @@ from openpyxl.utils import get_column_letter
 
 from jor_reportes.excel import ROJO, seguro
 
+from .campos import campos_de
+from .estados import FASES, clave_inicial, info, opciones
 from .models import Proyecto, ProyectoUbicacion
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_FILAS = 2000
 MAX_DESCOMPRIMIDO = 50 * 1024 * 1024   # un .xlsx es un zip: se limita lo que ocupa abierto, no solo lo subido
 ETIQUETA_UBICACION = 'Referencia'
+# Encabezados de plantillas descargadas antes de un cambio de nombre: se siguen leyendo.
+ENCABEZADOS_ANTERIORES = {'tipo': 'Tipo', 'ciudad': 'Ciudad', 'presupuesto': 'Presupuesto (BP)'}
 
 # (encabezado, ancho, clave interna)
 COLUMNAS = [
     ('Código', 14, 'codigo'), ('Nombre', 36, 'nombre'), ('Código operador', 16, 'codigo_operador'),
-    ('Tipo', 16, 'tipo'), ('Estado', 16, 'estado'), ('Región', 18, 'region'), ('Comuna', 18, 'comuna'),
-    ('Ciudad', 18, 'ciudad'), ('Descripción', 40, 'descripcion'), ('Latitud', 12, 'lat'), ('Longitud', 12, 'lon'),
+    ('Tipo de estructura', 20, 'tipo'), ('Fase', 16, 'fase'), ('Estado', 16, 'estado'),
+    ('Región', 18, 'region'), ('Comuna', 18, 'comuna'),
+    ('Ciudad/Sede/Localidad', 24, 'ciudad'), ('Descripción', 40, 'descripcion'), ('Latitud', 12, 'lat'), ('Longitud', 12, 'lon'),
+    ('Gestión', 10, 'gestion'), ('Tipo de inversión', 18, 'tipo_inversion'), ('Solicitante', 18, 'solicitante'),
+    ('Presupuesto', 28, 'presupuesto'),
+    ('Cuenta', 18, 'cuenta'),
 ]
-LARGOS = {'codigo': 40, 'nombre': 160, 'codigo_operador': 60, 'region': 80, 'comuna': 80, 'ciudad': 80, 'descripcion': 5000}
+LARGOS = {'codigo': 40, 'nombre': 160, 'codigo_operador': 60, 'region': 80, 'comuna': 80, 'ciudad': 80, 'descripcion': 5000,
+          'tipo_inversion': 20, 'solicitante': 60, 'cuenta': 60}
+
+
+def columnas_de(empresa):
+    """Las columnas que usa la empresa, con el nombre que les da (ver proyectos.campos)."""
+    campos = campos_de(empresa)
+    return [(campos[c]['nombre'] if c in campos else titulo, ancho, c)
+            for titulo, ancho, c in COLUMNAS if c not in campos or campos[c]['usar']]
 
 
 class ErrorArchivo(Exception):
@@ -39,8 +55,10 @@ def plantilla_xlsx(empresa):
     wb = Workbook()
     ws = wb.active
     ws.title = 'Proyectos'
-    for c, (titulo, ancho, _) in enumerate(COLUMNAS, 1):
-        celda = ws.cell(row=1, column=c, value=titulo)
+    columnas = columnas_de(empresa)
+    claves = {c for _, _, c in columnas}
+    for c, (titulo, ancho, _) in enumerate(columnas, 1):
+        celda = ws.cell(row=1, column=c, value=seguro(titulo))
         celda.font, celda.fill = Font(bold=True, color='FFFFFF'), PatternFill('solid', fgColor=ROJO)
         celda.alignment = Alignment(horizontal='center', vertical='center')
         ws.column_dimensions[get_column_letter(c)].width = ancho
@@ -52,10 +70,16 @@ def plantilla_xlsx(empresa):
     filas = [
         ('Cómo llenar', 'Una fila por registro en la hoja «Proyectos». No cambies ni muevas los encabezados.'),
         ('Nombre', 'Obligatorio.'),
-        ('Código', 'Opcional. Si ya existe un registro con ese código se actualiza; si no, se crea. '
-                   'En una actualización las celdas vacías no borran el dato actual.'),
-        ('Tipo', 'Debe existir: ' + (', '.join(empresa.tipos_proyecto.values_list('nombre', flat=True)) or '(aún no hay tipos)')),
-        ('Estado', 'Uno de: ' + ', '.join(l for _, l in Proyecto.Estado.choices) + '. Vacío = Construcción al crear.'),
+        *([(campos_de(empresa)['codigo']['nombre'],
+            'Opcional. Si ya existe un registro con ese código se actualiza; si no, se crea. '
+            'En una actualización las celdas vacías no borran el dato actual.')] if 'codigo' in claves
+          else [('Registros', 'Cada fila crea un registro nuevo: importar dos veces el mismo archivo los duplica.')]),
+        *([(campos_de(empresa)['tipo']['nombre'], 'Debe existir: ' + (
+            ', '.join(empresa.tipos_proyecto.values_list('nombre', flat=True)) or '(aún no hay tipos)'))]
+          if 'tipo' in claves else []),
+        ('Fase', 'Opcional. Una de: ' + ', '.join(l for _, l in opciones(empresa, FASES)) + '.'),
+        ('Estado', 'Uno de: ' + ', '.join(l for _, l in opciones(empresa))
+         + f'. Vacío = {info(empresa, clave_inicial(empresa))["nombre"]} al crear.'),
         ('Latitud / Longitud', 'Decimales con punto o coma (ej. -33.4489). Se indican las dos o ninguna.'),
         ('Límites', f'Hasta {MAX_FILAS} filas y {MAX_BYTES // (1024 * 1024)} MB. Si alguna fila tiene errores no se importa nada.'),
     ]
@@ -89,6 +113,19 @@ def _decimal(valor, fila, nombre, minimo, maximo, errores):
     return d.quantize(Decimal('0.000001'))
 
 
+def _monto(valor, fila, errores):
+    if valor == '':
+        return None
+    try:
+        d = Decimal(valor.replace(',', '.'))
+        if not d.is_finite() or not 0 <= d < Decimal('1e14'):
+            raise InvalidOperation
+    except InvalidOperation:
+        errores.append(f'Fila {fila}: presupuesto «{valor}» no es un monto válido (sin separador de miles).')
+        return None
+    return d.quantize(Decimal('0.01'))
+
+
 def leer(archivo, empresa):
     """→ lista de dicts por fila con claves de COLUMNAS (+ 'fila', 'tipo_obj', 'estado', 'lat', 'lon'), y errores."""
     if archivo.size > MAX_BYTES:
@@ -112,9 +149,12 @@ def leer(archivo, empresa):
         raise ErrorArchivo('La hoja está vacía.')
     cabecera = [_texto(c).lower() for c in filas[0]]
     indices = {}
-    for titulo, _, clave in COLUMNAS:
-        if titulo.lower() in cabecera:
-            indices[clave] = cabecera.index(titulo.lower())
+    originales = {c: t for t, _, c in COLUMNAS}
+    for titulo, _, clave in columnas_de(empresa):     # solo lo que usa la empresa; vale su nombre o el original
+        for t in (titulo, originales[clave], ENCABEZADOS_ANTERIORES.get(clave, titulo)):
+            if t.lower() in cabecera:
+                indices[clave] = cabecera.index(t.lower())
+                break
     if 'nombre' not in indices:
         raise ErrorArchivo('Falta la columna «Nombre». Usa los encabezados de la plantilla.')
     if len(filas) - 1 > MAX_FILAS:
@@ -122,8 +162,11 @@ def leer(archivo, empresa):
 
     tipos = {t.nombre.lower(): t for t in empresa.tipos_proyecto.all()}
     estados = {}
-    for v, etiqueta in Proyecto.Estado.choices:
+    for v, etiqueta in opciones(empresa):
         estados[v.lower()] = estados[etiqueta.lower()] = v
+    fases = {}
+    for v, etiqueta in opciones(empresa, FASES):
+        fases[v.lower()] = fases[etiqueta.lower()] = v
     errores, datos, codigos_vistos = [], [], {}
     for n, fila in enumerate(filas[1:], 2):
         d = {clave: _texto(fila[i]) if i < len(fila) else '' for clave, i in indices.items()}
@@ -150,18 +193,29 @@ def leer(archivo, empresa):
             d['estado_val'] = estados.get(d['estado'].lower())
             if d['estado_val'] is None:
                 errores.append(f'Fila {n}: estado «{d["estado"]}» no válido.')
+        d['fase_val'] = None
+        if d.get('fase'):
+            d['fase_val'] = fases.get(d['fase'].lower())
+            if d['fase_val'] is None:
+                errores.append(f'Fila {n}: fase «{d["fase"]}» no válida.')
         lat = _decimal(d.get('lat', ''), n, 'Latitud', Decimal(-90), Decimal(90), errores)
         lon = _decimal(d.get('lon', ''), n, 'Longitud', Decimal(-180), Decimal(180), errores)
         if bool(d.get('lat')) != bool(d.get('lon')):
             errores.append(f'Fila {n}: indica latitud y longitud juntas.')
         d['lat'], d['lon'] = lat, lon
+        gestion = d.get('gestion', '')
+        d['gestion_val'] = int(gestion) if gestion.isdecimal() and 1900 <= int(gestion) <= 2200 else None
+        if gestion and d['gestion_val'] is None:
+            errores.append(f'Fila {n}: gestión «{gestion}» no es un año válido.')
+        d['presupuesto_val'] = _monto(d.get('presupuesto', ''), n, errores)
         datos.append(d)
     if not datos and not errores:
         raise ErrorArchivo('No hay filas con datos debajo de los encabezados.')
     return datos, errores
 
 
-CAMPOS_TEXTO = ('codigo', 'nombre', 'codigo_operador', 'region', 'comuna', 'ciudad', 'descripcion')
+CAMPOS_TEXTO = ('codigo', 'nombre', 'codigo_operador', 'region', 'comuna', 'ciudad', 'descripcion',
+                'tipo_inversion', 'solicitante', 'cuenta')
 
 
 @transaction.atomic
@@ -173,7 +227,7 @@ def guardar(datos, empresa):
         p = existentes.get(d.get('codigo', '').lower()) if d.get('codigo') else None
         nuevo = p is None
         if nuevo:
-            p = Proyecto(empresa=empresa, estado=Proyecto.Estado.CONSTRUCCION)
+            p = Proyecto(empresa=empresa, estado=clave_inicial(empresa))
         for campo in CAMPOS_TEXTO:
             if d.get(campo) and not (campo == 'codigo' and not nuevo):   # el código identifica: no se reescribe
                 setattr(p, campo, d[campo])
@@ -181,6 +235,11 @@ def guardar(datos, empresa):
             p.tipo = d['tipo_obj']
         if d['estado_val']:
             p.estado = d['estado_val']
+        if d['fase_val']:
+            p.fase = d['fase_val']
+        for campo in ('gestion', 'presupuesto'):
+            if d[f'{campo}_val'] is not None:
+                setattr(p, campo, d[f'{campo}_val'])
         p.save()
         if d['lat'] is not None:
             u = p.ubicaciones.order_by('pk').first()

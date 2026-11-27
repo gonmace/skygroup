@@ -8,12 +8,15 @@ from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Prefet
 from django.db.models.functions import Coalesce, Lower, NullIf
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.defaultfilters import floatformat
 from django.urls import reverse
+from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
 from cuentas.capacidades import administra, requiere_capacidad, tiene_capacidad
 
-from . import importacion
+from . import estados, importacion
+from .campos import campos_de
 from .forms import ProyectoForm, TipoProyectoForm, UbicacionFormSet
 from .models import Proyecto, ProyectoUbicacion, TipoProyecto
 
@@ -24,11 +27,21 @@ POR_PAGINA = 25
 COLUMNAS = [
     ('codigo', 'Código', Lower('codigo')),
     ('nombre', 'Nombre', Lower('nombre')),
-    ('tipo', 'Tipo', Lower('tipo__nombre')),
+    ('tipo', 'Tipo de estructura', Lower('tipo__nombre')),
+    ('tipo_inversion', 'Tipo de inversión', Lower(NullIf('tipo_inversion', Value('')))),
     ('ubicacion', 'Ubicación', Lower(Coalesce(NullIf('comuna', Value('')), 'ciudad'))),
-    ('estado', 'Estado', Case(*[When(estado=v, then=Value(i)) for i, v in enumerate(Proyecto.Estado.values)],
-                              output_field=IntegerField())),
+    ('fase', 'Fase', None),        # estado y fase se ordenan según la lista de cada empresa
+    ('estado', 'Estado', None),
 ]
+
+
+def _lineas_titulo(titulo):
+    """Un encabezado de más de dos palabras va en dos filas, cortado donde ambas quedan más parejas."""
+    palabras = titulo.split()
+    if len(palabras) <= 2:
+        return [titulo]
+    cortes = ([' '.join(palabras[:i]), ' '.join(palabras[i:])] for i in range(1, len(palabras)))
+    return min(cortes, key=lambda c: max(map(len, c)))
 
 
 def _empresa(request):
@@ -41,14 +54,22 @@ def _empresa(request):
 @requiere_capacidad('proyectos.view')
 def lista(request):
     empresa = _empresa(request)
-    qs = Proyecto.objects.de_empresa(empresa).activos().select_related('tipo')
+    qs = Proyecto.objects.de_empresa(empresa).activos().select_related('tipo', 'empresa')
     q = request.GET.get('q', '').strip()
     if q:
         qs = qs.filter(Q(nombre__icontains=q) | Q(codigo__icontains=q)
                        | Q(ciudad__icontains=q) | Q(comuna__icontains=q))
     estado = request.GET.get('estado', '')
-    if estado in Proyecto.Estado.values:
+    lista_estados = estados.opciones(empresa)
+    if estado in dict(lista_estados):
         qs = qs.filter(estado=estado)
+    campos = campos_de(empresa)
+    lista_fases = estados.opciones(empresa, estados.FASES)
+    fase = request.GET.get('fase', '')
+    if fase in dict(lista_fases):
+        qs = qs.filter(fase=fase)
+    else:
+        fase = ''
     # Botones de tipo (con cantidad, según la búsqueda y el estado elegidos). El filtro por tipo solo rige en la lista:
     # el mapa tiene sus propios botones y filtra sin volver al servidor.
     cuenta_tipos = dict(qs.order_by().values_list('tipo').annotate(n=Count('pk')))
@@ -58,9 +79,17 @@ def lista(request):
         qs = qs.filter(tipo_id=tipo)
     else:
         tipo = None
+    usa = {k: c['usar'] for k, c in campos.items()}
+    usa['ubicacion'] = usa['comuna'] or usa['ciudad']
+    disponibles = [(k, campos[k]['nombre'] if k in campos else t, e) for k, t, e in COLUMNAS if usa.get(k, True)]
     orden = request.GET.get('orden', '')
     descendente = request.GET.get('dir') == 'desc'
-    expresion = {k: e for k, _, e in COLUMNAS}.get(orden)
+    expresiones = {k: e for k, _, e in disponibles}
+    for nombre, valores in (('estado', lista_estados), ('fase', lista_fases)):
+        if nombre in expresiones:
+            expresiones[nombre] = Case(*[When(**{nombre: v}, then=Value(i)) for i, (v, _) in enumerate(valores)],
+                                       output_field=IntegerField())
+    expresion = expresiones.get(orden)
     if expresion is not None:
         qs = qs.order_by(expresion.desc(nulls_last=True) if descendente else expresion.asc(nulls_last=True), 'pk')
     else:
@@ -79,7 +108,7 @@ def lista(request):
             if u:
                 puntos.append({
                     'id': p.pk, 'lat': float(u.lat), 'lon': float(u.lon), 'nombre': p.nombre, 'codigo': p.codigo,
-                    'estado': p.estado, 'estado_txt': p.get_estado_display(),
+                    'estado_txt': p.get_estado_display(), 'color': p.estado_info['hex'],
                     'tipo': p.tipo.nombre if p.tipo_id else sin_tipo,
                     'url': reverse('proyectos:detalle', args=[p.pk]),
                 })
@@ -94,7 +123,7 @@ def lista(request):
     base_tipos.pop('tipo', None)
     botones_tipo = []
     tipos_con_datos = [t for t in empresa.tipos_proyecto.all() if cuenta_tipos.get(t.pk)]
-    if len(tipos_con_datos) > 1:
+    if usa['tipo'] and len(tipos_con_datos) > 1:
         botones_tipo.append({'nombre': 'Todos', 'n': sum(cuenta_tipos.values()), 'activo': tipo is None,
                              'url': '?' + base_tipos.urlencode()})
         for t in tipos_con_datos:
@@ -106,18 +135,20 @@ def lista(request):
     for k in ('orden', 'dir'):
         base.pop(k, None)
     columnas = []
-    for clave, titulo, _ in COLUMNAS:
+    for clave, titulo, _ in disponibles:
         siguiente = 'desc' if (orden == clave and not descendente) else 'asc'
         base_q = base.copy()
         base_q['orden'], base_q['dir'] = clave, siguiente
         columnas.append({
-            'titulo': titulo, 'url': '?' + base_q.urlencode(),
+            'titulo': titulo, 'lineas': _lineas_titulo(titulo), 'clave': clave, 'url': '?' + base_q.urlencode(),
             'activa': orden == clave, 'desc': orden == clave and descendente,
         })
     return render(request, 'proyectos/lista.html', {
+        'nombre_tipo': campos['tipo']['nombre'],
         'vista': vista, 'ubicar': ubicar, 'orden': orden, 'dir': 'desc' if descendente else 'asc', 'columnas': columnas, 'pagina': pagina, 'puntos': puntos, 'q': q, 'estado': estado,
+        'usa': usa, 'n_columnas': len(columnas) + 1,
         'tipo_sel': tipo, 'qs_filtros': params.urlencode(), 'botones_tipo': botones_tipo,
-        'estados': Proyecto.Estado.choices,
+        'estados': lista_estados, 'fases': lista_fases, 'fase_sel': fase,
         'puede_gestionar': tiene_capacidad(request.user, 'proyectos.manage', empresa),
         'puede_importar': _puede_importar(request),
         'etiquetas_pendientes': _etiquetas_pendientes(request, empresa),
@@ -136,15 +167,26 @@ def _etiquetas_pendientes(request, empresa):
 @requiere_capacidad('proyectos.view')
 def detalle(request, pk):
     proyecto = get_object_or_404(
-        Proyecto.objects.de_empresa(_empresa(request)).activos().select_related('tipo'), pk=pk,
+        Proyecto.objects.de_empresa(_empresa(request)).activos().select_related('tipo', 'empresa'), pk=pk,
     )
     empresa = _empresa(request)
     puede_chat = empresa.tiene_modulo('msj') and tiene_capacidad(request.user, 'msj.usar', empresa)
     if puede_chat:
         from mje_mensajes.servicios import puede_ver_proyecto
         puede_chat = puede_ver_proyecto(request.user, empresa, proyecto)
+    campos = campos_de(empresa)
+    puede_gestionar = tiene_capacidad(request.user, 'proyectos.manage', empresa)
+    datos = []
+    if proyecto.fecha_estado:
+        datos.append(('Estado desde', date_format(proyecto.fecha_estado, 'd/m/Y')))
+    for clave in ('codigo_operador', 'region', 'comuna', 'ciudad', 'gestion', 'tipo_inversion', 'solicitante',
+                  'cuenta', 'presupuesto'):
+        valor = getattr(proyecto, clave)
+        if campos[clave]['usar'] and valor not in (None, '') and (clave != 'presupuesto' or puede_gestionar):
+            datos.append((campos[clave]['nombre'], floatformat(valor, '2g') if clave == 'presupuesto' else valor))
     return render(request, 'proyectos/detalle.html', {
         'p': proyecto, 'ubicaciones': proyecto.ubicaciones.all(), 'puede_chat': puede_chat,
+        'datos': datos, 'usa': {k: c['usar'] for k, c in campos.items()},
     })
 
 
@@ -152,7 +194,8 @@ def detalle(request, pk):
 def editar(request, pk=None):
     empresa = _empresa(request)
     proyecto = get_object_or_404(Proyecto.objects.de_empresa(empresa).activos(), pk=pk) if pk else None
-    form = ProyectoForm(request.POST or None, instance=proyecto, empresa=empresa)
+    form = ProyectoForm(request.POST or None, instance=proyecto, empresa=empresa,
+                        es_superusuario=request.user.is_superuser)
     formset = UbicacionFormSet(request.POST or None, instance=proyecto or Proyecto(empresa=empresa))
     if request.method == 'POST' and form.is_valid() and formset.is_valid():
         proyecto = form.save()
@@ -234,7 +277,7 @@ def tipos(request):
     lista = empresa.tipos_proyecto.all()
     cuenta = {t.pk: t.proyectos.filter(is_deleted=False).count() for t in lista}
     return render(request, 'proyectos/tipos.html', {
-        'form': form, 'tipos': [(t, cuenta[t.pk]) for t in lista],
+        'nombre_campo': campos_de(empresa)['tipo']['nombre'], 'form': form, 'tipos': [(t, cuenta[t.pk]) for t in lista],
     })
 
 

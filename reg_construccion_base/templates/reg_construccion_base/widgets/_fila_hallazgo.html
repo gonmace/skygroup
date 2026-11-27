@@ -1,0 +1,22 @@
+{# Una fila (un hallazgo). Contexto: f (fila), b (bloque), tipo, r. #}
+<li class="superficie min-w-0 space-y-2.5 p-3" data-hallazgo{% if f.h %} data-id="{{ f.h.pk }}" data-codigo="{{ f.h.codigo }}"{% endif %}>
+  <input type="hidden" name="{{ b.prefijo }}__fila" value="{{ f.k }}">
+  <input type="hidden" name="{{ b.prefijo }}__id_{{ f.k }}" value="{% if f.h %}{{ f.h.pk }}{% endif %}">
+  <div class="flex min-h-8 items-center justify-between gap-2">
+    <span class="text-sm font-semibold tabular-nums">{% if f.h %}{{ f.h.codigo }}{% else %}Nuevo hallazgo{% endif %}</span>
+    {% if f.bloqueado %}<span class="text-xs text-base-content/60">Con seguimiento: no se puede eliminar</span>
+    {% else %}<button type="button" class="btn-icono icono-peligro" data-hallazgo-quitar title="Quitar" aria-label="Quitar">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>{% endif %}
+  </div>
+  <textarea name="{{ b.prefijo }}__descripcion_{{ f.k }}" rows="3" maxlength="2000" aria-label="Descripción del hallazgo" placeholder="Describe lo encontrado" autocapitalize="sentences" class="textarea textarea-bordered w-full text-base">{{ f.descripcion }}</textarea>
+  <div role="radiogroup" aria-label="Severidad" class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+    <span class="text-xs font-medium text-base-content/70" aria-hidden="true">Severidad</span>
+    <div class="segmentado">{% for v, l in b.severidades %}<label class="relative"><input type="radio" class="sr-only" name="{{ b.prefijo }}__severidad_{{ f.k }}" value="{{ v }}"{% if v == f.severidad %} checked{% endif %}>{{ l }}</label>{% endfor %}</div>
+  </div>
+  <div class="grid grid-cols-1 gap-2 min-[26rem]:grid-cols-2">
+    <label class="min-w-0 space-y-1"><span class="block text-xs font-medium text-base-content/70">Tipo</span>
+      <select name="{{ b.prefijo }}__tipo_{{ f.k }}" class="select select-bordered select-sm w-full min-w-0">{% for v, l in b.tipos %}<option value="{{ v }}"{% if v == f.tipo %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label class="min-w-0 space-y-1"><span class="block text-xs font-medium text-base-content/70">Plazo (opcional)</span>
+      <input type="date" name="{{ b.prefijo }}__plazo_{{ f.k }}" value="{{ f.plazo }}" class="input input-bordered input-sm w-full min-w-0 max-w-full"></label>
+  </div>
+  {% if f.h %}<p class="text-xs"><a class="link inline-flex items-center gap-1" href="{% url 'reg_fotos:galeria' tipo.clave r.pk f.h.etapa_fotos %}">{% include "components/icon.html" with name="camera" cls="size-4" %} Fotos de {{ f.h.codigo }}</a></p>{% endif %}
+</li>

@@ -1,6 +1,6 @@
 """Reglas del chat. Es la ÚNICA puerta de escritura: las vistas y otros módulos pasan por aquí.
 
-Visibilidad: General → toda la empresa · Proyecto → su equipo + quien tenga `mensajes.ver_todos_proyectos`
+Visibilidad: General → toda la empresa · Proyecto → las personas asignadas + quien tenga `mensajes.ver_todos_proyectos`
 (coordinadores) · Directo → solo las dos personas.
 No leídos: cada persona guarda hasta qué mensaje leyó (`Participacion.ultimo_leido`). Una conversación que
 nunca abrió cuenta como leída hasta que llega algo nuevo (`enviar` crea la participación justo antes del mensaje).
@@ -17,7 +17,7 @@ from django.utils import timezone
 from cuentas.capacidades import membresia_activa, tiene_capacidad, usuarios_con_capacidad
 from cuentas.models import User
 from notificaciones.services import notificar
-from proyectos.models import Proyecto
+from proyectos.models import AsignacionProyecto, Proyecto
 
 from . import realtime
 from .models import AdjuntoMensaje, Conversacion, Mensaje, Participacion
@@ -57,15 +57,15 @@ def participantes(conv):
         return list(User.objects.filter(pk__in=[conv.directo_a_id, conv.directo_b_id], is_active=True))
     if conv.tipo == Conversacion.Tipo.GENERAL:
         return list(_usuarios_activos(conv.empresa))
-    equipo = list(_usuarios_activos(conv.empresa).filter(membresias__proyectos=conv.proyecto_id))
-    todos = {u.pk: u for u in equipo}
+    asignados = AsignacionProyecto.objects.vigentes().filter(proyecto_id=conv.proyecto_id, membresia__activa=True)
+    todos = {u.pk: u for u in _usuarios_activos(conv.empresa).filter(pk__in=asignados.values('membresia__user_id'))}
     for u in usuarios_con_capacidad(conv.empresa, VER_TODOS):
         todos.setdefault(u.pk, u)
     return list(todos.values())
 
 
 def _en_equipo(user, proyecto_id):
-    return Proyecto.objects.filter(pk=proyecto_id, equipo__user=user, equipo__activa=True).exists()
+    return AsignacionProyecto.objects.vigentes().de_usuario(user).filter(proyecto_id=proyecto_id).exists()
 
 
 def puede_ver(user, conv):
@@ -92,7 +92,7 @@ def _filtro_visibles(user, empresa, prefijo=''):
         Q(**{f'{prefijo}tipo': 'directo'}) & (Q(**{f'{prefijo}directo_a': user}) | Q(**{f'{prefijo}directo_b': user})))
     proyectos = Q(**{f'{prefijo}tipo': 'proyecto', f'{prefijo}proyecto__is_deleted': False})
     if not tiene_capacidad(user, VER_TODOS, empresa):
-        mios = Proyecto.objects.filter(equipo__user=user, equipo__activa=True)
+        mios = AsignacionProyecto.objects.vigentes().de_usuario(user).values('proyecto_id')
         proyectos &= Q(**{f'{prefijo}proyecto__in': mios})
     return q | proyectos
 

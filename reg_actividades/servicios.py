@@ -28,15 +28,16 @@ FOTOS_SLUGS = ('camera_widget', 'camera_libro_widget', 'imgs_desc_widget')
 
 
 def exige_metadatos(registro, clave, etapa):
-    """True si el botón de fotos que gobierna `etapa` exige que cada foto traiga fecha y ubicación (EXIF), para
-    rechazar las reenviadas por mensajería. La etapa efectiva de cada cámara se calcula como lo hace el widget
-    (puede venir de `config['etapa']`). Las etapas sin botón detrás (`general`, hallazgos, verificaciones) → False."""
+    """True si las fotos de `etapa` deben traer fecha y ubicación (EXIF), para rechazar las reenviadas por mensajería.
+    Es la regla de TODA galería, también las que no tienen un botón detrás (`general`, hallazgos, verificaciones); solo
+    la desactiva el botón de fotos que gobierna la etapa con `"exigir_metadatos": false`. La etapa efectiva de cada
+    cámara se calcula como lo hace el widget (puede venir de `config['etapa']`)."""
     for a in asignados_de(registro, clave):
         ctx = Contexto(registro=registro, paso=a.paso, clave=clave)
         for pw, w in widgets_de(a.paso):
-            if pw.widget_slug in FOTOS_SLUGS and w.etapa(pw.config, ctx) == etapa and pw.config.get('exigir_metadatos'):
-                return True
-    return False
+            if pw.widget_slug in FOTOS_SLUGS and w.etapa(pw.config, ctx) == etapa:
+                return pw.config.get('exigir_metadatos', True)
+    return True
 
 
 def minimo_fotos(registro, clave, etapa):
@@ -46,7 +47,7 @@ def minimo_fotos(registro, clave, etapa):
         ctx = Contexto(registro=registro, paso=a.paso, clave=clave)
         for pw, w in widgets_de(a.paso):
             if pw.widget_slug in FOTOS_SLUGS and w.etapa(pw.config, ctx) == etapa:
-                return w.contexto({}, pw.config, ctx).get('minimo') or 0
+                return (w.contexto({}, pw.config, ctx).get('minimo') or 0) if getattr(w, 'contador', True) else 0
     return 0
 
 
@@ -71,7 +72,7 @@ def widgets_de(paso):
 
 
 def nivel_paso(niveles, hay_datos):
-    """Resumen de un paso a partir de los niveles de sus widgets OBLIGATORIOS (no marcados `opcional`):
+    """Resumen de un paso a partir de los niveles de sus widgets OBLIGATORIOS (los no opcionales):
     verde si todos están completos, rojo si ninguno tiene nada, amarillo en otro caso. Sin widgets obligatorios,
     verde si hay algún dato y rojo si no."""
     if not niveles:
@@ -81,19 +82,37 @@ def nivel_paso(niveles, hay_datos):
     return 'rojo' if all(n <= 1 for n in niveles) else 'amarillo'
 
 
-def construir_paso(registro, clave, paso, dato, user, puede_escribir):
-    """Widgets de un paso listos para pintar: config, datos, nivel y contexto de cada uno."""
+def opcional_por_condicion(config, datos_por_paso):
+    """True si se cumple `opcional_si`: {"paso": …, "campo": …, "valor": … o [..]}, un dato de otro paso del mismo
+    registro que vuelve opcional al elemento (p. ej. sin recursos si los trabajos están paralizados)."""
+    cond = config.get('opcional_si')
+    if not cond:
+        return False
+    dato = datos_por_paso.get(cond['paso'])
+    valores = cond['valor'] if isinstance(cond['valor'], list) else [cond['valor']]
+    return any(isinstance(b, dict) and b.get(cond['campo']) in valores
+               for b in ((dato.datos if dato else None) or {}).values())
+
+
+def construir_paso(registro, clave, paso, dato, user, puede_escribir, datos_por_paso=None):
+    """Widgets de un paso listos para pintar: config, datos, nivel y contexto de cada uno. `datos_por_paso` evita
+    volver a consultarlos al evaluar `opcional_si`; solo se cargan si algún elemento la usa."""
     ctx = Contexto(registro=registro, paso=paso, clave=clave, user=user, puede_escribir=puede_escribir)
     datos = (dato.datos if dato else {}) or {}
     bloques, niveles, hay = [], [], False
     for pw, w in widgets_de(paso):
         d = datos.get(pw.widget_slug, {})
         nivel = w.nivel(d, pw.config, ctx)
-        if not pw.config.get('opcional'):
+        if pw.config.get('opcional_si') and datos_por_paso is None:
+            datos_por_paso = _datos_por_paso(registro)
+        por_condicion = opcional_por_condicion(pw.config, datos_por_paso or {})
+        opcional = bool(pw.config.get('opcional')) or por_condicion
+        if not opcional:
             niveles.append(nivel)
         hay = hay or (not w.vacio(d) if w.guarda_datos else nivel > 1)
         bloques.append({'pw': pw, 'widget': w, 'nivel': nivel, 'plantilla': w.plantilla,
-                        'datos': d, 'errores': [], **w.contexto(d, pw.config, ctx)})
+                        'datos': d, 'errores': [], 'opcional': opcional, 'opcional_por_condicion': por_condicion,
+                        **w.contexto(d, pw.config, ctx)})
     return bloques, nivel_paso(niveles, hay)
 
 
@@ -102,7 +121,7 @@ def resumen(registro, clave, user, puede_escribir):
     datos = _datos_por_paso(registro)
     salida = []
     for a in asignados_de(registro, clave):
-        bloques, color = construir_paso(registro, clave, a.paso, datos.get(a.paso.nombre), user, puede_escribir)
+        bloques, color = construir_paso(registro, clave, a.paso, datos.get(a.paso.nombre), user, puede_escribir, datos)
         salida.append({'paso': a.paso, 'color': color, 'n_widgets': len(widgets_de(a.paso)),
                        'botones': (botones := [_boton(b) for b in bloques]),
                        'con_imagenes': any(x['galeria'] for x in botones)})
@@ -112,7 +131,8 @@ def resumen(registro, clave, user, puede_escribir):
 def contexto_pasos(request, registro, clave, escribe):
     """Contexto para pintar la línea de tiempo de pasos dentro de la pantalla del registro."""
     from reg_base import tipos
-    return {'tipo': tipos.tipo(clave), 'pasos': resumen(registro, clave, request.user, escribe),
+    from .terminos import terminos
+    return {'terminos': terminos(registro, clave), 'tipo': tipos.tipo(clave), 'pasos': resumen(registro, clave, request.user, escribe),
             'hay_plantilla': plantilla_de(registro, clave) is not None,
             'puede_configurar': tiene_capacidad(request.user, 'reg.config.manage', request.empresa)}
 
@@ -128,13 +148,13 @@ ICONOS = {
 
 def _boton(b):
     """Botón de un componente del paso: color por estado (verde/amarillo/rojo; gris si es opcional y está vacío)."""
-    nivel, opcional = b['nivel'], bool(b['pw'].config.get('opcional'))
+    nivel, opcional = b['nivel'], b['opcional']
     es_foto = b['pw'].widget_slug in ('camera_widget', 'camera_libro_widget', 'imgs_desc_widget')
     opcional = opcional or (es_foto and b.get('minimo') == 0)  # una cámara con mínimo 0 es opcional: gris si está vacía
     estado = 'opcional' if (opcional and nivel <= 1) else 'verde' if nivel >= 3 else 'amarillo' if nivel == 2 else 'rojo'
     total, minimo = b.get('total'), b.get('minimo')
     es_foto = b['pw'].widget_slug in ('camera_widget', 'camera_libro_widget', 'imgs_desc_widget')
-    conteo = '' if total is None or not es_foto else (f'{total}/{minimo}' if minimo else str(total) if total else '')
+    conteo = '' if total is None or not es_foto or not b.get('contador', True) else (f'{total}/{minimo}' if minimo else str(total) if total else '')
     # Texto fijo en la esquina (p. ej. «Libro de Obras»): por configuración del botón o por tipo de widget.
     texto = b['pw'].config.get('insignia') or getattr(b['widget'], 'insignia_texto', '')
     slug = b['pw'].widget_slug
@@ -145,7 +165,7 @@ def _boton(b):
         from reg_base.geo import formatear_distancia   # desfase ya guardado: la esquina del botón dice los metros (p. ej. «180 m»)
         conteo = formatear_distancia(imagen.desfase_metros)
     return {'slug': slug, 'galeria': b.get('etapa', '') if slug in FOTOS_SLUGS else '', 'icono': icono, 'estado': estado,
-            'icono_clase': 'size-8' if icono in ('desfase', 'drone') else 'size-6',   # el desfase (dos marcadores y regla) necesita más tamaño para leerse
+            'icono_clase': 'size-10' if icono in ('desfase', 'drone') else 'size-8',   # el desfase (dos marcadores y regla) necesita más tamaño para leerse
             'etiqueta': b.get('etiqueta') or b['widget'].nombre, 'insignia': texto or conteo,
             'insignia_texto': bool(texto), 'conteo': conteo}
 
@@ -267,6 +287,6 @@ def pasos_obligatorios_completos(registro, clave, user=None):
     datos = _datos_por_paso(registro)
     niveles = []
     for a in asignados_de(registro, clave):
-        bloques, _color = construir_paso(registro, clave, a.paso, datos.get(a.paso.nombre), user, False)
-        niveles += [b['nivel'] for b in bloques if not b['pw'].config.get('opcional')]
+        bloques, _color = construir_paso(registro, clave, a.paso, datos.get(a.paso.nombre), user, False, datos)
+        niveles += [b['nivel'] for b in bloques if not b['opcional']]
     return bool(niveles) and all(n >= 3 for n in niveles)

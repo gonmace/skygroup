@@ -5,7 +5,7 @@
 <div class="mb-4 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1">
   <a href="{% url url_detalle r.pk %}" class="btn btn-ghost btn-sm -ml-2 min-h-11 justify-self-start gap-1">{% include "components/icon.html" with name="chevron-left" cls="size-4" %} Volver al registro</a>
   {% if minimo_fotos %}<span class="badge badge-lg h-9 px-4 text-base font-semibold tabular-nums {% if total_fotos >= minimo_fotos %}badge-success{% else %}badge-warning{% endif %}" title="Imágenes tomadas / mínimo">{{ total_fotos }}/{{ minimo_fotos }}</span>{% endif %}
-  <span class="col-span-full truncate text-sm text-base-content/60">{{ tipo.nombre }} · {{ r.proyecto.codigo|default:"—" }} · {{ r.fecha|date:"d/m/Y" }}</span>
+  <span class="col-span-full truncate text-sm text-base-content/60">{{ tipo.nombre }} · {{ r.proyecto.codigo|default:r.proyecto.nombre|default:"—" }} · {{ r.fecha|date:"d/m/Y" }}</span>
 </div>
 
 {% if pedidas %}
@@ -45,29 +45,35 @@
 </form>
 {% elif r.concluido %}<p class="mb-4 text-sm text-base-content/60">El registro está concluido: las fotos son de solo lectura.</p>{% endif %}
 
-<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4" data-fotos-grid data-puede-escribir="{{ puede_escribir|yesno:'1,0' }}"
+{% if puede_escribir and fotos|length > 1 %}
+<p class="mb-2 flex items-start gap-2 text-sm text-base-content/70">{% include "components/icon.html" with name="grip" cls="size-4 mt-0.5 shrink-0" %}<span><strong class="font-semibold"><span class="pointer-fine:hidden">Mantén presionada una foto y muévela</span><span class="hidden pointer-fine:inline">Arrastra una foto</span></strong> para cambiar su lugar, o usa las flechas. En el informe salen en este orden.</span></p>
+{% endif %}
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4{% if puede_escribir and fotos|length > 1 %} fotos-ordenables{% endif %}" data-fotos-grid data-puede-escribir="{{ puede_escribir|yesno:'1,0' }}"
      data-orden-url="{% url 'reg_fotos:orden' tipo.clave r.pk etapa %}">
   {% for f in fotos %}
     <figure class="foto-galeria" data-foto-id="{{ f.pk }}">
-      <a href="{% url 'reg_fotos:imagen' f.pk %}" class="foto-marco block">
-        <img src="{% url 'reg_fotos:miniatura' f.pk %}" alt="{{ f.descripcion|default:'Foto' }}" loading="lazy">
-      </a>
-      <figcaption class="space-y-2 p-2 text-xs">
-        <div class="flex items-center gap-1 text-base-content/60">
-          {% if puede_escribir %}<span data-foto-asa class="cursor-grab select-none" title="Arrastra para reordenar" aria-label="Arrastra para reordenar">{% include "components/icon.html" with name="menu" cls="size-4" %}</span>{% endif %}
-          {% if f.exif_fecha %}<span>{{ f.exif_fecha|date:"d/m/Y H:i" }}</span>{% endif %}
-          {% if f.exif_lat is not None %}<span class="badge badge-ghost badge-xs" title="{{ f.exif_lat|floatformat:5 }}, {{ f.exif_lon|floatformat:5 }}">GPS</span>{% endif %}
-          {% if puede_escribir %}
-            <form method="post" action="{% url 'reg_fotos:eliminar' tipo.clave r.pk etapa f.pk %}" data-confirmar="¿Eliminar esta foto?" class="ml-auto shrink-0">{% csrf_token %}
-              <button class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
-            </form>
-          {% endif %}
-        </div>
+      <div class="foto-marco"{% if puede_escribir and fotos|length > 1 %} data-foto-asa title="Arrastra para cambiar de lugar; toca para verla"{% endif %}>
+        <a href="{% url 'reg_fotos:imagen' f.pk %}" class="block h-full" draggable="false">
+          <img src="{% url 'reg_fotos:miniatura' f.pk %}" alt="{{ f.descripcion|default:'Foto' }}" loading="lazy" draggable="false">
+        </a>
+        <span class="foto-numero" data-foto-numero aria-label="Posición {{ forloop.counter }}">{{ forloop.counter }}</span>
+        {% if f.exif_fecha or f.exif_lat is not None %}<span class="foto-datos">{% if f.exif_fecha %}{{ f.exif_fecha|date:"d/m/y H:i" }}{% endif %}{% if f.exif_lat is not None %}<span class="inline-flex items-center gap-0.5" title="GPS: {{ f.exif_lat|floatformat:5 }}, {{ f.exif_lon|floatformat:5 }}">{% include "components/icon.html" with name="map-pin" cls="size-3" %}<span class="sr-only">Con GPS</span></span>{% endif %}</span>{% endif %}
+      </div>
+      <figcaption class="space-y-1 p-1.5 text-xs">
         {% if puede_escribir %}
-          <form method="post" action="{% url 'reg_fotos:descripcion' tipo.clave r.pk etapa f.pk %}" class="flex min-w-0 items-center gap-1">{% csrf_token %}
-            <input type="text" name="descripcion" {% if pedidas %}list="descripciones-pedidas" autocomplete="off" {% endif %}value="{{ f.descripcion }}" maxlength="128" placeholder="Descripción" class="input input-bordered h-10 min-h-10 min-w-0 flex-1 text-base sm:text-sm">
-            <button class="btn btn-success h-10 min-h-10 shrink-0 px-3 text-sm" title="Guardar descripción" aria-label="Guardar descripción">{% include "components/icon.html" with name="check" cls="size-4" %}</button>
+          {# Una sola línea: se guarda al salir del campo o con Enter (reg-fotos.js); sin JS, Enter envía el formulario. #}
+          <form method="post" action="{% url 'reg_fotos:descripcion' tipo.clave r.pk etapa f.pk %}" data-foto-descripcion>{% csrf_token %}
+            <input type="text" name="descripcion" {% if pedidas %}list="descripciones-pedidas" autocomplete="off" {% endif %}value="{{ f.descripcion }}" maxlength="128" placeholder="Descripción" aria-label="Descripción de la foto {{ forloop.counter }}" enterkeyhint="done" class="input input-bordered foto-desc w-full">
           </form>
+          <div class="flex items-center">
+            {% if fotos|length > 1 %}
+              <button type="button" class="btn-icono foto-btn" data-foto-mover="-1" title="Mover antes" aria-label="Mover antes"{% if forloop.first %} disabled{% endif %}>{% include "components/icon.html" with name="arrow-left" cls="size-4" %}</button>
+              <button type="button" class="btn-icono foto-btn" data-foto-mover="1" title="Mover después" aria-label="Mover después"{% if forloop.last %} disabled{% endif %}>{% include "components/icon.html" with name="arrow-right" cls="size-4" %}</button>
+            {% endif %}
+            <form method="post" action="{% url 'reg_fotos:eliminar' tipo.clave r.pk etapa f.pk %}" data-confirmar="¿Eliminar esta foto?" class="ml-auto flex">{% csrf_token %}
+              <button class="btn-icono foto-btn icono-peligro" title="Eliminar" aria-label="Eliminar">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>
+            </form>
+          </div>
         {% elif f.descripcion %}<p>{{ f.descripcion }}</p>{% endif %}
       </figcaption>
     </figure>
@@ -77,5 +83,5 @@
 
 {% block extra_scripts %}
   <script src="{% static 'js/vendor/sortable.min.js' %}" defer></script>
-  <script src="{% static 'js/reg-fotos.js' %}" defer></script>
+  <script src="{% static 'js/reg-fotos.js' %}?v=5" defer></script>{# subir la versión al cambiar el script: el navegador guarda el anterior #}
 {% endblock %}

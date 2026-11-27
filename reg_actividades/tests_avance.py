@@ -5,7 +5,7 @@ from cuentas.models import RolEmpresa, RolPermiso, User
 from cuentas.roles import RolBase
 from cuentas.services import agregar_miembro
 from reg_construccion.models import RegConstruccion
-from reg_fotos.tests import imagen, subida
+from reg_fotos.tests import con_metadatos
 from reg_actividades.tests import MotorBase
 from proyectos.models import Proyecto
 
@@ -295,16 +295,18 @@ class AcumuladoYSenalesTests(AvanceBase):
         self.post(self.ito1, self.v1, {f'{SLUG}__id': self.ids, f'{SLUG}__actual': ['10', '0'], 'comentario_widget__comentario': 'ok'})
         self.assertFalse(flag())                                                    # faltan las 2 fotos
         self.client.force_login(self.ito1)
-        self.client.post(f'/tekon/registros/construccion/{self.v1.pk}/fotos/obra_avance/subir/', {'fotos': [subida()]})
+        self.client.post(f'/tekon/registros/construccion/{self.v1.pk}/fotos/obra_avance/subir/', {'fotos': [con_metadatos()]})
         self.assertFalse(flag())
-        self.client.post(f'/tekon/registros/construccion/{self.v1.pk}/fotos/obra_avance/subir/', {'fotos': [subida('b.jpg', imagen((1, 2, 3)))]})
+        self.client.post(f'/tekon/registros/construccion/{self.v1.pk}/fotos/obra_avance/subir/', {'fotos': [con_metadatos('b.jpg', (1, 2, 3))]})
         self.assertTrue(flag())                                                     # el libro de obras es opcional
         self.client.post(f'/tekon/registros/construccion/{self.v1.pk}/paso/obra_avance/guardar/', {'comentario_widget__comentario': ''})
         self.assertFalse(flag())                                                    # vaciar el comentario lo apaga
         self.client.force_login(self.pmo)
         self.assertContains(self.client.get('/tekon/registros/construccion/'), 'Avance')
 
-    def test_la_fila_completa_se_resalta_en_la_lista(self):
-        RegConstruccion.objects.filter(pk=self.v1.pk).update(completo=True)
+    def test_solo_la_visita_concluida_se_resalta_como_concluida_en_la_lista(self):
+        RegConstruccion.objects.filter(pk=self.v1.pk).update(completo=True)       # lleno, pero sin concluir
         self.client.force_login(self.pmo)
-        self.assertContains(self.client.get('/tekon/registros/construccion/'), 'row-concluido')
+        self.assertNotContains(self.client.get('/tekon/registros/construccion/'), 'fila-estado-ok')
+        RegConstruccion.objects.filter(pk=self.v1.pk).update(concluido=True)
+        self.assertContains(self.client.get('/tekon/registros/construccion/'), 'fila-estado-ok')

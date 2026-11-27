@@ -2,7 +2,11 @@
 {# Cada URL solo se define si la persona puede usar esa acción; sin URL, la franja compartida no la dibuja. #}
 {% if puede_concluir %}{% url 'reg_txtss:concluir' r.pk as u_concluir %}{% endif %}
 {% if request.user.is_superuser %}{% url 'reg_txtss:eliminar' r.pk as u_eliminar %}{% if r.has_widgets and not r.concluido %}{% url 'reg_txtss:formatear' r.pk as u_formatear %}{% endif %}{% endif %}
-{% include "reg_base/_acciones.html" with tg_url=u_concluir tg_on=r.concluido tg_titulo=r.concluido|yesno:"Registro concluido,Concluir registro" tg_sub=r.concluido|yesno:"Apágalo para reabrir,Pasa a solo lectura" tg_ayuda="Al concluir queda de solo lectura." tg_confirmar=r.concluido|yesno:"¿Reabrir el registro?,¿Concluir el registro? Quedará de solo lectura." pdf_modal="pdf-opciones" formatear_url=u_formatear eliminar_url=u_eliminar eliminar_confirmar="¿Eliminar este registro?" %}
+{% if r.concluido %}
+{% include "reg_base/_acciones.html" with tg_url=u_concluir tg_on=True tg_titulo=terminos.titulo_hecho tg_sub="Apágalo para reabrir" tg_ayuda=terminos.ayuda tg_confirmar=terminos.confirmar_reabrir pdf_modal="pdf-opciones" formatear_url=u_formatear eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
+{% else %}
+{% include "reg_base/_acciones.html" with tg_url=u_concluir tg_on=False tg_titulo=terminos.titulo_accion tg_sub="Pasa a solo lectura" tg_ayuda=terminos.ayuda tg_confirmar=terminos.confirmar_accion pdf_modal="pdf-opciones" formatear_url=u_formatear eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
+{% endif %}
 {% if siguiente and puede_escribir or siguiente and r.concluido %}
 <form method="post" action="{% url 'reg_txtss:copiar' r.pk %}" data-confirmar="¿Copiar con la alternativa {{ siguiente }}?">{% csrf_token %}
   <button class="btn btn-tactil w-full">Copiar como alternativa {{ siguiente }}</button>

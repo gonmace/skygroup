@@ -85,7 +85,7 @@ class PlantillaForm(EstiloMixin, forms.ModelForm):
 
     class Meta:
         model = Plantilla
-        fields = ('nombre', 'tipo_registro', 'tipo_proyecto', 'descripcion', 'activa')
+        fields = ('nombre', 'tipo_registro', 'tipo_proyecto', 'descripcion', 'accion_cierre', 'documento', 'activa')
         widgets = {'descripcion': forms.Textarea(attrs={'rows': 2})}
 
     def __init__(self, *args, empresa, **kwargs):
@@ -97,6 +97,8 @@ class PlantillaForm(EstiloMixin, forms.ModelForm):
         self.fields['tipo_registro'].choices = [(t.clave, t.nombre) for t in tipos.todos() if t.clave in activos]
         self.fields['tipo_proyecto'].queryset = empresa.tipos_proyecto.all()
         self.fields['tipo_proyecto'].required = False
+        for campo in ('accion_cierre', 'documento'):
+            self.fields[campo].choices = [('', 'Predeterminado del tipo de registro')] + [c for c in self.fields[campo].choices if c[0]]
         _estilizar(self)
 
     def validate_constraints(self, *args, **kwargs):

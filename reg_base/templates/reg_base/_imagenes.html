@@ -1,12 +1,12 @@
 {# Tarjeta de imágenes del registro (la misma en todos los tipos). Contexto: tipo, r, fotos_total, fotos_recientes, fotos_etapas. #}
 {% load reg_ui %}
-{% reg_tarjeta "Imágenes" contador=fotos_total %}
+{% reg_tarjeta "Imágenes" contador=fotos_total icono="camera" %}
   {% if fotos_etapas %}
-    <div class="flex flex-wrap gap-2">{% for e in fotos_etapas %}<a href="{% url 'reg_fotos:galeria' tipo.clave r.pk e.etapa %}" class="btn btn-sm">{{ e.nombre }} <span class="badge badge-ghost tabular-nums">{{ e.n }}</span></a>{% endfor %}</div>
+    <div class="flex flex-wrap gap-2">{% for e in fotos_etapas %}<a href="{% url 'reg_fotos:galeria' tipo.clave r.pk e.etapa %}" class="btn btn-sm max-w-full gap-1.5"><span class="truncate">{{ e.nombre }}</span> <span class="badge badge-ghost tabular-nums">{{ e.n }}</span></a>{% endfor %}</div>
   {% endif %}
   {% if fotos_total %}
     <div class="grid grid-cols-3 gap-2 sm:grid-cols-6">
       {% for f in fotos_recientes %}<a href="{% url 'reg_fotos:imagen' f.pk %}" class="foto-mini !size-auto aspect-square w-full"><img src="{% url 'reg_fotos:miniatura' f.pk %}" alt="{{ f.descripcion|default:'Imagen' }}" loading="lazy"></a>{% endfor %}
     </div>
-  {% else %}<p class="text-sm text-base-content/60">Todavía no hay imágenes. Se suben desde cada paso del registro.</p>{% endif %}
+  {% else %}<div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="camera" cls="size-5" %}</span>Todavía no hay imágenes. Se suben desde cada paso del registro.</div>{% endif %}
 {% endreg_tarjeta %}

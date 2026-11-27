@@ -68,12 +68,12 @@
         <input type="checkbox" class="imagen-check checkbox checkbox-sm border-white" value="{{ f.pk }}" aria-label="Seleccionar la foto {{ f.pk }}">
       </label>
       <button type="button" class="imagen-abrir foto-marco block w-full" data-src="{% url 'reg_fotos:imagenes_archivo' f.pk %}"
-              data-info="{{ f.reg.proyecto.codigo|default:'' }} · {{ f.tipo.nombre }} · {{ f.etapa }}{% if f.descripcion %} · {{ f.descripcion }}{% endif %}{% if f.exif_fecha %} · EXIF {{ f.exif_fecha|date:'d/m/Y H:i' }}{% endif %}">
+              data-info="{{ f.reg.proyecto.codigo|default:f.reg.proyecto.nombre|default:'Sin proyecto' }} · {{ f.tipo.nombre }} · {{ f.etapa }}{% if f.descripcion %} · {{ f.descripcion }}{% endif %}{% if f.exif_fecha %} · EXIF {{ f.exif_fecha|date:'d/m/Y H:i' }}{% endif %}">
         <img src="{% url 'reg_fotos:imagenes_miniatura' f.pk %}" alt="{{ f.descripcion|default:f.etapa }}" loading="lazy">
       </button>
       <div class="space-y-0.5 border-t border-base-content/10 px-1.5 py-1 text-[0.7rem] leading-tight">
         <div class="flex items-center justify-between gap-1">
-          <span class="truncate font-semibold">{{ f.reg.proyecto.codigo|default:"Sin proyecto" }}</span>
+          <span class="truncate font-semibold" title="{{ f.reg.proyecto.nombre }}">{{ f.reg.proyecto.codigo|default:f.reg.proyecto.nombre|default:"Sin proyecto" }}</span>
           <span class="shrink-0 tabular-nums text-base-content/70">{% if f.tamano %}{{ f.tamano|filesizeformat }}{% else %}—{% endif %}</span>
         </div>
         <div class="flex items-center justify-between gap-1 text-base-content/60">

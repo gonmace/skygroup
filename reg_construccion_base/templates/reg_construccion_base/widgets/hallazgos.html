@@ -1,4 +1,18 @@
-{% if b.hallazgos %}
+{% load static %}
+{% if puede_escribir %}
+<div data-hallazgos data-prefijo="{{ b.prefijo }}" class="space-y-3">
+  <ol class="space-y-3" data-hallazgos-filas>
+    {% for f in b.filas %}{% include "reg_construccion_base/widgets/_fila_hallazgo.html" %}{% endfor %}
+  </ol>
+  <div data-hallazgos-eliminados>{% for pk in b.eliminados %}<input type="hidden" name="{{ b.prefijo }}__eliminar" value="{{ pk }}">{% endfor %}</div>
+  <template data-hallazgos-plantilla>{% with f=b.fila_nueva %}{% include "reg_construccion_base/widgets/_fila_hallazgo.html" %}{% endwith %}</template>
+  <button type="button" class="btn btn-success w-full gap-1 sm:btn-sm sm:w-auto" data-hallazgos-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar</button>
+  <label class="flex items-center gap-2 text-sm" data-hallazgos-sin><input type="checkbox" role="switch" name="{{ b.campo }}" class="toggle toggle-success toggle-sm" {% if b.sin_hallazgos %}checked{% endif %}> Sin hallazgos en esta visita</label>
+  <p class="text-xs text-base-content/60">Describe cada hallazgo de forma objetiva y medible: qué se observó, dónde y en qué magnitud.</p>
+  {% include "reg_construccion_base/_criterios_severidad.html" %}
+</div>
+<script src="{% static 'js/reg-hallazgos.js' %}" defer></script>
+{% elif b.hallazgos %}
 <ul class="divide-y divide-base-300">
   {% for h in b.hallazgos %}
   <li class="flex items-start gap-3 py-2">
@@ -10,10 +24,5 @@
   </li>
   {% endfor %}
 </ul>
+{% elif b.sin_hallazgos %}<p class="text-sm text-base-content/60">Se declaró «sin hallazgos» en esta visita.</p>
 {% else %}<p class="text-sm text-base-content/60">Todavía no hay hallazgos en esta visita.</p>{% endif %}
-{% if puede_escribir %}
-<div class="flex flex-wrap items-center justify-between gap-3">
-  <a href="{% url 'reg_construccion_base:hallazgo_nuevo' r.pk %}" class="btn btn-primary btn-sm gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar hallazgo</a>
-  {% if not b.hallazgos %}<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="{{ b.campo }}" class="toggle toggle-success toggle-sm" {% if b.sin_hallazgos %}checked{% endif %}> Sin hallazgos en esta visita</label>{% endif %}
-</div>
-{% elif b.sin_hallazgos and not b.hallazgos %}<p class="text-sm text-base-content/60">Se declaró «sin hallazgos» en esta visita.</p>{% endif %}

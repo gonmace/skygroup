@@ -14,6 +14,7 @@ from reg_base.tests import BaseRegistros
 from reg_construccion.models import RegConstruccion
 from reg_txtss.models import RegTxtss
 
+from . import servicios
 from .models import Foto
 
 STORAGES_TEST = {
@@ -44,6 +45,15 @@ def subida(nombre='foto.jpg', datos=None, tipo='image/jpeg'):
     return SimpleUploadedFile(nombre, datos if datos is not None else imagen(), content_type=tipo)
 
 
+def imagen_con_metadatos(color=(30, 120, 200)):
+    return imagen(color, exif=exif_con_gps_y_fecha())
+
+
+def con_metadatos(nombre='foto.jpg', color=(30, 120, 200)):
+    """Una foto que pasa la regla por defecto de las galerías (fecha de captura y coordenadas)."""
+    return subida(nombre, imagen_con_metadatos(color))
+
+
 class FotosBase(BaseRegistros):
     def setUp(self):
         super().setUp()
@@ -69,7 +79,7 @@ class FotosBase(BaseRegistros):
 
 class SubidaTests(FotosBase):
     def test_guarda_original_y_miniatura_en_el_almacenamiento_privado(self):
-        r = self.subir(self.ito1, subida(), ajax=True)
+        r = self.subir(self.ito1, con_metadatos(), ajax=True)
         self.assertTrue(r.json()['success'])
         f = Foto.objects.get()
         self.assertEqual((f.empresa, f.etapa, f.object_id, f.subida_por, f.orden), (self.a, 'general', self.r.pk, self.ito1, 1))
@@ -80,7 +90,7 @@ class SubidaTests(FotosBase):
         with Image.open(f.miniatura.path) as m:
             self.assertEqual(m.format, 'JPEG')
             self.assertLessEqual(max(m.size), 400)
-        self.assertEqual(f.tamano, len(imagen()))
+        self.assertEqual(f.tamano, len(imagen_con_metadatos()))
 
     def test_lee_gps_y_fecha_del_exif(self):
         self.subir(self.ito1, subida(datos=imagen(exif=exif_con_gps_y_fecha())))
@@ -91,12 +101,17 @@ class SubidaTests(FotosBase):
         self.assertEqual((local.year, local.month, local.day, local.hour, local.minute), (2026, 3, 10, 12, 30))
 
     def test_sin_exif_no_falla(self):
-        self.subir(self.ito1, subida())
+        servicios.guardar_foto(subida(), autor=self.ito1, registro=self.r, etapa='general')   # sin exigir metadatos
         f = Foto.objects.get()
         self.assertEqual((f.exif_lat, f.exif_lon, f.exif_fecha), (None, None, None))
 
+    def test_la_galeria_rechaza_una_foto_sin_fecha_ni_ubicacion(self):
+        r = self.subir(self.ito1, subida(), ajax=True)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual((Foto.objects.count(), self.en_disco()), (0, []))
+
     def test_varias_fotos_toman_orden_correlativo(self):
-        self.subir(self.ito1, subida('a.jpg'), subida('b.jpg', imagen((9, 9, 9))))
+        self.subir(self.ito1, con_metadatos('a.jpg'), con_metadatos('b.jpg', (9, 9, 9)))
         self.assertEqual(list(Foto.objects.order_by('id').values_list('orden', flat=True)), [1, 2])
 
     def test_rechaza_lo_que_no_es_una_imagen_real(self):
@@ -109,7 +124,7 @@ class SubidaTests(FotosBase):
         self.assertEqual((Foto.objects.count(), self.en_disco()), (0, []))
 
     def test_una_mala_no_impide_subir_las_buenas(self):
-        r = self.subir(self.ito1, subida(), subida('mala.jpg', b'nada'), ajax=True)
+        r = self.subir(self.ito1, con_metadatos(), subida('mala.jpg', b'nada'), ajax=True)
         d = r.json()
         self.assertTrue(d['success'])
         self.assertEqual((len(d['photos']), Foto.objects.count()), (1, 1))
@@ -126,8 +141,9 @@ class SubidaTests(FotosBase):
         self.assertEqual(self.client.post(self.url('subir'), {}, HTTP_X_REQUESTED_WITH='XMLHttpRequest').status_code, 400)
 
     def test_formulario_normal_redirige_con_mensaje(self):
-        r = self.subir(self.ito1, subida())
+        r = self.subir(self.ito1, con_metadatos())
         self.assertRedirects(r, self.url(), fetch_redirect_response=False)
+        self.assertEqual(Foto.objects.count(), 1)
 
     def test_permisos_de_escritura(self):
         self.assertEqual(self.subir(self.visita, subida()).status_code, 403)          # ve pero no escribe
@@ -135,7 +151,8 @@ class SubidaTests(FotosBase):
         self.assertEqual(self.subir(self.ito2, subida()).status_code, 404)            # no es su registro
         self.assertEqual(self.subir(self.dir2, subida()).status_code, 404)            # otra contratista
         self.assertEqual(Foto.objects.count(), 0)
-        self.assertEqual(self.subir(self.dir1, subida()).status_code, 302)            # Director de su contratista: ok
+        self.assertEqual(self.subir(self.dir1, con_metadatos()).status_code, 302)     # Director de su contratista: ok
+        self.assertEqual(Foto.objects.count(), 1)
 
     def test_registro_concluido_es_de_solo_lectura(self):
         RegTxtss.objects.filter(pk=self.r.pk).update(concluido=True)
@@ -149,7 +166,7 @@ class SubidaTests(FotosBase):
 
     def test_funciona_con_construccion(self):
         v = RegConstruccion.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito1, fecha=date(2026, 3, 1))
-        self.assertEqual(self.subir(self.ito1, subida(), clave='construccion', registro=v).status_code, 302)
+        self.assertEqual(self.subir(self.ito1, con_metadatos(), clave='construccion', registro=v).status_code, 302)
         self.assertEqual(Foto.objects.get().content_type, ContentType.objects.get_for_model(RegConstruccion))
 
     def test_modulo_no_habilitado(self):
@@ -162,7 +179,7 @@ class SubidaTests(FotosBase):
 class GestionTests(FotosBase):
     def setUp(self):
         super().setUp()
-        self.subir(self.ito1, subida('a.jpg'), subida('b.jpg', imagen((1, 2, 3))), subida('c.jpg', imagen((4, 5, 6))))
+        self.subir(self.ito1, con_metadatos('a.jpg'), con_metadatos('b.jpg', (1, 2, 3)), con_metadatos('c.jpg', (4, 5, 6)))
         self.f1, self.f2, self.f3 = Foto.objects.order_by('id')
 
     def test_editar_descripcion(self):
@@ -181,7 +198,7 @@ class GestionTests(FotosBase):
     def test_reordenar_y_los_ids_ajenos_se_ignoran(self):
         self.client.force_login(self.ito1)
         otro = RegTxtss.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito1)
-        self.subir(self.ito1, subida('z.jpg', imagen((7, 7, 7))), registro=otro)
+        self.subir(self.ito1, con_metadatos('z.jpg', (7, 7, 7)), registro=otro)
         ajena = Foto.objects.get(object_id=otro.pk)
         r = self.client.post(self.url('orden'), '{"order": [%d, %d, %d, %d]}' % (self.f3.pk, ajena.pk, self.f1.pk, self.f2.pk),
                              content_type='application/json')
@@ -214,6 +231,28 @@ class GestionTests(FotosBase):
         self.client.force_login(self.ito1)
         self.assertEqual(self.client.post(self.url(f'{self.f1.pk}/eliminar')).status_code, 403)
 
+    def test_galeria_ofrece_ordenar_y_descripcion_en_una_linea_solo_a_quien_escribe(self):
+        self.client.force_login(self.ito1)
+        html = self.client.get(self.url()).content.decode()
+        self.assertEqual(html.count('data-foto-asa'), 3)                   # se arrastra desde la propia foto
+        self.assertEqual(html.count('data-foto-numero'), 3)
+        self.assertEqual(html.count('data-foto-mover="-1"'), 3)
+        self.assertEqual(html.count('data-foto-descripcion'), 3)
+        self.assertNotIn('Guardar descripción', html)                      # sin botón aparte: se guarda sola
+        self.client.force_login(self.visita)
+        html = self.client.get(self.url()).content.decode()
+        self.assertEqual(html.count('data-foto-numero'), 3)
+        for solo_escritura in ('data-foto-asa', 'data-foto-mover', 'data-foto-descripcion'):
+            self.assertNotIn(solo_escritura, html)
+
+    def test_la_descripcion_se_guarda_sin_recargar(self):
+        self.client.force_login(self.ito1)
+        r = self.client.post(self.url(f'{self.f1.pk}/descripcion'), {'descripcion': '  Vista norte '},
+                             HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual((r.status_code, r.json()['success'], r.json()['message']), (200, True, 'Descripción guardada.'))
+        self.f1.refresh_from_db()
+        self.assertEqual(self.f1.descripcion, 'Vista norte')
+
     def test_galeria_muestra_acciones_solo_a_quien_escribe(self):
         self.client.force_login(self.ito1)
         html = self.client.get(self.url()).content.decode()
@@ -227,7 +266,7 @@ class GestionTests(FotosBase):
 
     def test_borrar_fisicamente_el_registro_elimina_sus_fotos_y_archivos(self):
         otro = RegTxtss.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito1)
-        self.subir(self.ito1, subida('o.jpg', imagen((9, 8, 7))), registro=otro)
+        self.subir(self.ito1, con_metadatos('o.jpg', (9, 8, 7)), registro=otro)
         self.assertEqual((Foto.objects.count(), len(self.en_disco())), (4, 8))
         self.r.delete()      # borrado físico (el lógico conserva las fotos)
         self.assertEqual(list(Foto.objects.values_list('object_id', flat=True)), [otro.pk])
@@ -241,7 +280,7 @@ class GestionTests(FotosBase):
 class ServirTests(FotosBase):
     def setUp(self):
         super().setUp()
-        self.subir(self.ito1, subida())
+        self.subir(self.ito1, con_metadatos())
         self.f = Foto.objects.get()
 
     def get(self, user, ruta, empresa='tekon'):
@@ -251,12 +290,12 @@ class ServirTests(FotosBase):
     def test_sirve_imagen_y_miniatura_con_cabeceras_seguras(self):
         r = self.get(self.ito1, 'imagen')
         self.assertEqual((r.status_code, r['Content-Type']), (200, 'image/jpeg'))
-        self.assertEqual(b''.join(r.streaming_content), imagen())
+        self.assertEqual(b''.join(r.streaming_content), imagen_con_metadatos())
         self.assertEqual(r['Content-Security-Policy'], 'sandbox')
         self.assertEqual(r['X-Content-Type-Options'], 'nosniff')
         self.assertIn('private', r['Cache-Control'])
         m = self.get(self.ito1, 'miniatura')
-        self.assertLess(len(b''.join(m.streaming_content)), len(imagen()) + 1)
+        self.assertLess(len(b''.join(m.streaming_content)), len(imagen_con_metadatos()) + 1)
 
     def test_el_alcance_del_registro_manda(self):
         self.assertEqual(self.get(self.dir1, 'imagen').status_code, 200)       # director de su contratista
@@ -295,7 +334,7 @@ class ServirTests(FotosBase):
 class EstadoYDetalleTests(FotosBase):
     def test_tener_fotos_vuelve_amarillo_el_registro(self):
         vacio = RegTxtss.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito1)
-        self.subir(self.ito1, subida())
+        self.subir(self.ito1, con_metadatos())
         colores = {r.pk: estado.color_estado(r) for r in RegTxtss.objects.with_estado()}
         self.assertEqual((colores[self.r.pk], colores[vacio.pk]), ('amarillo', 'rojo'))
         RegTxtss.objects.filter(pk=self.r.pk).update(concluido=True)
@@ -303,13 +342,13 @@ class EstadoYDetalleTests(FotosBase):
 
     def test_etapas_opcionales_de_construccion_no_cuentan(self):
         v = RegConstruccion.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito1, fecha=date(2026, 3, 1))
-        self.subir(self.ito1, subida(), clave='construccion', registro=v, etapa='obra_libro')
+        self.subir(self.ito1, con_metadatos(), clave='construccion', registro=v, etapa='obra_libro')
         self.assertEqual(estado.color_estado(RegConstruccion.objects.with_estado().get(pk=v.pk)), 'rojo')
-        self.subir(self.ito1, subida('b.jpg', imagen((8, 8, 8))), clave='construccion', registro=v, etapa='obra_avance')
+        self.subir(self.ito1, con_metadatos('b.jpg', (8, 8, 8)), clave='construccion', registro=v, etapa='obra_avance')
         self.assertEqual(estado.color_estado(RegConstruccion.objects.with_estado().get(pk=v.pk)), 'amarillo')
 
     def test_el_detalle_muestra_las_fotos_y_el_enlace(self):
-        self.subir(self.ito1, subida())
+        self.subir(self.ito1, con_metadatos())
         r = self.client.get(f'/tekon/registros/txtss/{self.r.pk}/')
         self.assertEqual(r.context['fotos_total'], 1)
         self.assertEqual(r.context['fotos_etapas'], [{'etapa': 'general', 'nombre': 'General', 'n': 1}])
@@ -317,6 +356,6 @@ class EstadoYDetalleTests(FotosBase):
         self.assertNotContains(r, 'Subir / ver')
 
     def test_la_lista_refleja_el_color(self):
-        self.subir(self.ito1, subida())
+        self.subir(self.ito1, con_metadatos())
         pagina = self.client.get('/tekon/registros/txtss/').context['pagina']
         self.assertEqual([r.color for r in pagina], ['amarillo'])

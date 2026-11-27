@@ -12,18 +12,18 @@
         {% if b.distancia %}<span class="badge gap-1 {{ b.tolerancia_clase }}" title="Distancia entre esta ubicación y la Referencia del sitio">A {{ b.distancia }} de la Referencia{% if b.tolerancia_texto %} · {{ b.tolerancia_texto }}{% endif %}</span>{% endif %}
       </div>
     </div>
-    <a class="btn btn-ghost btn-sm hidden shrink-0 gap-1 sm:inline-flex{% if not b.mapa_url %} invisible{% endif %}" href="{{ b.mapa_url|default:'#' }}" target="_blank" rel="noopener noreferrer" data-mapa-enlace data-modo="invisible">{% include "components/icon.html" with name="map" cls="size-4" %}Google Maps</a>
   </div>
-  <a class="btn btn-ghost btn-sm w-full gap-1 sm:hidden{% if not b.mapa_url %} hidden{% endif %}" href="{{ b.mapa_url|default:'#' }}" target="_blank" rel="noopener noreferrer" data-mapa-enlace data-modo="hidden">{% include "components/icon.html" with name="map" cls="size-4" %}Ver en Google Maps</a>
 
-  {% if puede_escribir %}
-    <div class="space-y-2">
-      <button type="button" class="btn btn-primary w-full gap-2" data-usar-gps>
+  {# Botones: capturar y, debajo, abrir en Google Maps (aparece cuando hay coordenadas, también en solo lectura). #}
+  <div class="space-y-2">
+    {% if puede_escribir %}
+      <button type="button" class="btn btn-primary h-12 w-full gap-2 text-base" data-usar-gps>
         <span data-gps-icono>{% include "components/icon.html" with name="map-pin" cls="size-5" %}</span><span class="loading loading-spinner loading-sm hidden" data-gps-spinner aria-hidden="true"></span>Usar mi ubicación
       </button>
-      <p class="min-h-5 text-center text-sm text-base-content/60" role="status" aria-live="polite" data-gps-estado></p>
-    </div>
-  {% endif %}
+    {% endif %}
+    <a class="btn-gmaps{% if not b.mapa_url %} hidden{% endif %}" href="{{ b.mapa_url|default:'#' }}" target="_blank" rel="noopener noreferrer" data-mapa-enlace data-modo="hidden">{% include "components/icon.html" with name="google-maps" cls="size-5" %}Ver en Google Maps</a>
+    {% if puede_escribir %}<p class="min-h-5 text-center text-sm text-base-content/60" role="status" aria-live="polite" data-gps-estado></p>{% endif %}
+  </div>
 
   {# Los campos siguen en el formulario (se envían aunque estén plegados); se abren solo para corregir a mano. #}
   <details class="superficie"{% if b.errores %} open{% endif %}>
@@ -37,11 +37,11 @@
       {% endif %}
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" data-panel-dec>
         <label class="block text-sm"><span class="mb-1 block font-medium text-base-content/70">Latitud</span>
-          <input type="text" inputmode="decimal" name="{{ b.campo_lat }}" value="{{ b.lat }}" placeholder="-36.865644" data-lat {% if not puede_escribir %}disabled{% endif %} class="input input-bordered w-full min-w-0 font-mono tabular-nums"></label>
+          <input type="text" inputmode="decimal" name="{{ b.campo_lat }}" value="{{ b.lat }}" autocomplete="off" data-lat {% if not puede_escribir %}disabled{% endif %} class="input input-bordered w-full min-w-0 font-mono tabular-nums"></label>
         <label class="block text-sm"><span class="mb-1 block font-medium text-base-content/70">Longitud</span>
-          <input type="text" inputmode="decimal" name="{{ b.campo_lon }}" value="{{ b.lon }}" placeholder="-73.041530" data-lon {% if not puede_escribir %}disabled{% endif %} class="input input-bordered w-full min-w-0 font-mono tabular-nums"></label>
+          <input type="text" inputmode="decimal" name="{{ b.campo_lon }}" value="{{ b.lon }}" autocomplete="off" data-lon {% if not puede_escribir %}disabled{% endif %} class="input input-bordered w-full min-w-0 font-mono tabular-nums"></label>
         <label class="col-span-2 block text-sm sm:col-span-1"><span class="mb-1 block font-medium text-base-content/70">Precisión (m)</span>
-          <input type="text" inputmode="decimal" name="{{ b.campo_acc }}" value="{{ b.accuracy }}" placeholder="—" data-acc {% if not puede_escribir %}disabled{% endif %} class="input input-bordered w-full min-w-0 font-mono tabular-nums"></label>
+          <input type="text" inputmode="decimal" name="{{ b.campo_acc }}" value="{{ b.accuracy }}" autocomplete="off" data-acc {% if not puede_escribir %}disabled{% endif %} class="input input-bordered w-full min-w-0 font-mono tabular-nums"></label>
       </div>
       {% if puede_escribir %}
         <div class="hidden space-y-3" data-panel-dms>
@@ -49,9 +49,9 @@
             <fieldset class="text-sm">
               <legend class="mb-1 font-medium text-base-content/70">{{ titulo }}</legend>
               <div class="grid grid-cols-3 items-start gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]">
-                <label><span class="sr-only">Grados</span><input type="text" inputmode="numeric" placeholder="36" data-dms="{{ eje }}-g" class="input input-bordered w-full min-w-0 font-mono tabular-nums"><span class="mt-1 block text-center text-xs text-base-content/50">grados °</span></label>
-                <label><span class="sr-only">Minutos</span><input type="text" inputmode="numeric" placeholder="51" data-dms="{{ eje }}-m" class="input input-bordered w-full min-w-0 font-mono tabular-nums"><span class="mt-1 block text-center text-xs text-base-content/50">minutos ′</span></label>
-                <label><span class="sr-only">Segundos</span><input type="text" inputmode="decimal" placeholder="56.0" data-dms="{{ eje }}-s" class="input input-bordered w-full min-w-0 font-mono tabular-nums"><span class="mt-1 block text-center text-xs text-base-content/50">segundos ″</span></label>
+                <label><span class="sr-only">Grados</span><input type="text" inputmode="numeric" autocomplete="off" data-dms="{{ eje }}-g" class="input input-bordered w-full min-w-0 font-mono tabular-nums"><span class="mt-1 block text-center text-xs text-base-content/50">grados °</span></label>
+                <label><span class="sr-only">Minutos</span><input type="text" inputmode="numeric" autocomplete="off" data-dms="{{ eje }}-m" class="input input-bordered w-full min-w-0 font-mono tabular-nums"><span class="mt-1 block text-center text-xs text-base-content/50">minutos ′</span></label>
+                <label><span class="sr-only">Segundos</span><input type="text" inputmode="decimal" autocomplete="off" data-dms="{{ eje }}-s" class="input input-bordered w-full min-w-0 font-mono tabular-nums"><span class="mt-1 block text-center text-xs text-base-content/50">segundos ″</span></label>
                 <label class="col-span-3 sm:col-span-1"><span class="sr-only">Hemisferio</span><select data-dms="{{ eje }}-h" class="select select-bordered w-full font-mono">{% for letra, nombre in opciones %}<option value="{{ letra }}">{{ letra }} ({{ nombre }})</option>{% endfor %}</select></label>
               </div>
             </fieldset>
@@ -60,4 +60,10 @@
       {% endif %}
     </div>
   </details>
+
+  <label class="superficie flex items-start gap-3 p-3{% if puede_escribir and b.hay_clave %} cursor-pointer{% endif %}">
+    <input type="checkbox" name="{{ b.campo_mapa }}" class="checkbox checkbox-success checkbox-sm mt-0.5" {% if b.incluir_mapa %}checked{% endif %} {% if not puede_escribir or not b.hay_clave %}disabled{% endif %}>
+    <span class="text-sm"><span class="font-medium">Incluir la imagen de Google Maps en el informe</span>
+      <span class="block text-xs text-base-content/70">{% if not b.hay_clave %}Falta la clave de Google Maps (empresa → Credenciales).{% elif b.mapa_listo %}Imagen lista para el informe.{% elif b.incluir_mapa and b.mapa_url %}No se pudo generar la imagen. Guarda de nuevo para reintentar.{% else %}La imagen se genera al guardar, si hay coordenadas.{% endif %}</span></span>
+  </label>
 </div>

@@ -4,11 +4,12 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
+from django.http import QueryDict
 from django.test import override_settings
 
 from proyectos.models import ProyectoUbicacion
 
-from . import mapas, widgets
+from . import mapas, servicios, widgets
 from .models import DatoPaso, ImagenMapa, Paso, PasoAsignado, PasoWidget
 from .tests import MotorBase, ctx
 from .widgets.base import Contexto
@@ -359,3 +360,58 @@ class RegeneracionTests(MapaBase):
         self.ubicar('sitio', -33.0, -70.0)
         self.ubicar('destino', -33.0, -70.001)
         self.assertEqual(self.llamadas(self.ito1, 'destino', {'ubicacion_widget__lat': '-1', 'ubicacion_widget__lon': '-1'}), 0)
+
+
+class MapaDeLaUbicacionTests(MapaBase):
+    """La casilla «Incluir la imagen de Google Maps en el informe» del widget de ubicación."""
+
+    def guardar(self, lat='-16.5', lon='-68.1', incluir=True):
+        envio = QueryDict(mutable=True)
+        envio.update({'ubicacion_widget__lat': lat, 'ubicacion_widget__lon': lon})
+        if incluir:
+            envio['ubicacion_widget__incluir_mapa'] = 'on'
+        with self.captureOnCommitCallbacks(execute=True):
+            ok, errores = servicios.guardar_paso(self.r, self.destino, envio, {}, solo={'ubicacion_widget'})
+        self.assertTrue(ok, errores)
+        return DatoPaso.objects.get(content_type=self.ct, object_id=self.r.pk, paso_nombre='destino').datos['ubicacion_widget']
+
+    def imagen(self, datos):
+        return mapas.mapa_ubicacion(self.r, 'destino', datos)
+
+    @CLAVE
+    def test_marcada_genera_la_imagen_una_vez_y_otra_si_cambian_las_coordenadas(self):
+        with mock.patch.object(mapas.requests, 'get', return_value=respuesta()) as pedir:
+            datos = self.guardar()
+            self.assertIsNotNone(self.imagen(datos))
+            self.guardar()                                      # mismas coordenadas: no vuelve a pedirla
+            self.assertEqual(pedir.call_count, 1)
+            datos = self.guardar(lat='-16.6')
+            self.assertEqual(pedir.call_count, 2)
+        self.assertIsNotNone(self.imagen(datos))
+        self.assertIsNone(mapas.imagen_de(self.r, 'destino'))   # no ocupa el lugar de un widget de mapa del paso
+
+    @CLAVE
+    def test_sin_marcar_no_se_pide_ni_va_al_informe(self):
+        with mock.patch.object(mapas.requests, 'get', return_value=respuesta()) as pedir:
+            datos = self.guardar(incluir=False)
+        pedir.assert_not_called()
+        self.assertNotIn('incluir_mapa', datos)
+        self.assertIsNone(self.imagen(datos))
+
+    @CLAVE
+    def test_si_google_falla_se_guarda_el_paso_y_no_se_usa_una_imagen_vieja(self):
+        with mock.patch.object(mapas.requests, 'get', return_value=respuesta()):
+            self.guardar()
+        with mock.patch.object(mapas.requests, 'get', return_value=respuesta(500)):
+            datos = self.guardar(lat='-16.9')
+        self.assertEqual(datos['lat'], -16.9)
+        self.assertIsNone(self.imagen(datos))
+
+    def test_sin_coordenadas_los_campos_llegan_vacios_y_sin_ejemplos(self):
+        self.client.force_login(self.ito1)
+        html = self.client.get(self.url('paso/destino/')).content.decode()
+        for campo in ('ubicacion_widget__lat', 'ubicacion_widget__lon', 'ubicacion_widget__accuracy'):
+            self.assertIn(f'name="{campo}" value=""', html)
+        for ejemplo in ('-36.865644', '-73.041530', 'placeholder="36"', 'placeholder="56.0"'):
+            self.assertNotIn(ejemplo, html)
+

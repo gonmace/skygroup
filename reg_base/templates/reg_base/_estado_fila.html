@@ -1,4 +1,6 @@
-{# Insignia de estado de una fila (icono + texto, nunca solo color). Contexto: c = 'verde' | 'amarillo' | otro (vacío). Opcional: txt_ok. #}
-{% if c == 'verde' %}<span class="badge badge-success gap-1 whitespace-nowrap">{% include "components/icon.html" with name="check" cls="size-3.5" %}{{ txt_ok|default:"Concluido" }}</span>
+{# Estado de una fila (icono + texto, nunca solo color). Contexto: c = 'verde' | 'amarillo' | otro (vacío). Opcional: txt_ok; sobrio (listas largas: discreto, con los colores de los toast, ver `.estado-toast`) y apilado (en tablas: icono arriba y palabra abajo, dentro de la altura de la fila). #}
+{% if sobrio %}
+<span class="estado-toast {% if c == 'verde' %}estado-toast-ok{% elif c == 'amarillo' %}estado-toast-aviso{% else %}estado-toast-error{% endif %}{% if apilado %} estado-toast-apilado{% endif %}">{% if c == 'verde' %}{% include "components/icon.html" with name="check" cls="size-3.5" %}<span>{{ txt_ok|default:"Concluido" }}</span>{% elif c == 'amarillo' %}{% include "components/icon.html" with name="alert-triangle" cls="size-3.5" %}<span>En proceso</span>{% else %}{% include "components/icon.html" with name="x" cls="size-3.5" %}<span>Vacío</span>{% endif %}</span>
+{% elif c == 'verde' %}<span class="badge badge-success gap-1 whitespace-nowrap">{% include "components/icon.html" with name="check" cls="size-3.5" %}{{ txt_ok|default:"Concluido" }}</span>
 {% elif c == 'amarillo' %}<span class="badge badge-warning gap-1 whitespace-nowrap">{% include "components/icon.html" with name="alert-triangle" cls="size-3.5" %}En proceso</span>
 {% else %}<span class="badge badge-error gap-1 whitespace-nowrap">{% include "components/icon.html" with name="x" cls="size-3.5" %}Vacío</span>{% endif %}

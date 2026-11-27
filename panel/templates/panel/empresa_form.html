@@ -3,6 +3,9 @@
 {% block page_title %}{% if obj %}Editar {{ obj.nombre }}{% else %}Nueva empresa{% endif %}{% endblock %}
 {% block extra_scripts %}<script src="{% static 'js/campo-color.js' %}" defer></script>{% endblock %}
 {% block content_main %}
+{% if obj %}<div class="mb-4 flex justify-end">
+  <a href="{% url 'panel:campos_proyecto' obj.pk %}" class="btn btn-sm gap-1">{% include "components/icon.html" with name="list" cls="size-4" %} Campos de {{ obj.termino_proyecto_plural|lower }}</a>
+</div>{% endif %}
 <form method="post" enctype="multipart/form-data" class="card bg-base-100">
   <div class="card-body gap-4">
     {% csrf_token %}

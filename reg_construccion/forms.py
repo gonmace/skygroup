@@ -8,7 +8,9 @@ from panel.forms import EstiloMixin, _estilizar
 from proyectos.models import Proyecto
 from reg_base.alcance import responsables_posibles
 
-from .models import DESCRIPCION_DEFAULT, ESTADOS_OBRA, RegConstruccion
+from proyectos.estados import FASES, enlazar_fase_y_estado, opciones
+
+from .models import DESCRIPCION_DEFAULT, RegConstruccion
 
 
 def proyectos_de_obra(empresa):
@@ -40,8 +42,9 @@ class ActivarConstruccionForm(EstiloMixin, forms.Form):
 
 
 class DatosObraForm(EstiloMixin, forms.ModelForm):
-    # El estado de la obra es el del proyecto: se edita aquí pero se guarda en Proyecto.estado.
-    estado_obra = forms.ChoiceField(label='Estado de la obra', choices=ESTADOS_OBRA)
+    # La fase y el estado de la obra son los del proyecto: se editan aquí pero se guardan en Proyecto.
+    fase_obra = forms.ChoiceField(label='Fase de la obra', required=False)
+    estado_obra = forms.ChoiceField(label='Estado de la obra')
 
     class Meta:
         model = RegConstruccion
@@ -51,8 +54,23 @@ class DatosObraForm(EstiloMixin, forms.ModelForm):
     def __init__(self, *args, usuario=None, puede_cambiar_responsable=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['fecha'].input_formats = ['%Y-%m-%d']
+        lista = opciones(self.instance.empresa)
         if self.instance.proyecto_id:
-            self.initial['estado_obra'] = self.instance.proyecto.estado
+            actual = self.instance.proyecto.estado
+            self.initial['estado_obra'] = actual
+            if actual not in dict(lista):
+                lista.append((actual, self.instance.proyecto.get_estado_display()))
+        self.fields['estado_obra'].choices = lista
+        fases = opciones(self.instance.empresa, FASES)
+        if self.instance.proyecto_id and self.instance.proyecto.fase:
+            actual = self.instance.proyecto.fase
+            self.initial['fase_obra'] = actual
+            if actual not in dict(fases):
+                fases.append((actual, self.instance.proyecto.fase_info['nombre']))
+        self.fields['fase_obra'].choices = [('', '—'), *fases]
+        for nombre in ('fase_obra', 'estado_obra'):
+            self.fields[nombre].clase_celda = 'sm:col-start-1'     # Estado queda debajo de Fase
+        enlazar_fase_y_estado(self.instance.empresa, self['fase_obra'], self['estado_obra'])
         if puede_cambiar_responsable:   # reasignar la visita a otro ITO/Buscador (reg.cambiar_responsable)
             posibles = responsables_posibles(usuario, self.instance.empresa)
             # quien ya es el responsable sigue siendo una opción válida aunque ya no figure entre los posibles
@@ -71,7 +89,11 @@ class DatosObraForm(EstiloMixin, forms.ModelForm):
     def save(self, commit=True):
         registro = super().save(commit=commit)
         proyecto, estado = registro.proyecto, self.cleaned_data['estado_obra']
-        if commit and proyecto and proyecto.estado != estado:
-            proyecto.estado = estado
-            proyecto.save(update_fields=['estado', 'actualizado'])
+        # Si el envío no trae la fase, se conserva la del proyecto.
+        fase = self.cleaned_data['fase_obra'] if self.add_prefix('fase_obra') in self.data else None
+        if fase is None and proyecto:
+            fase = proyecto.fase
+        if commit and proyecto and (proyecto.estado, proyecto.fase) != (estado, fase):
+            proyecto.estado, proyecto.fase = estado, fase
+            proyecto.save(update_fields=['estado', 'fase', 'actualizado'])
         return registro

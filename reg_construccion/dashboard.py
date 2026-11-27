@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from cuentas.capacidades import membresia_activa, tiene_capacidad
 from proyectos.models import Proyecto, ProyectoUbicacion
+from proyectos.estados import CONCLUIDO, claves_que_cuentan, criterio_obra, estados_de
 from reg_base.alcance import registros_visibles
 
 from .models import RegConstruccion
@@ -19,24 +20,6 @@ from .models import RegConstruccion
 CACHE_TTL = 120   # segundos
 CACHE_TTL_ACTIVIDAD = 30
 DIAS_SIN_VISITA = 14   # una obra en construcción sin visita hace más días que esto requiere atención
-
-# Clases completas (Tailwind las detecta al escanear este archivo). Los colores coinciden con los de
-# `proyectos/_badge_estado.html` y `static/js/proyectos-mapa.js`.
-COLOR_ESTADO = {
-    Proyecto.Estado.INGENIERIA: 'bg-violeta',
-    Proyecto.Estado.CONSTRUCCION: 'bg-azul',
-    Proyecto.Estado.PARALIZADO: 'bg-warning',
-    Proyecto.Estado.CONCLUIDO: 'bg-success',
-    Proyecto.Estado.CANCELADO: 'bg-error',
-}
-FILL_ESTADO = {
-    Proyecto.Estado.INGENIERIA: 'fill-violeta',
-    Proyecto.Estado.CONSTRUCCION: 'fill-azul',
-    Proyecto.Estado.PARALIZADO: 'fill-warning',
-    Proyecto.Estado.CONCLUIDO: 'fill-success',
-    Proyecto.Estado.CANCELADO: 'fill-error',
-}
-
 
 # ── Alcance y caché ──────────────────────────────────────────────────────────
 
@@ -75,7 +58,7 @@ def _proyectos_con_ultima_visita(user, empresa):
     base = visitas_del_alcance(user, empresa)
     ultima = base.filter(proyecto_id=OuterRef('proyecto_id')).order_by('-fecha', '-id')
     filas = (base.exclude(proyecto__isnull=True).order_by()
-             .values('proyecto_id', 'proyecto__codigo', 'proyecto__nombre', 'proyecto__estado')
+             .values('proyecto_id', 'proyecto__codigo', 'proyecto__nombre', 'proyecto__estado', 'proyecto__fase')
              .annotate(n_visitas=Count('id'), primera_fecha=Min('fecha'),
                        ultima_fecha=Subquery(ultima.values('fecha')[:1]),
                        ultimo_avance=Subquery(ultima.values('avance_pct')[:1]),
@@ -107,18 +90,23 @@ def _calcular_panel(user, empresa):
     total = len(filas)
     estados = []
     x = 0.0
-    for codigo, nombre in Proyecto.Estado.choices:
+    for e in estados_de(empresa):
+        codigo = e['clave']
         n = sum(1 for f in filas if f['estado'] == codigo)
         pct = round(n * 100 / total, 1) if total else 0
-        estados.append({'codigo': codigo, 'nombre': nombre, 'n': n, 'pct': pct, 'x': round(x, 1),
-                        'barra': COLOR_ESTADO[codigo], 'fill': FILL_ESTADO[codigo]})
+        estados.append({'codigo': codigo, 'nombre': e['nombre'], 'n': n, 'pct': pct, 'x': round(x, 1),
+                        'barra': e['barra'], 'fill': e['fill']})
         x += pct
     rangos = []
     for etiqueta, desde, hasta in (('0–25 %', 0, 25), ('25–50 %', 25, 50), ('50–75 %', 50, 75), ('75–100 %', 75, 101)):
         n = sum(1 for f in filas if desde <= f['avance'] < hasta)
         rangos.append({'etiqueta': etiqueta, 'n': n, 'pct': round(n * 100 / total) if total else 0})
 
-    en_obra = [f for f in filas if f['estado'] == Proyecto.Estado.CONSTRUCCION]
+    es_obra = criterio_obra(empresa)
+    terminados = claves_que_cuentan(empresa, CONCLUIDO)
+    for f in filas:
+        f['en_obra'] = es_obra(f['estado'], f['proyecto__fase'])
+    en_obra = [f for f in filas if f['en_obra']]
     sin_visita = sorted((f for f in en_obra if f['ultima_fecha'] and f['ultima_fecha'] < umbral),
                         key=lambda f: f['ultima_fecha'])
     for f in sin_visita:
@@ -135,8 +123,8 @@ def _calcular_panel(user, empresa):
             'codigo': f['contratista_codigo'] or '', 'proyectos': 0, 'en_obra': 0, 'concluidos': 0, 'avances': [],
         })
         g['proyectos'] += 1
-        g['en_obra'] += f['estado'] == Proyecto.Estado.CONSTRUCCION
-        g['concluidos'] += f['estado'] == Proyecto.Estado.CONCLUIDO
+        g['en_obra'] += f['en_obra']
+        g['concluidos'] += f['estado'] in terminados
         g['avances'].append(f['avance'])
     contratistas = []
     for g in grupos.values():
@@ -149,7 +137,7 @@ def _calcular_panel(user, empresa):
         'kpis': {
             'proyectos': total,
             'en_obra': len(en_obra),
-            'concluidos': sum(1 for f in filas if f['estado'] == Proyecto.Estado.CONCLUIDO),
+            'concluidos': sum(1 for f in filas if f['estado'] in terminados),
             'avance_en_obra': _promedio([f['avance'] for f in en_obra]),
             'avance_global': _promedio([f['avance'] for f in filas]),
             'visitas_30': visitas_30,
@@ -233,7 +221,7 @@ def _calcular_puntos(user, empresa):
             detalle.append(f'última visita {f["ultima_fecha"]:%d/%m/%Y}')
         puntos.append({
             'id': p.pk, 'lat': float(u.lat), 'lon': float(u.lon), 'nombre': p.nombre, 'codigo': p.codigo,
-            'estado': p.estado, 'estado_txt': p.get_estado_display(),
+            'estado_txt': p.get_estado_display(), 'color': p.estado_info['hex'],
             'tipo': p.tipo.nombre if p.tipo_id else sin_tipo,
             'url': f['url'], 'detalle': ' · '.join(detalle),
         })

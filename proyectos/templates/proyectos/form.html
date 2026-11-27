@@ -4,7 +4,7 @@
 <form method="post" class="space-y-4">
   {% csrf_token %}
   <div class="card bg-base-100"><div class="card-body gap-4">
-    {% include "components/campos.html" %}
+    {% include "components/campos.html" with denso=True %}
   </div></div>
   <div class="card bg-base-100"><div class="card-body gap-3">
     <h2 class="card-title text-base">Ubicación</h2>

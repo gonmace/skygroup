@@ -1,0 +1,47 @@
+{% extends "shell.html" %}
+{% block page_title %}{% if es_fases %}Fases{% else %}Estados{% endif %} de {{ obj.termino_proyecto_plural|lower }}{% endblock %}
+{% block content_main %}
+<a href="{% url 'panel:campos_proyecto' obj.pk %}" class="link text-sm">← Campos</a>
+<p class="mb-4 mt-2 text-sm text-base-content/70">
+  Las opciones del campo {% if es_fases %}Fase (en qué etapa está){% else %}Estado (cómo marcha){% endif %} en <strong>{{ obj.nombre }}</strong>.
+  Para agregar, llena una de las filas vacías. Una opción en uso no se puede quitar.
+</p>
+<div class="superficie mb-4 max-w-3xl p-3 text-sm">
+  <p><strong>En los indicadores cuenta como:</strong> le dice al sistema qué significa cada opción, aunque le cambies el nombre.
+  Un proyecto es <strong>obra en curso</strong> cuando está en una fase «En obra» <em>y</em> tiene un estado «En marcha».</p>
+  <ul class="mt-2 list-disc space-y-1 pl-5 text-base-content/70">
+  {% if es_fases %}
+    <li><strong>En obra:</strong> es una etapa con obra, como «Construcción y montaje».</li>
+    <li><strong>Ninguno:</strong> no cuenta como obra.</li>
+  {% else %}
+    <li><strong>En marcha:</strong> se está trabajando. Es además el estado que se propone al cambiar de fase.</li>
+    <li><strong>Concluido:</strong> el proyecto terminó.</li>
+    <li><strong>Ninguno:</strong> ni en marcha ni concluido, como un proyecto detenido.</li>
+  {% endif %}
+  </ul>
+</div>
+<form method="post">
+  {% csrf_token %}
+  <div class="table-card overflow-x-auto">
+    <table class="table">
+      <thead><tr><th class="w-0">Orden</th><th>Nombre</th><th>Color</th><th>En los indicadores cuenta como</th><th class="text-right">En uso</th><th class="w-0">Quitar</th></tr></thead>
+      <tbody>
+      {% for f in filas %}
+        <tr>
+          <td><input type="hidden" name="clave" value="{{ f.clave }}"><input type="number" name="orden" value="{{ f.orden }}" min="1" max="99" class="input input-bordered input-sm w-20" aria-label="Orden"></td>
+          <td><input type="text" name="nombre" value="{{ f.nombre }}" maxlength="{{ largo }}" placeholder="{% if not f.clave %}Nueva opción{% endif %}" class="input input-bordered input-sm w-full min-w-40" aria-label="Nombre de la opción"></td>
+          <td><select name="color" class="select select-bordered select-sm w-32" aria-label="Color">{% for v, l in colores %}<option value="{{ v }}" {% if f.color == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+          <td><select name="cuenta" class="select select-bordered select-sm w-36" aria-label="En los indicadores cuenta como">{% for v, l in cuentas %}<option value="{{ v }}" {% if f.cuenta == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+          <td class="text-right tabular-nums">{% if f.clave %}{{ f.usos }}{% endif %}</td>
+          <td class="text-center">{% if f.clave %}<input type="checkbox" name="quitar" value="{{ f.clave }}" class="checkbox checkbox-sm" {% if f.quitar %}checked{% endif %} {% if f.usos %}disabled{% endif %} aria-label="Quitar {{ f.nombre }}"{% if f.usos %} title="En uso: no se puede quitar"{% endif %}>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="mt-4 flex justify-end gap-2">
+    <a href="{% url 'panel:campos_proyecto' obj.pk %}" class="btn btn-ghost">Cancelar</a>
+    <button type="submit" class="btn btn-primary">Guardar</button>
+  </div>
+</form>
+{% endblock %}

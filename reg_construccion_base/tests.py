@@ -18,6 +18,7 @@ from cuentas.services import crear_empresa
 from reg_actividades import servicios as pasos
 from reg_actividades.models import DatoPaso, Paso, PasoAsignado, Plantilla
 from reg_actividades.widgets import obtener
+from proyectos.models import Proyecto
 from reg_base import revisiones, tipos
 from reg_base.tests import BaseRegistros, persona
 from reg_fotos.models import Foto
@@ -121,7 +122,7 @@ class TiposHabilitadosTests(Base):
         otra = crear_empresa(nombre='Uso', slug='uso', modulos=['reg'])
         sin_uso = crear_empresa(nombre='Sin', slug='sin', modulos=['reg'])
         persona('uso@x.cl', otra, RolBase.COORDINADOR)
-        from proyectos.models import Proyecto
+        from proyectos.models import Proyecto, Proyecto
         p = Proyecto.objects.create(empresa=otra, nombre='Sitio de uso', codigo='USO-1')
         RegTxtss.objects.create(empresa=otra, proyecto=p, user=None)
         mig = import_module('reg_base.migrations.0005_activar_tipos_en_uso')
@@ -158,8 +159,8 @@ class EstandarTests(Base):
                 self.assertEqual(obtener(slug).validar_config(config), [], f'{nombre}/{slug}')
 
     def test_los_pasos_opcionales_no_cuentan_para_el_color(self):
-        self.assertEqual(set(RegConstruccionBase.ETAPAS_OPCIONALES), {'cb_instrucciones', 'cb_libro'})
-        pasos.guardar_paso(self.v, self.paso('cb_instrucciones'), post(lista_widget__entradas='Corregir'), {})
+        self.assertEqual(set(RegConstruccionBase.ETAPAS_OPCIONALES), {'cb_instrucciones'})
+        pasos.guardar_paso(self.v, self.paso('cb_instrucciones'), post(lista_texto_widget__entradas='Corregir'), {})
         self.assertEqual(RegConstruccionBase.objects.with_estado().get(pk=self.v.pk).orden_estado, 3)   # sigue «vacía»
 
 
@@ -243,20 +244,46 @@ class VisitasVistasTests(Base):
         self.client.force_login(self.pmo_b)
         self.assertEqual(self.client.get(f'/otra/registros/construccion-base/{self.v.pk}/').status_code, 404)
 
+    def test_la_lista_tiene_la_estructura_de_construccion(self):
+        Proyecto.objects.filter(pk=self.v.proyecto_id).update(fase='CONSTRUCCION', estado='EN_CURSO')
+        self.client.force_login(self.pmo)
+        r = self.client.get(self.url(), {'proyecto': self.v.proyecto_id})
+        sitio = r.context['sitio_sel']
+        self.assertEqual((sitio['fase_obra_info']['nombre'], sitio['estado_obra_info']['nombre']),
+                         ('Construcción y montaje', 'En curso'))
+        self.assertGreaterEqual(sitio['dias'], 0)
+        html = r.content.decode()
+        for esperado in ('>Fase</th>', '>Estado</th>', '>Reportes</th>', '>Días</th>', 'estado-toast-apilado',
+                         'fila-estado-sobria', 'data-autobuscar="3"', f'{self.v.pk}/nueva-visita/'):
+            self.assertIn(esperado, html)
+        self.assertEqual(html.count('nueva-visita/'), 1)                      # un solo «+ Reporte»
+        self.assertNotIn('Abrir la última visita', html)
+
+    def test_al_volver_de_un_reporte_se_conservan_los_filtros(self):
+        self.client.force_login(self.pmo)
+        self.client.get(self.url(), {'proyecto': self.v.proyecto_id, 'estado': 'rojo', 'desde': '2020-01-01'})
+        self.assertEqual(self.client.get(self.url(f'{self.v.pk}/')).context['url_lista'],
+                         f'{self.url()}?proyecto={self.v.proyecto_id}&estado=rojo&desde=2020-01-01')
+        self.client.get(self.url())
+        self.assertEqual(self.client.get(self.url(f'{self.v.pk}/')).context['url_lista'], self.url())
+
     def test_lista_muestra_solo_la_revision_vigente(self):
         rev = revisiones.crear_revision(self.v, self.pmo, 'Cambia el frente')
         self.client.force_login(self.pmo)
         r = self.client.get(self.url())
         self.assertEqual([x.pk for x in r.context['pagina']], [rev.pk])
 
-    def test_emitir_exige_pasos_obligatorios(self):
+    def test_se_puede_emitir_incompleta_con_aviso_de_lo_que_falta(self):
         self.client.force_login(self.pmo)
+        r = self.client.get(self.url(f'{self.v.pk}/'))
+        self.assertContains(r, 'Emitir de todas formas')
+        self.assertIn('Datos de la visita', r.context['aviso_faltan'])
         r = self.client.post(self.url(f'{self.v.pk}/emitir/'), follow=True)
         self.v.refresh_from_db()
-        self.assertFalse(self.v.concluido)
-        self.assertContains(r, 'Datos de la visita')
+        self.assertTrue(self.v.concluido)
+        self.assertContains(r, 'con datos incompletos')
         self.assertIn('Datos de la visita', servicios.faltan_para_emitir(self.v))
-        self.assertNotIn('Instrucciones y acuerdos en sitio', servicios.faltan_para_emitir(self.v))
+        self.assertIn('Instrucciones y acuerdos en sitio', servicios.faltan_para_emitir(self.v))   # falta el libro de obras
 
     def test_emitir_deja_la_visita_en_solo_lectura(self):
         self.client.force_login(self.pmo)
@@ -281,6 +308,23 @@ class VisitasVistasTests(Base):
         self.assertTrue(r.content.startswith(b'%PDF'))
         self.assertEqual(h.codigo, 'H-001')
 
+    def test_el_pdf_muestra_las_observaciones_como_estaban_en_la_fecha_de_la_visita(self):
+        from reg_construccion_base.pdf import reporte
+        h = self.hallazgo(plazo=self.v.fecha + timedelta(days=5))
+        datos = dict(empresa=self.v.empresa, proyecto=self.v.proyecto, user=self.v.user)
+        v2 = RegConstruccionBase.objects.create(fecha=self.v.fecha + timedelta(days=10), **datos)
+        servicios.registrar_seguimiento(v2, h, 'en_proceso')
+        v3 = RegConstruccionBase.objects.create(fecha=self.v.fecha + timedelta(days=20), **datos)
+        servicios.registrar_seguimiento(v3, h, 'cerrado')
+
+        def anteriores(visita):
+            return [(o.codigo, o.estado_fecha, o.vencido_fecha, o.dias_abierto)
+                    for o in reporte.contexto(visita, {})['anteriores']]
+
+        self.assertEqual(anteriores(self.v), [])   # las de la propia visita salen en el reporte siguiente
+        self.assertEqual(anteriores(v2), [('H-001', 'en_proceso', True, 10)])
+        self.assertEqual(anteriores(v3), [('H-001', 'cerrado', False, 20)])
+
     def test_panel_del_resumen(self):
         self.hallazgo(severidad='critica')
         self.client.force_login(self.pmo)
@@ -290,7 +334,125 @@ class VisitasVistasTests(Base):
         self.assertIn(CLAVE, [p['tipo'].clave for p in r.context['paneles']])
 
 
+class SituacionDeLosTrabajosTests(Base):
+    def paso_datos(self):
+        return Paso.objects.get(empresa=self.a, nombre='cb_datos')
+
+    def test_es_obligatoria_y_se_muestra_como_botones(self):
+        sembrar_estandar(self.a, restaurar=True)
+        config = self.paso_datos().widgets.get(widget_slug='form_dinamico_widget').config
+        campos = obtener('form_dinamico_widget').contexto({}, config, None)['campos']
+        self.assertEqual([c['nombre'] for c in campos], ['motivo', 'situacion', 'comentario'])
+        self.assertEqual([c['botones'] for c in campos], [True, True, False])     # 4 opciones obligatorias → botones
+        widget = obtener('form_dinamico_widget')
+        self.assertEqual(widget.nivel({'motivo': 'Rutinaria'}, config, None), 2)
+        self.assertEqual(widget.nivel({'motivo': 'Rutinaria', 'situacion': 'Paralizados'}, config, None), 3)
+
+    def test_la_migracion_agrega_el_campo_sin_pisar_lo_personalizado(self):
+        nueva = import_module('reg_construccion_base.migrations.0008_situacion_de_los_trabajos').nueva_config
+        antes = {'label': 'Motivo de la visita', 'solo_obligatorios': True,
+                 'campos': 'motivo | select | Motivo de la visita | A,B | *\ncomentario | textarea | Comentario'}
+        despues = nueva(antes)
+        self.assertEqual([l.split(' | ')[0] for l in despues['campos'].splitlines()], ['motivo', 'situacion', 'comentario'])
+        self.assertEqual(despues['label'], 'Motivo y situación')
+        self.assertIsNone(nueva(despues))                                        # no se agrega dos veces
+        propio = nueva({'label': 'Lo nuestro', 'campos': 'motivo | text | Por qué\ncomentario | textarea | Notas'})
+        self.assertEqual(propio['label'], 'Lo nuestro')
+        self.assertIn('comentario | textarea | Notas', propio['campos'])
+        self.assertIsNone(nueva({'campos': 'otro | text | Otro'}))
+
+
+class TipoDeVisitaMigracionTests(Base):
+    def test_solo_cambia_la_lista_estandar_anterior(self):
+        m = import_module('reg_construccion_base.migrations.0009_tipo_de_visita')
+        antes = {'label': 'Motivo y situación', 'campos': 'motivo | select | Motivo de la visita | '
+                 + ','.join(m.OPCIONES_ANTES) + ' | *\ncomentario | textarea | Notas'}
+        despues = m.nueva_config(antes)
+        self.assertEqual(despues['label'], 'Tipo de visita y situación')
+        self.assertEqual(despues['campos'].splitlines(), [m.TIPO, 'comentario | textarea | Notas'])
+        self.assertIsNone(m.nueva_config(despues))
+        self.assertIsNone(m.nueva_config({'campos': 'motivo | select | Motivo | Propia,Otra | *'}))
+
+
+class ComentarioEnVisitaExtraordinariaTests(Base):
+    def datos(self):
+        sembrar_estandar(self.a, restaurar=True)
+        paso = Paso.objects.get(empresa=self.a, nombre='cb_datos')
+        return paso, paso.widgets.get(widget_slug='form_dinamico_widget').config, obtener('form_dinamico_widget')
+
+    def test_el_comentario_es_obligatorio_solo_si_la_visita_es_extraordinaria(self):
+        _, config, widget = self.datos()
+        base = {'situacion': 'Paralizados'}
+        for tipo_visita, comentario, completo in (('Extraordinaria', '', False), ('Extraordinaria', '   ', False),
+                                                  ('Extraordinaria', 'Reclamo del cliente', True), ('Rutinaria', '', True)):
+            envio = post(form_dinamico_widget__motivo=tipo_visita, form_dinamico_widget__situacion='Paralizados',
+                         form_dinamico_widget__comentario=comentario)
+            _, errores = widget.leer(envio, {}, config)
+            self.assertEqual(not errores, completo, (tipo_visita, comentario, errores))
+            guardado = {**base, 'motivo': tipo_visita, **({'comentario': comentario.strip()} if comentario.strip() else {})}
+            self.assertEqual(widget.nivel(guardado, config, None), 3 if completo else 2)
+
+    def test_con_la_situacion_otro_el_comentario_tambien_es_obligatorio(self):
+        _, config, widget = self.datos()
+        campos = widget.contexto({}, config, None)['campos']
+        self.assertEqual(campos[1]['opciones'], ['En ejecución', 'En ejecución con restricciones', 'Paralizados', 'Otro'])
+        envio = post(form_dinamico_widget__motivo='Rutinaria', form_dinamico_widget__situacion='Otro')
+        _, errores = widget.leer(envio, {}, config)
+        self.assertEqual(errores, ['Comentario: es obligatorio cuando «Situación de los trabajos» es «Otro».'])
+        self.assertEqual(widget.nivel({'motivo': 'Rutinaria', 'situacion': 'Otro'}, config, None), 2)
+        self.assertEqual(widget.nivel({'motivo': 'Rutinaria', 'situacion': 'Otro', 'comentario': 'x'}, config, None), 3)
+
+    def test_un_valor_con_la_letra_o_no_parte_la_condicion(self):
+        condiciones = import_module('reg_actividades.widgets.form_dinamico').condiciones
+        self.assertEqual(condiciones('*si tipo=Prueba o ensayo'), [('tipo', 'Prueba o ensayo')])
+        self.assertEqual(condiciones('*si a=X o si b=Otro'), [('a', 'X'), ('b', 'Otro')])
+
+    def test_la_migracion_de_opciones_respeta_las_listas_propias(self):
+        m = import_module('reg_construccion_base.migrations.0011_opciones_de_situacion')
+        antes = ('situacion | select | S | ' + ','.join(m.OPCIONES_ANTES) + ' | *\n' + m.COMENTARIO_ANTES)
+        self.assertEqual(m.nueva_config({'campos': antes})['campos'].splitlines(), [m.SITUACION, m.COMENTARIO])
+        self.assertIsNone(m.nueva_config({'campos': 'situacion | select | S | Propia,Otra | *\n' + m.COMENTARIO_ANTES}))
+
+    def test_la_condicion_mal_escrita_se_avisa_al_configurar(self):
+        _, _, widget = self.datos()
+        base = 'tipo | select | Tipo | A,B | *\n'
+        self.assertEqual(widget.validar_config({'campos': base + 'nota | text | Nota |  | *si tipo=B'}), [])
+        for mala in ('*si otro=B', '*si tipo=Z', '*cuando tipo=B', '*si nota=x'):
+            self.assertTrue(widget.validar_config({'campos': base + f'nota | text | Nota |  | {mala}'}), mala)
+
+    def test_la_migracion_solo_toca_la_linea_estandar(self):
+        m = import_module('reg_construccion_base.migrations.0010_comentario_en_visita_extraordinaria')
+        tipo = 'motivo | select | Tipo de visita | Rutinaria,Extraordinaria | *'
+        nueva = m.nueva_config({'campos': tipo + '\n' + m.ANTES})
+        self.assertEqual(nueva['campos'].splitlines(), [tipo, m.DESPUES])
+        self.assertIsNone(m.nueva_config(nueva))
+        self.assertIsNone(m.nueva_config({'campos': tipo + '\ncomentario | textarea | Notas'}))
+        self.assertIsNone(m.nueva_config({'campos': 'motivo | select | M | A,B | *\n' + m.ANTES}))
+
+
 class HallazgosTests(Base):
+    def test_los_hallazgos_se_escriben_en_el_paso(self):
+        paso = self.paso('cb_hallazgos')
+
+        def fila(k, texto, pk=''):
+            return {f'hallazgos_widget__id_{k}': str(pk), f'hallazgos_widget__descripcion_{k}': texto,
+                    f'hallazgos_widget__severidad_{k}': 'mayor', f'hallazgos_widget__tipo_{k}': 'seguridad'}
+
+        ok, _ = pasos.guardar_paso(self.v, paso, post(hallazgos_widget__fila=['a', 'b', 'c'], **fila('a', 'Fisura'),
+                                                      **fila('b', 'Sin arnés'), **fila('c', '')), {}, user=self.ito1)
+        self.assertTrue(ok)
+        a, b = self.v.hallazgos.order_by('numero')
+        self.assertEqual((a.descripcion, a.severidad, a.tipo, a.creado_por), ('Fisura', 'mayor', 'seguridad', self.ito1))
+        self.assertNotIn('filas', DatoPaso.objects.get(object_id=self.v.pk, paso_nombre='cb_hallazgos').datos['hallazgos_widget'])
+        # Sin descripción no se guarda nada; lo que no venga en el formulario no se borra.
+        self.assertFalse(pasos.guardar_paso(self.v, paso, post(hallazgos_widget__fila=['a'], **fila('a', '', a.pk)), {})[0])
+        pasos.guardar_paso(self.v, paso, post(hallazgos_widget__fila=['a'], **fila('a', 'Fisura de 3 mm', a.pk)), {})
+        self.assertEqual(list(self.v.hallazgos.filter(is_deleted=False).values_list('descripcion', flat=True).order_by('numero')),
+                         ['Fisura de 3 mm', 'Sin arnés'])
+        pasos.guardar_paso(self.v, paso, post(hallazgos_widget__eliminar=[str(b.pk)]), {})
+        b.refresh_from_db()
+        self.assertTrue(b.is_deleted)
+
     def test_codigo_correlativo_por_proyecto_y_vencimiento(self):
         a, b = self.hallazgo(), self.hallazgo(plazo=date.today() - timedelta(days=1))
         self.assertEqual((a.codigo, b.codigo), ('H-001', 'H-002'))
@@ -303,7 +465,7 @@ class HallazgosTests(Base):
         self.client.force_login(self.ito1)
         r = self.client.post(self.url(f'{self.v.pk}/hallazgos/nuevo/'), {
             'descripcion': 'Fisura', 'tipo': 'calidad', 'severidad': 'critica',
-            'responsable': 'Capataz', 'plazo': date.today().isoformat()})
+            'plazo': date.today().isoformat()})
         h = Hallazgo.objects.get()
         self.assertRedirects(r, f'/tekon/registros/hallazgos/{h.pk}/')
         self.assertEqual((h.visita, h.proyecto, h.creado_por), (self.v, self.p1, self.ito1))
@@ -519,43 +681,52 @@ class ContenidoDelReporteTests(Base):
         self.assertEqual(self.botones('cb_recursos'), ['lista_widget'])
         self.assertEqual(self.botones('cb_hallazgos'), ['hallazgos_widget', 'camera_widget'])
         self.assertEqual(self.botones('cb_seguimiento'), ['seguimiento_widget', 'camera_widget'])
-        self.assertEqual(self.botones('cb_instrucciones'), ['lista_widget', 'camera_libro_widget'])
+        self.assertEqual(self.botones('cb_instrucciones'), ['lista_texto_widget', 'camera_libro_widget'])
         self.assertFalse(Paso.objects.filter(empresa=self.a, nombre__in=['cb_seguridad', 'cb_cierre', 'cb_fotos']).exists())
 
     def test_motivo_es_obligatorio_y_el_comentario_no(self):
         paso = self.paso('cb_datos')
         ok, errs = pasos.guardar_paso(self.v, paso, post(form_dinamico_widget__comentario='Solo comentario'), {})
         self.assertFalse(ok)
-        self.assertTrue(any('Motivo' in e for es in errs.values() for e in es))
-        ok, _ = pasos.guardar_paso(self.v, paso, post(form_dinamico_widget__motivo='Recepción'), {})
+        self.assertTrue(any('Tipo de visita' in e for es in errs.values() for e in es))
+        obligatorios = {'form_dinamico_widget__motivo': 'Recepción', 'form_dinamico_widget__situacion': 'En ejecución con restricciones'}
+        ok, _ = pasos.guardar_paso(self.v, paso, post(**obligatorios), {})
         self.assertTrue(ok)
         bloques, _ = pasos.construir_paso(self.v, CLAVE, paso, DatoPaso.objects.get(object_id=self.v.pk, paso_nombre='cb_datos'), None, False)
         self.assertEqual(bloques[0]['nivel'], 3)   # completo sin comentario
-        pasos.guardar_paso(self.v, paso, post(form_dinamico_widget__motivo='Recepción', form_dinamico_widget__comentario='Entrega parcial'), {})
+        pasos.guardar_paso(self.v, paso, post(**obligatorios, form_dinamico_widget__comentario='Entrega parcial'), {})
         self.assertEqual(DatoPaso.objects.get(object_id=self.v.pk, paso_nombre='cb_datos').datos['form_dinamico_widget'],
-                         {'motivo': 'Recepción', 'comentario': 'Entrega parcial'})
+                         {'motivo': 'Recepción', 'situacion': 'En ejecución con restricciones', 'comentario': 'Entrega parcial'})
 
     def test_las_opciones_del_motivo(self):
         campo = obtener('form_dinamico_widget').contexto({}, self.paso('cb_datos').widgets.first().config, mock.Mock(puede_escribir=True))['campos'][0]
-        self.assertEqual(campo['opciones'], ['Rutinaria', 'Inspección de actividad', 'Recepción', 'Prueba o ensayo',
-                                             'Verificación de observaciones', 'Otro'])
+        self.assertEqual((campo['label'], campo['opciones']),
+                         ('Tipo de visita', ['Rutinaria', 'Control de actividad crítica', 'Recepción', 'Extraordinaria']))
 
-    def test_recursos_es_una_lista_con_minimo_de_dos(self):
+    def test_recursos_es_una_lista_con_minimo_de_uno(self):
         paso = self.paso('cb_recursos')
         cfg = paso.widgets.get().config
-        self.assertEqual((cfg['min_items'], cfg['max_items']), (2, 50))
+        self.assertEqual((cfg['min_items'], cfg['max_items']), (1, 50))
         w = obtener('lista_widget')
         self.assertEqual([w.nivel({'entradas': e}, cfg, None) for e in ([], ['12 trabajadores'], ['12 trabajadores', '1 grúa'],
-                                                                         ['a', 'b', 'c'])], [1, 2, 3, 3])
+                                                                         ['a', 'b', 'c'])], [1, 3, 3, 3])
         self.assertTrue(pasos.guardar_paso(self.v, paso, post(lista_widget__entradas='12 trabajadores\n1 retroexcavadora\n1 grúa'), {})[0])
         self.assertEqual(DatoPaso.objects.get(object_id=self.v.pk, paso_nombre='cb_recursos').datos['lista_widget']['entradas'],
                          ['12 trabajadores', '1 retroexcavadora', '1 grúa'])
 
+    def test_recursos_no_se_exige_con_los_trabajos_paralizados(self):
+        dato, _ = DatoPaso.objects.get_or_create(empresa=self.v.empresa, content_type=ContentType.objects.get_for_model(self.v),
+                                                 object_id=self.v.pk, paso_nombre='cb_datos')
+        for situacion, se_exige in (('En ejecución', True), ('Paralizados', False)):
+            dato.datos = {'form_dinamico_widget': {'situacion': situacion}}
+            dato.save()
+            self.assertEqual('Recursos presentes' in servicios.faltan_para_emitir(self.v), se_exige, situacion)
+
     def test_la_lista_muestra_tantas_filas_vacias_como_el_minimo(self):
         w, cfg = obtener('lista_widget'), self.paso('cb_recursos').widgets.get().config
         ctx = mock.Mock(puede_escribir=True)
-        self.assertEqual(len(w.contexto({}, cfg, ctx)['filas_vacias']), 2)
-        self.assertEqual(len(w.contexto({'entradas': ['a']}, cfg, ctx)['filas_vacias']), 1)
+        self.assertEqual(len(w.contexto({}, cfg, ctx)['filas_vacias']), 1)
+        self.assertEqual(len(w.contexto({'entradas': ['a']}, cfg, ctx)['filas_vacias']), 0)
         self.assertEqual(len(w.contexto({'entradas': ['a', 'b']}, cfg, ctx)['filas_vacias']), 0)
         self.assertEqual(len(w.contexto({}, {}, ctx)['filas_vacias']), 1)   # sin mínimo: una fila, como siempre
 
@@ -567,35 +738,37 @@ class ContenidoDelReporteTests(Base):
 
     def test_actividades_es_una_lista_y_pide_cuatro_imagenes_con_metadatos(self):
         configs = {pw.widget_slug: pw.config for pw in self.paso('cb_actividades').widgets.all()}
-        self.assertEqual((configs['camera_widget']['foto_min'], configs['camera_widget']['exigir_metadatos']), (4, True))
+        self.assertEqual((configs['camera_widget']['foto_min'], configs['camera_widget'].get('exigir_metadatos', True)), (4, True))
         pasos.guardar_paso(self.v, self.paso('cb_actividades'), post(lista_widget__entradas='Excavación\nArmado'), {})
         self.assertEqual(DatoPaso.objects.get(object_id=self.v.pk, paso_nombre='cb_actividades').datos['lista_widget']['entradas'],
                          ['Excavación', 'Armado'])
 
-    def test_las_imagenes_de_hallazgos_verificacion_y_libro_son_opcionales(self):
-        for nombre in ('cb_hallazgos', 'cb_seguimiento', 'cb_instrucciones'):
+    def test_las_imagenes_de_hallazgos_y_verificacion_son_opcionales_y_el_libro_no(self):
+        for nombre in ('cb_hallazgos', 'cb_seguimiento'):
             for pw in self.paso(nombre).widgets.filter(widget_slug__in=['camera_widget', 'camera_libro_widget']):
                 self.assertTrue(pw.config['opcional'], nombre)
                 self.assertEqual(pw.config['foto_min'], 0, nombre)
                 self.assertNotIn('exigir_metadatos', pw.config, nombre)
         libro = self.paso('cb_instrucciones').widgets.get(widget_slug='camera_libro_widget')
-        self.assertEqual(libro.config['etapa'], 'cb_libro')
+        self.assertEqual((libro.config['etapa'], libro.config['foto_min'], libro.config.get('opcional')), ('cb_libro', 1, None))
 
     def test_el_hallazgo_ya_no_tiene_contratista(self):
         self.assertNotIn('contratista', [f.name for f in Hallazgo._meta.get_fields()])
         self.client.force_login(self.ito1)
         r = self.client.get(self.url(f'{self.v.pk}/hallazgos/nuevo/'))
         self.assertEqual(sorted(r.context['form'].fields),
-                         ['descripcion', 'plazo', 'responsable', 'severidad', 'tipo'])
+                         ['descripcion', 'plazo', 'severidad', 'tipo'])
         self.assertContains(r, 'Plazo')
 
     def test_con_lo_obligatorio_completo_se_puede_emitir_aunque_falten_las_imagenes_opcionales(self):
-        pasos.guardar_paso(self.v, self.paso('cb_datos'), post(form_dinamico_widget__motivo='Rutinaria'), {})
+        pasos.guardar_paso(self.v, self.paso('cb_datos'), post(
+            form_dinamico_widget__motivo='Rutinaria', form_dinamico_widget__situacion='En ejecución'), {})
         pasos.guardar_paso(self.v, self.paso('cb_actividades'), post(lista_widget__entradas='Excavación'), {})
         for i in range(4):
             guardar_foto = __import__('reg_fotos.servicios', fromlist=['guardar_foto']).guardar_foto
             guardar_foto(subida(datos=imagen(exif=exif_con_gps_y_fecha())), autor=self.ito1, registro=self.v, etapa='cb_actividades')
         pasos.guardar_paso(self.v, self.paso('cb_recursos'), post(lista_widget__entradas='10 trabajadores\n1 grúa'), {})
+        guardar_foto(subida(datos=imagen(exif=exif_con_gps_y_fecha())), autor=self.ito1, registro=self.v, etapa='cb_libro')   # libro de obras
         pasos.guardar_paso(self.v, self.paso('cb_hallazgos'), post(hallazgos_widget__sin_hallazgos='on'), {})
         self.assertEqual(servicios.faltan_para_emitir(self.v), [])   # seguimiento: nada pendiente → completo solo
         self.client.force_login(self.pmo)
@@ -616,18 +789,22 @@ class MetadatosDeLasFotosTests(Base):
         return self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/fotos/{etapa or self.ETAPA}/subir/',
                                 {'fotos': archivo}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
 
-    def test_la_regla_solo_rige_en_el_boton_que_la_activa(self):
+    def test_toda_galeria_exige_metadatos_salvo_que_su_boton_lo_desactive(self):
         regla = pasos.exige_metadatos
-        self.assertTrue(regla(self.v, CLAVE, 'cb_actividades'))
-        for etapa in ('cb_hallazgos', 'cb_seguimiento', 'cb_libro', 'general', f'hallazgo-1', 'seguimiento-1', 'inventada'):
-            self.assertFalse(regla(self.v, CLAVE, etapa), etapa)
+        for etapa in ('cb_actividades', 'cb_hallazgos', 'cb_seguimiento', 'cb_libro', 'general', 'hallazgo-1', 'seguimiento-1'):
+            self.assertTrue(regla(self.v, CLAVE, etapa), etapa)
+        self.sin_exigencia('cb_hallazgos')
+        self.assertFalse(regla(self.v, CLAVE, 'cb_hallazgos'))
+
+    def sin_exigencia(self, paso, **config):
+        pw = self.paso(paso).widgets.get(widget_slug='camera_widget')
+        pw.config = {**pw.config, 'exigir_metadatos': False, **config}
+        pw.save()
 
     def test_la_regla_sigue_a_la_etapa_efectiva_del_widget(self):
-        pw = self.paso('cb_hallazgos').widgets.get(widget_slug='camera_widget')
-        pw.config = {**pw.config, 'exigir_metadatos': True, 'etapa': 'otra-etapa'}
-        pw.save()
-        self.assertTrue(pasos.exige_metadatos(self.v, CLAVE, 'otra-etapa'))
-        self.assertFalse(pasos.exige_metadatos(self.v, CLAVE, 'cb_hallazgos'))   # el widget ya no usa el nombre del paso
+        self.sin_exigencia('cb_hallazgos', etapa='otra-etapa')
+        self.assertFalse(pasos.exige_metadatos(self.v, CLAVE, 'otra-etapa'))
+        self.assertTrue(pasos.exige_metadatos(self.v, CLAVE, 'cb_hallazgos'))   # el widget ya no usa el nombre del paso
 
     def test_foto_sin_metadatos_se_rechaza_y_no_se_guarda(self):
         r = self.subir(subida())   # sin EXIF, como una foto reenviada por WhatsApp
@@ -671,6 +848,7 @@ class MetadatosDeLasFotosTests(Base):
         self.assertFalse(Foto.objects.exists())
 
     def test_el_interruptor_solo_se_muestra_a_administradores_y_donde_se_exigen_metadatos(self):
+        self.sin_exigencia('cb_hallazgos')
         root = get_user_model().objects.create_superuser('root_fotos2@x.cl', 'x')
         url = f'/tekon/registros/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/'
         self.client.force_login(root)
@@ -693,11 +871,12 @@ class MetadatosDeLasFotosTests(Base):
         foto = Foto.objects.get()
         self.assertEqual((foto.etapa, foto.exif_lat is not None, foto.exif_fecha is not None), (self.ETAPA, True, True))
 
-    def test_en_otras_etapas_se_acepta_sin_metadatos(self):
-        for etapa in ('general', 'cb_libro', 'cb_hallazgos'):
-            self.assertEqual(self.subir(subida(), etapa=etapa).status_code, 200, etapa)
+    def test_en_las_demas_etapas_tambien_se_exigen_metadatos(self):
         h = self.hallazgo()
-        self.assertEqual(self.subir(subida(), etapa=h.etapa_fotos).status_code, 200)
+        for etapa in ('general', 'cb_libro', 'cb_hallazgos', h.etapa_fotos):
+            self.assertEqual(self.subir(subida(), etapa=etapa).status_code, 400, etapa)
+        self.sin_exigencia('cb_hallazgos')
+        self.assertEqual(self.subir(subida(), etapa='cb_hallazgos').status_code, 200)
 
     def test_en_una_subida_multiple_se_guardan_solo_las_validas(self):
         self.client.force_login(self.ito1)
@@ -709,6 +888,7 @@ class MetadatosDeLasFotosTests(Base):
         self.assertEqual(Foto.objects.count(), 1)
 
     def test_la_galeria_ofrece_siempre_tomar_foto_y_elegir_de_la_galeria(self):
+        self.sin_exigencia('cb_hallazgos')
         self.client.force_login(self.ito1)
         con = self.client.get(f'/tekon/registros/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/')
         self.assertContains(con, 'capture="environment"')
@@ -759,7 +939,7 @@ class ActualizarEstandarTests(Base):
         self.assertEqual(self.nombres(plantilla)[-1], 'mio')   # el paso propio se conserva, al final
         self.assertTrue(Paso.objects.filter(empresa=self.a, nombre='cb_seguridad').exists())   # el paso y sus datos siguen
         camara = self.paso('cb_actividades').widgets.get(widget_slug='camera_widget')
-        self.assertEqual((camara.config['foto_min'], camara.config['exigir_metadatos']), (4, True))
+        self.assertEqual((camara.config['foto_min'], camara.config.get('exigir_metadatos', True)), (4, True))
 
     def test_la_migracion_solo_actualiza_las_copias_de_la_primera_version(self):
         antigua = self.antigua(self.a)
@@ -805,7 +985,7 @@ class InsigniaDelLibroTests(Base):
         from reg_fotos.servicios import guardar_foto
         guardar_foto(subida(), autor=self.ito1, registro=self.v, etapa='cb_libro')
         libro = next(b for b in self.botones('cb_instrucciones') if b['slug'] == 'camera_libro_widget')
-        self.assertEqual((libro['insignia'], libro['conteo']), ('Libro de Obras', '1'))   # el texto no pierde el conteo (va al aria-label)
+        self.assertEqual((libro['insignia'], libro['conteo']), ('Libro de Obras', ''))   # sin contador
 
     def test_las_demas_camaras_siguen_con_su_contador(self):
         camara = next(b for b in self.botones('cb_actividades') if b['slug'] == 'camera_widget')

@@ -242,6 +242,10 @@ else:
 # ── Seguridad ──────────────────────────────────────────────────────────────────
 CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SECURE = not DEBUG
+# En desarrollo, otros proyectos Django corren en el mismo host en otro puerto. Las cookies no distinguen puertos:
+# con el nombre por defecto (`sessionid`) cada proyecto pisaba la sesión del otro. En producción no cambia.
+if DEBUG:
+    SESSION_COOKIE_NAME = 'skygroup_sessionid'
 CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
 
 if not DEBUG:

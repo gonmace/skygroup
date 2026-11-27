@@ -22,7 +22,7 @@
       <div class="card-body gap-3">
         <div class="flex items-baseline justify-between"><h2 class="card-title">{{ t.nombre }}</h2><span class="text-right"><span class="text-3xl font-black tabular-nums">{{ t.sitios }}</span> <span class="text-sm text-base-content/60">{{ termino_proyectos|lower }}</span></span></div>
         {% if t.por_obra %}<div class="flex flex-wrap gap-2">
-          {% for codigo, etiqueta in t.por_obra %}{% include "reg_construccion/_badge_obra.html" with estado=codigo nombre=etiqueta %}{% endfor %}
+          {% for info, etiqueta in t.por_obra %}{% include "reg_construccion/_badge_obra.html" with info=info texto=etiqueta %}{% endfor %}
         </div>{% endif %}
         <p class="text-sm text-base-content/70"><span class="font-semibold tabular-nums">{{ t.reportes }}</span> reporte{{ t.reportes|pluralize }}</p>
         {% if t.avance_medio is not None %}<p class="text-sm text-base-content/70">Avance medio de las obras en construcción: <span class="font-semibold tabular-nums">{{ t.avance_medio }}%</span></p>{% endif %}

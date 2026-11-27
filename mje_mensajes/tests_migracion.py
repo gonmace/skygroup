@@ -19,7 +19,9 @@ class MigracionChatTests(TransactionTestCase):
         ex.migrate(ex.loader.graph.leaf_nodes())
 
     def test_avisos_pasan_a_directos_y_los_de_skybot_se_descartan(self):
-        viejo = self.migrar(self.migrar_desde)
+        self.migrar(self.migrar_desde)
+        # Estado de TODO lo que sigue aplicado: retroceder mensajes no quita las columnas nuevas de otras apps.
+        viejo = MigrationExecutor(connection)._create_project_state(with_applied_migrations=True).apps
         Empresa, Rol, User = viejo.get_model('empresas', 'Empresa'), viejo.get_model('cuentas', 'RolEmpresa'), viejo.get_model('cuentas', 'User')
         Membresia, Mensaje = viejo.get_model('cuentas', 'Membresia'), viejo.get_model('mje_mensajes', 'Mensaje')
         e = Empresa.objects.create(nombre='E', slug='emp-mig')

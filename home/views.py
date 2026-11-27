@@ -23,6 +23,7 @@ def index(request):
     from cuentas.capacidades import tiene_capacidad
     from cuentas.models import Membresia, RolEmpresa
     from empresas.models import Contratista, Modulo
+    from proyectos import estados
     from proyectos.models import Proyecto
     user = request.user
     contratistas = proyectos = roles = n_usuarios = None
@@ -36,7 +37,7 @@ def index(request):
         por_estado = {r['estado']: r['n'] for r in base.values('estado').annotate(n=Count('pk'))}
         proyectos = {
             'total': sum(por_estado.values()),
-            'por_estado': [(label, por_estado.get(valor, 0)) for valor, label in Proyecto.Estado.choices],
+            'por_estado': [(label, por_estado.get(valor, 0)) for valor, label in estados.opciones(empresa)],
             'por_tipo': list(base.filter(tipo__isnull=False).values_list('tipo__nombre').annotate(n=Count('pk')).order_by('-n')),
             'sin_tipo': base.filter(tipo__isnull=True).count(),
         }

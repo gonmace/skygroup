@@ -163,12 +163,20 @@ class RolesRaciTests(TestCase):
 class MigracionRolesRaciTests(TransactionTestCase):
     """0003_roles_raci: fusiona los roles sembrados PMBOK en los 4 roles RACI."""
 
+    def tearDown(self):
+        # Deja la base de pruebas en la última migración para los demás tests.
+        from django.db import connection
+        from django.db.migrations.executor import MigrationExecutor
+        ex = MigrationExecutor(connection)
+        ex.migrate(ex.loader.graph.leaf_nodes())
+
     def test_fusiona_y_conserva_membresias(self):
         from django.db import connection
         from django.db.migrations.executor import MigrationExecutor
         ex = MigrationExecutor(connection)
         ex.migrate([('cuentas', '0002_membresia_contratista')])
-        apps = ex.loader.project_state([('cuentas', '0002_membresia_contratista')]).apps
+        # Estado de TODO lo que sigue aplicado: retroceder `cuentas` no quita las columnas nuevas de otras apps.
+        apps = MigrationExecutor(connection)._create_project_state(with_applied_migrations=True).apps
         Empresa_, RolEmpresa_, User_, Membresia_ = (
             apps.get_model('empresas', 'Empresa'), apps.get_model('cuentas', 'RolEmpresa'),
             apps.get_model('cuentas', 'User'), apps.get_model('cuentas', 'Membresia'))

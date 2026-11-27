@@ -9,6 +9,12 @@ class ListaWidget(WidgetBase):
     plantilla = 'reg_actividades/widgets/lista.html'
     CAMPO = 'entradas'
     IMPORTADO = 'importado'
+    MAX_CARACTERES = 1000   # por elemento
+    multilinea = False
+
+    def _separar(self, crudos):
+        # Un elemento por línea; las líneas vacías se descartan.
+        return [l.strip() for c in crudos for l in (c or '').splitlines() if l.strip()]
 
     def validar_config(self, config):
         errores = []
@@ -24,15 +30,14 @@ class ListaWidget(WidgetBase):
         return errores
 
     def leer(self, post, files, config, ctx=None):
-        # Un elemento por línea; las líneas vacías se descartan.
         campo = self.nombre_campo(self.CAMPO)
         crudos = post.getlist(campo) if hasattr(post, 'getlist') else [post.get(campo) or '']
-        items = [l.strip() for c in crudos for l in (c or '').splitlines() if l.strip()]
+        items = self._separar(crudos)
         tope = config.get('max_items', 200)
         if len(items) > tope:
             return {self.CAMPO: items}, [f'{config.get("label", "Lista")}: máximo {tope} elementos.']
-        if any(len(i) > 1000 for i in items):
-            return {self.CAMPO: items}, [f'{config.get("label", "Lista")}: un elemento supera los 1000 caracteres.']
+        if any(len(i) > self.MAX_CARACTERES for i in items):
+            return {self.CAMPO: items}, [f'{config.get("label", "Lista")}: un elemento supera los {self.MAX_CARACTERES} caracteres.']
         # Lista importada de la visita anterior: sigue «parcial» mientras no se cambie su contenido.
         previos = ((getattr(ctx, 'extra', None) or {}).get('previos')) or {}
         if previos.get(self.IMPORTADO) and items == previos.get(self.CAMPO):
@@ -52,4 +57,30 @@ class ListaWidget(WidgetBase):
         return {'minimo': minimo, 'filas_vacias': [''] * max(0 if items else 1, minimo - len(items)),
                 'campo': self.nombre_campo(self.CAMPO), 'texto': '\n'.join(items), 'items': items,
                 'etiqueta': config.get('label', self.nombre), 'numerada': config.get('numerada', True),
-                'placeholder': config.get('placeholder', ''), 'max_items': config.get('max_items', 200)}
+                'placeholder': config.get('placeholder', ''), 'aviso_opcional': (config.get('opcional_si') or {}).get('aviso', ''), 'max_items': config.get('max_items', 200),
+                'ayuda': str(config.get('ayuda', '')).splitlines(), 'nota': config.get('nota', ''),
+                'multilinea': self.multilinea, 'max_caracteres': self.MAX_CARACTERES}
+
+
+@registrar
+class ListaTextoWidget(ListaWidget):
+    """La misma lista, pero cada elemento es un texto de varias líneas (instrucciones, acuerdos…): Enter hace un salto
+    de línea y los elementos se agregan con «Agregar»."""
+    slug = 'lista_texto_widget'
+    nombre = 'Lista de textos'
+    icono = 'chat'
+    MAX_CARACTERES = 2000
+    multilinea = True
+
+    def _separar(self, crudos):
+        # Un elemento por campo, conservando sus saltos de línea; los campos vacíos se descartan.
+        return [t for c in crudos if (t := (c or '').replace('\r\n', '\n').strip())]
+
+    def html_pdf(self, pw, datos, ctx, archivo):
+        from html import escape
+        items = (datos or {}).get(self.CAMPO) or []
+        if not items:
+            return ''
+        marca = 'ol' if pw.config.get('numerada', True) else 'ul'
+        cuerpo = ''.join('<li>' + escape(i).replace('\n', '<br>') + '</li>' for i in items)
+        return f'<h3>{escape(pw.config.get("label") or self.nombre)}</h3><{marca}>{cuerpo}</{marca}>'

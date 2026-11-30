@@ -3,6 +3,6 @@
    class="btn btn-circle btn-tactil relative size-14 shrink-0 {% if b.estado == 'verde' %}btn-success{% elif b.estado == 'amarillo' %}btn-warning{% elif b.estado == 'rojo' %}btn-error{% else %}tactil-fijo{% endif %}"
    title="{{ b.etiqueta }}" aria-label="{{ b.etiqueta }}{% if b.conteo %} ({{ b.conteo }}){% endif %}">
   {% include "components/icon.html" with name=b.icono cls=b.icono_clase %}
-  {% if b.insignia_texto %}<span class="absolute -top-2 left-[62%] whitespace-nowrap rounded-full border border-base-content/20 bg-base-100 px-2 text-[10px] font-bold leading-4 text-base-content">{{ b.insignia }}</span>
+  {% if b.insignia_texto %}<span class="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap sm:left-[62%] sm:translate-x-0 rounded-full border border-base-content/20 bg-base-100 px-2 text-[10px] font-bold leading-4 text-base-content">{{ b.insignia }}</span>
   {% elif b.insignia %}<span class="absolute -right-2 -top-2 rounded-full border border-base-content/20 bg-base-100 px-1.5 text-xs font-bold leading-5 text-base-content">{{ b.insignia }}</span>{% endif %}
 </a>

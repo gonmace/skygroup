@@ -25,10 +25,10 @@
   <div class="superficie mt-5 overflow-hidden">
     {% if hay_plantilla %}
     <div class="grid grid-cols-2 gap-1.5 px-3 py-2.5 text-xs sm:flex sm:flex-wrap sm:items-center text-base-content/75" aria-label="Leyenda de colores">
-      <span class="flex items-center gap-1.5 rounded-full bg-base-content/[0.05] px-2.5 py-1"><span class="inline-block size-2.5 rounded-full bg-error"></span>Sin datos</span>
-      <span class="flex items-center gap-1.5 rounded-full bg-base-content/[0.05] px-2.5 py-1"><span class="inline-block size-2.5 rounded-full bg-warning"></span>Parciales</span>
-      <span class="flex items-center gap-1.5 rounded-full bg-base-content/[0.05] px-2.5 py-1"><span class="inline-block size-2.5 rounded-full bg-success"></span>Completos</span>
-      <span class="flex items-center gap-1.5 rounded-full bg-base-content/[0.05] px-2.5 py-1" title="Opcional y sin datos: pasa a verde al llenarse"><span class="inline-block size-2.5 rounded-full bg-base-content/30"></span>Opcional</span>
+      <span class="flex items-center gap-1.5 rounded-full bg-base-content/[0.05] px-2.5 py-1"><span class="inline-block size-2.5 rounded-full punto-paso-rojo"></span>Sin datos</span>
+      <span class="flex items-center gap-1.5 rounded-full bg-base-content/[0.05] px-2.5 py-1"><span class="inline-block size-2.5 rounded-full punto-paso-ambar"></span>Parciales</span>
+      <span class="flex items-center gap-1.5 rounded-full bg-base-content/[0.05] px-2.5 py-1"><span class="inline-block size-2.5 rounded-full punto-paso-verde"></span>Completos</span>
+      <span class="flex items-center gap-1.5 rounded-full bg-base-content/[0.05] px-2.5 py-1" title="Opcional y sin datos: pasa a verde al llenarse"><span class="inline-block size-2.5 rounded-full punto-paso-gris"></span>Opcional</span>
     </div>
     {% endif %}
     {% if acciones_template %}<div class="{% if hay_plantilla %}border-t border-base-content/10 {% endif %}bg-base-content/[0.03] px-3 py-2.5">{% include acciones_template %}</div>{% endif %}

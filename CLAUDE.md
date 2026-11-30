@@ -87,6 +87,19 @@ insignias, segmentado), 12 px (campos, fichas, iconos), 16 px (tarjetas, tablas)
 - Dentro de un módulo (`[data-modulo]`) filete, anillos y campos toman el color del módulo; fuera de uno, gris/marca.
 Las clases viven en `theme/static_src/src/styles.css`; tras tocarlas, `cd theme/static_src && npm run build`.
 
+### Excepción: botones de los pasos de un registro
+Los botones circulares de la línea de pasos (`.btn.btn-circle.btn-tactil`, `reg_actividades/_boton_paso.html`) **no** siguen el estilo
+plano y pastel del estándar. Vale **solo para ellos**: no extenderlo a otros botones sin que se pida, ni «corregirlo» al unificar estilos.
+- **Volumen de pulsador:** cara convexa (reflejo arriba, sombra abajo y biseles), canto inferior de 5 px, sombra marcada; al presionar se
+  hunden. Es la excepción a «sombra corta, sin relieve».
+- **Colores vivos y fijos** (se miran en obra, a pleno sol): verde, ámbar y rojo parten de `#22c55e`, `#fbbf24` y `#ef4444`, no de los
+  pasteles del tema; icono y contorno oscuros. El opcional sin datos (`.tactil-fijo`) es gris marcado, con contorno. En oscuro: cara
+  saturada e icono blanco. Es la excepción a «relleno pastel en reposo».
+- Los puntos de la leyenda de la línea de pasos usan **el mismo color que la cara del botón**: ambos salen de `--paso-verde/-ambar/-rojo/-gris`
+  (clases `.punto-paso-*`). Para cambiar un color se cambia solo la variable.
+- El significado de los colores no cambia (siguen siendo colores de estado). Quedan documentados también en `docs/estandar-interfaz.html`
+  (sección 9c). Estilos al final del bloque `.btn-tactil` de `styles.css`.
+
 ## Mensajes al usuario: siempre en toast (regla de interfaz)
 
 Todo mensaje que la interfaz le muestre a la persona sale como **toast** arriba a la derecha, no como banner dentro de la

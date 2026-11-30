@@ -476,6 +476,53 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 /* Antes «botón tecla» con relieve; ahora es un botón estándar. Se conserva solo el comportamiento táctil (sin retardo de doble toque
    ni resaltado del navegador), útil en el celular. */
 .btn-tactil { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+/* Componente opcional y sin datos: el mismo patrón que los botones de estado (pastel + contorno de 1 px), en gris. */
+.btn.tactil-fijo { --c-ink: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+  --btn-bg: color-mix(in oklab, var(--color-base-content) 7%, var(--color-base-100)); --btn-fg: var(--c-ink);
+  background-color: var(--btn-bg); color: var(--c-ink);
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 35%, transparent); box-shadow: none; }
+@media (hover: hover) {
+  .btn.tactil-fijo:hover { background-color: var(--color-base-content); border-color: var(--color-base-content); color: var(--color-base-100); }
+}
+/* Botones circulares de los pasos de un registro (todos sus estados): aspecto de pulsador. Un canto más oscuro debajo, brillo arriba
+   y, al presionar, el botón baja hasta el canto. `:not(#_)` solo sube la especificidad sobre las reglas de color de `.btn`. */
+.btn.btn-circle.btn-tactil:not(#_) {
+  --canto: 5px; --color-canto: color-mix(in oklab, var(--c-ink) 85%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--c-ink) 75%, transparent);
+  /* Cara convexa: reflejo arriba, sombra hacia el borde inferior y biseles interiores. */
+  background-image: radial-gradient(ellipse 75% 50% at 50% 14%, rgb(255 255 255 / .5), rgb(255 255 255 / 0) 100%),
+    linear-gradient(to bottom, rgb(255 255 255 / .12), rgb(255 255 255 / 0) 50%, rgb(0 0 0 / .13));
+  box-shadow: inset 0 2px 1px rgb(255 255 255 / .75), inset 0 -3px 4px rgb(0 0 0 / .14),
+    0 var(--canto) 0 var(--color-canto), 0 calc(var(--canto) + 4px) 10px rgb(0 0 0 / .28);
+  transition: transform .1s ease, box-shadow .1s ease, background-color .2s, color .2s, border-color .2s;
+}
+.btn.btn-circle.btn-tactil:not(#_):active { --canto: 1px; transform: translateY(3px); }
+.btn.btn-circle.btn-tactil:not(#_):focus-visible { outline: 2px solid var(--c-ink); outline-offset: 3px; }
+/* Colores de la cara de los botones de paso: los comparten el botón y su punto en la leyenda (`.punto-paso-*`). */
+:root, [data-theme] { --paso-verde: color-mix(in oklab, #22c55e 70%, white); --paso-ambar: color-mix(in oklab, #fbbf24 85%, white); --paso-rojo: color-mix(in oklab, #ef4444 65%, white); --paso-gris: color-mix(in oklab, var(--color-base-content) 18%, var(--color-base-100)); }
+[data-theme="dark"] { --paso-verde: color-mix(in oklab, #16a34a 80%, black); --paso-ambar: color-mix(in oklab, #d97706 80%, black); --paso-rojo: color-mix(in oklab, #dc2626 85%, black); }
+.punto-paso-verde { background-color: var(--paso-verde); }
+.punto-paso-ambar { background-color: var(--paso-ambar); }
+.punto-paso-rojo { background-color: var(--paso-rojo); }
+.punto-paso-gris { background-color: var(--paso-gris); }
+/* Colores más vivos que en el resto de botones (se miran en obra, a pleno sol): cara más saturada e icono más oscuro. */
+.btn.btn-circle.btn-tactil.btn-success:not(#_) { --c-soft: var(--paso-verde); --c-ink: color-mix(in oklab, #16a34a 45%, black); }
+.btn.btn-circle.btn-tactil.btn-warning:not(#_) { --c-soft: var(--paso-ambar); --c-ink: color-mix(in oklab, #d97706 50%, black); }
+.btn.btn-circle.btn-tactil.btn-error:not(#_) { --c-soft: var(--paso-rojo); --c-ink: color-mix(in oklab, #dc2626 40%, black); }
+.btn.btn-circle.btn-tactil.tactil-fijo:not(#_) { --c-ink: color-mix(in oklab, var(--color-base-content) 85%, var(--color-base-100));
+  --btn-bg: var(--paso-gris); }
+[data-theme="dark"] .btn.btn-circle.btn-tactil:is(.btn-success, .btn-warning, .btn-error):not(#_) { --c-ink: white; }
+[data-theme="dark"] .btn.btn-circle.btn-tactil.btn-success:not(#_) { --c-soft: var(--paso-verde); }
+[data-theme="dark"] .btn.btn-circle.btn-tactil.btn-warning:not(#_) { --c-soft: var(--paso-ambar); }
+[data-theme="dark"] .btn.btn-circle.btn-tactil.btn-error:not(#_) { --c-soft: var(--paso-rojo); }
+[data-theme="dark"] .btn.btn-circle.btn-tactil:not(#_) {
+  --color-canto: color-mix(in oklab, var(--c-soft, var(--btn-bg)) 55%, black);
+  border-color: rgb(255 255 255 / .25);
+  background-image: radial-gradient(ellipse 75% 50% at 50% 14%, rgb(255 255 255 / .22), rgb(255 255 255 / 0) 100%),
+    linear-gradient(to bottom, rgb(255 255 255 / .08), rgb(255 255 255 / 0) 50%, rgb(0 0 0 / .25));
+  box-shadow: inset 0 2px 1px rgb(255 255 255 / .18), inset 0 -3px 4px rgb(0 0 0 / .3),
+    0 var(--canto) 0 var(--color-canto), 0 calc(var(--canto) + 4px) 11px rgb(0 0 0 / .55);
+}
 /* Interruptor apagado en oscuro: pista transparente con borde y perilla gris (no una píldora blanca) */
 [data-theme="dark"] .toggle:not(:checked) { color: color-mix(in oklab, white 55%, transparent); background-color: transparent; }
 /* «Concluido» y similares: el interruptor encendido es verde (la regla general de .toggle:checked lo pinta de azul) */

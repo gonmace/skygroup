@@ -25,6 +25,7 @@ urlpatterns = [
     path('config/miembros/<int:pk>/', views.miembro_editar, name='miembro_editar'),
     path('config/miembros/<int:pk>/rapido/', views.miembro_rapido, name='miembro_rapido'),
     path('config/miembros/<int:pk>/reinvitar/', views.miembro_reinvitar, name='miembro_reinvitar'),
+    path('config/miembros/<int:pk>/restablecer/', views.miembro_restablecer, name='miembro_restablecer'),
     path('config/miembros/<int:pk>/bloquear/', views.miembro_bloquear, name='miembro_bloquear'),
     path('config/miembros/<int:pk>/eliminar/', views.miembro_eliminar, name='miembro_eliminar'),
     path('config/miembros/<int:pk>/restaurar/', views.miembro_restaurar, name='miembro_restaurar'),

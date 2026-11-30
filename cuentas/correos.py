@@ -67,6 +67,15 @@ def preparar_invitacion_admin(request, user, empresa):
     })
 
 
+def preparar_restablecimiento(request, user, membresia):
+    """Enlace para cambiar la contraseña, enviado por quien gestiona usuarios. La actual sigue valiendo hasta que la cambie."""
+    enlace = request.build_absolute_uri(reverse('cuentas:password_reset_confirmar', kwargs={
+        'uidb64': urlsafe_base64_encode(force_bytes(user.pk)), 'token': default_token_generator.make_token(user)}))
+    return _enviar(request, 'restablecer', user.email, membresia.empresa, {
+        'enlace': enlace, 'solicitante': request.user.get_full_name() or request.user.email,
+    })
+
+
 def preparar_aviso_agregado(request, user, membresia):
     """Cuenta existente: se le avisa que fue agregada a la empresa."""
     return _enviar(request, 'agregado', user.email, membresia.empresa, {

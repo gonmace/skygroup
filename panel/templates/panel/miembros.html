@@ -38,6 +38,7 @@
             <div class="truncate font-medium">{{ m.user.get_full_name|default:m.user.email }}{% if not m.user.is_active %} <span class="badge badge-error badge-sm gap-1">{% include "components/icon.html" with name="ban" cls="size-3" %}Bloqueado</span>{% endif %}</div>
             <div class="truncate text-xs text-base-content/60">{{ m.user.email }}</div>
             {% if m.user.telefono %}<div class="text-xs text-base-content/60">{{ m.user.telefono }}</div>{% endif %}
+            <div class="text-xs text-base-content/60">Última conexión: {% if m.user.last_login %}{{ m.user.last_login|date:"d/m/Y H:i" }}{% else %}nunca{% endif %}</div>
           </div>
         </div>
         <form method="post" data-ajax action="{% url 'panel:miembro_rapido' m.pk %}" class="shrink-0">{% csrf_token %}
@@ -86,6 +87,10 @@
           <form method="post" data-ajax action="{% url 'panel:miembro_reinvitar' m.pk %}" class="inline">{% csrf_token %}
             <button type="submit" class="btn-icono icono-ver" title="Reenviar invitación a {{ m.user.email }}" aria-label="Reenviar invitación a {{ m.user.email }}">{% include "components/icon.html" with name="mail" cls="size-5" %}</button>
           </form>
+          {% elif m.user.is_active %}
+            <form method="post" data-ajax action="{% url 'panel:miembro_restablecer' m.pk %}" class="inline" data-confirmar="¿Enviar a {{ m.user.email }} un correo para restablecer su contraseña?">{% csrf_token %}
+              <button type="submit" class="btn-icono icono-ver" title="Enviar correo para restablecer la contraseña a {{ m.user.email }}" aria-label="Enviar correo para restablecer la contraseña a {{ m.user.email }}">{% include "components/icon.html" with name="key" cls="size-5" %}</button>
+            </form>
           {% endif %}
           {% if request.user.is_superuser and not request.impersonador and m.user_id != request.user.pk and not m.user.is_superuser %}
           <form method="post" data-ajax action="{% url 'panel:miembro_bloquear' m.pk %}" class="inline" data-confirmar="{% if m.user.is_active %}¿Bloquear la cuenta de {{ m.user.email }} en TODAS las empresas?{% else %}¿Desbloquear la cuenta?{% endif %}">{% csrf_token %}
@@ -107,7 +112,7 @@
       <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-3">
           <span class="avatar-iniciales {% if u.admin_aqui %}badge-plat-admin{% else %}badge-plat-super{% endif %} tono-1" aria-hidden="true">{{ u.iniciales }}</span>
-          <div class="min-w-0"><div class="truncate font-medium">{{ u.get_full_name|default:u.email }}</div><div class="truncate text-xs text-base-content/60">{{ u.email }}</div></div>
+          <div class="min-w-0"><div class="truncate font-medium">{{ u.get_full_name|default:u.email }}</div><div class="truncate text-xs text-base-content/60">{{ u.email }}</div><div class="text-xs text-base-content/60">Última conexión: {% if u.last_login %}{{ u.last_login|date:"d/m/Y H:i" }}{% else %}nunca{% endif %}</div></div>
         </div>
         {% if u.is_superuser %}<span class="badge badge-outline badge-plat-super" title="Ve todas las empresas">Superusuario</span>{% endif %}{% if u.admin_aqui %} <span class="badge badge-outline badge-plat-admin" title="Administra esta empresa">Administrador</span>{% endif %}
       </div>
@@ -121,7 +126,7 @@
   <table class="table tabla-fija [&_td]:px-2 [&_th]:px-2 min-[1850px]:[&_td]:px-4 min-[1850px]:[&_th]:px-4">
     <thead><tr>
       {% for c in columnas %}
-      <th class="{% if c.titulo == 'Teléfono' %}hidden min-[1850px]:table-cell{% endif %} {% if c.titulo == 'Activo' or c.titulo == 'Cargo' or c.titulo == 'Contratista' or c.titulo == 'Sede' %}text-center{% endif %}" {% if c.activa %}aria-sort="{% if c.desc %}descending{% else %}ascending{% endif %}"{% endif %}>
+      <th class="{% if c.titulo == 'Teléfono' %}hidden min-[1850px]:table-cell{% endif %} {% if c.titulo == 'Última conexión' or c.titulo == 'Activo' or c.titulo == 'Cargo' or c.titulo == 'Contratista' or c.titulo == 'Sede' %}text-center{% endif %}" {% if c.activa %}aria-sort="{% if c.desc %}descending{% else %}ascending{% endif %}"{% endif %}>
         <a href="{{ c.url }}" class="inline-flex items-center gap-1 hover:text-base-content {% if c.activa %}text-base-content{% endif %}" title="Ordenar por {{ c.titulo|lower }}">{{ c.titulo }}<span aria-hidden="true" class="inline-flex {% if not c.activa %}opacity-30{% endif %}">{% if c.desc %}{% include "components/icon.html" with name="arrow-down" cls="size-3.5" %}{% else %}{% include "components/icon.html" with name="arrow-up" cls="size-3.5" %}{% endif %}</span></a>
       </th>
       {% endfor %}
@@ -178,11 +183,16 @@
                    data-autoenviar="{% if m.activa %}¿Desactivar a {{ m.user.email }}? Perderá el acceso a la empresa.{% endif %}">
           </form>
         </td>
+        <td class="whitespace-nowrap text-center text-sm text-base-content/70">{% if m.user.last_login %}{{ m.user.last_login|date:"d/m/Y" }}<div class="text-xs">{{ m.user.last_login|date:"H:i" }}</div>{% else %}Nunca{% endif %}</td>
         <td class="text-right whitespace-nowrap">
           {% if not m.user.has_usable_password and m.user.is_active %}
           <form method="post" data-ajax action="{% url 'panel:miembro_reinvitar' m.pk %}" class="inline">{% csrf_token %}
             <button type="submit" class="btn-icono icono-ver" title="Reenviar invitación a {{ m.user.email }}" aria-label="Reenviar invitación a {{ m.user.email }}">{% include "components/icon.html" with name="mail" cls="size-5" %}</button>
           </form>
+          {% elif m.user.is_active %}
+            <form method="post" data-ajax action="{% url 'panel:miembro_restablecer' m.pk %}" class="inline" data-confirmar="¿Enviar a {{ m.user.email }} un correo para restablecer su contraseña?">{% csrf_token %}
+              <button type="submit" class="btn-icono icono-ver" title="Enviar correo para restablecer la contraseña a {{ m.user.email }}" aria-label="Enviar correo para restablecer la contraseña a {{ m.user.email }}">{% include "components/icon.html" with name="key" cls="size-5" %}</button>
+            </form>
           {% endif %}
           {% if request.user.is_superuser and not request.impersonador and m.user_id != request.user.pk and not m.user.is_superuser %}
           <form method="post" data-ajax action="{% url 'panel:miembro_bloquear' m.pk %}" class="inline" data-confirmar="{% if m.user.is_active %}¿Bloquear la cuenta de {{ m.user.email }} en TODAS las empresas?{% else %}¿Desbloquear la cuenta?{% endif %}">{% csrf_token %}
@@ -204,7 +214,8 @@
         <td><div class="flex items-center gap-3"><span class="avatar-iniciales {% if u.admin_aqui %}badge-plat-admin{% else %}badge-plat-super{% endif %} tono-1" aria-hidden="true">{{ u.iniciales }}</span><div class="min-w-0 max-w-[11rem] min-[1850px]:max-w-[16rem]"><div class="truncate font-medium" title="{{ u.get_full_name|default:u.email }}">{{ u.get_full_name|default:u.email }}</div><div class="truncate text-xs text-base-content/60" title="{{ u.email }}">{{ u.email }}</div></div></div></td>
         <td class="hidden whitespace-nowrap text-sm text-base-content/70 min-[1850px]:table-cell">{{ u.telefono|default:"—" }}</td>
         <td class="text-center">{% if u.is_superuser %}<span class="badge badge-outline badge-plat-super" title="Ve todas las empresas">Superusuario</span>{% endif %}{% if u.admin_aqui %} <span class="badge badge-outline badge-plat-admin" title="Administra esta empresa">Administrador</span>{% endif %}</td>
-        <td colspan="{{ columnas|length|add:'-2' }}" class="text-xs text-base-content/60">{% if u.admin_aqui %}Administrador de sistema{% else %}Superusuario{% endif %}, sin cargo en la empresa</td>
+        <td colspan="{{ columnas|length|add:'-4' }}" class="text-xs text-base-content/60">{% if u.admin_aqui %}Administrador de sistema{% else %}Superusuario{% endif %}, sin cargo en la empresa</td>
+        <td class="whitespace-nowrap text-center text-sm text-base-content/70">{% if u.last_login %}{{ u.last_login|date:"d/m/Y" }}<div class="text-xs">{{ u.last_login|date:"H:i" }}</div>{% else %}Nunca{% endif %}</td>
         <td></td>
       </tr>
     {% endfor %}

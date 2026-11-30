@@ -1,0 +1,10 @@
+{% autoescape off %}Hola,
+
+{{ solicitante }} te envió este correo para que restablezcas tu contraseña de {{ site_name }}.
+
+Elige una nueva con este enlace (vale {{ dias_vigencia }} días):
+
+{{ enlace }}
+
+Tu usuario es este mismo correo. Mientras no la cambies, tu contraseña actual sigue funcionando.
+{% endautoescape %}

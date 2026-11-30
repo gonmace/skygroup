@@ -377,6 +377,7 @@ COLUMNAS_MIEMBROS = [
     ('contratista', 'Contratista', Lower('contratista__nombre')),
     ('sede', 'Sede', Lower('sede__nombre')),
     ('activo', 'Activo', F('activa')),
+    ('conexion', 'Última conexión', F('user__last_login')),
 ]
 
 
@@ -620,6 +621,29 @@ def miembro_reinvitar(request, pk):
     else:
         correos.preparar_invitacion(request, membresia.user, membresia)()
         messages.success(request, f'Invitación reenviada a {membresia.user.email}.')
+    return _volver_o_json(request, 'panel:miembros')
+
+
+@require_POST
+@empresa_requerida
+@requiere_capacidad('cuentas.usuarios.manage')
+def miembro_restablecer(request, pk):
+    """Envía el correo para cambiar la contraseña a quien ya tiene una. Solo llega a su propio correo."""
+    membresia = get_object_or_404(Membresia.objects.select_related('user', 'empresa'), pk=pk, empresa=request.empresa,
+                                  user__is_deleted=False)
+    user = membresia.user
+    if not user.has_usable_password():
+        messages.warning(request, f'{user.email} aún no tiene contraseña: reenvíale la invitación.')
+    elif not user.is_active:
+        messages.error(request, 'La cuenta está bloqueada.')
+    else:
+        try:
+            correos.preparar_restablecimiento(request, user, membresia)()
+        except Exception:
+            correos.logger.exception('No se pudo enviar el restablecimiento a %s', user.email)
+            messages.error(request, f'No se pudo enviar el correo a {user.email}. Revisa que el buzón exista.')
+        else:
+            messages.success(request, f'Correo para restablecer la contraseña enviado a {user.email}.')
     return _volver_o_json(request, 'panel:miembros')
 
 

@@ -41,7 +41,7 @@ Si el administrador además es miembro, suma ambas cosas. Las excepciones por pe
 | `reg.alcance.todo` ¹ | ✔ | | | ✔ |
 | `reg.alcance.contratista` | ✔ | | | |
 | `reg.cargar_datos` · `reg.concluir` | ✔ | ✔ | | |
-| `reg.activar` · `reg.cambiar_responsable` · `reg.reabrir` ² · `reg.items_obra` | ✔ | | | |
+| `reg.activar` · `reg.cambiar_responsable` · `reg.reabrir` ² | ✔ | | | |
 | `reg.config.manage` (sin rol por defecto: solo superusuario) | | | | |
 | **Tareas** `tar.tickets.create` · `edit_any` · `assign` · `close` · `unarchive` · `view_backlog` · `tar.etiquetas.manage` | ✔ | | | |
 | `tar.tickets.move` | ✔ | ✔ | | |

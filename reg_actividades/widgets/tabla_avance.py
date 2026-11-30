@@ -7,6 +7,9 @@ siguientes.
     anterior  = acumulada de la visita previa (por id de ítem)
     acumulada = min(100, anterior + actual)
     total     = incidencia × acumulada / 100        total_general = Σ total
+
+Un proyecto sin ítems guardados arranca con la primera plantilla del paso. La estructura (plantilla, ítems e
+incidencias) la define solo el administrador de sistema de la empresa o el superusuario.
 """
 import uuid
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -14,7 +17,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 
-from cuentas.capacidades import tiene_capacidad
+from cuentas.capacidades import administra, tiene_capacidad
 
 from . import registrar
 from .base import WidgetBase, texto_numero
@@ -117,6 +120,16 @@ def _plantillas(config):
     return crudo if isinstance(crudo, list) else []
 
 
+def _por_defecto(config):
+    """Ítems de la primera plantilla, para un proyecto que aún no tiene ninguno. Los ids son fijos para que los que
+    se pintan coincidan con los que llegan al guardar."""
+    plantilla = next((p for p in _plantillas(config) if isinstance(p, dict) and p.get('partidas')), None)
+    if plantilla is None:
+        return []
+    return [{'id': f'def{i}', 'nombre': p['nombre'], 'incidencia': _num(_dec(p.get('incidencia'))), 'actual': 0.0}
+            for i, p in enumerate(plantilla['partidas'])]
+
+
 @registrar
 class TablaAvanceWidget(WidgetBase):
     slug = 'tabla_avance_widget'
@@ -150,7 +163,7 @@ class TablaAvanceWidget(WidgetBase):
         user, registro = (ctx.user if ctx else None), (ctx.registro if ctx else None)
         if user is None or registro is None:
             return False, False
-        return (tiene_capacidad(user, 'reg.items_obra', registro.empresa_id),
+        return (user.is_superuser or administra(user, registro.empresa_id),
                 tiene_capacidad(user, 'reg.cargar_datos', registro.empresa_id))
 
     def leer(self, post, files, config, ctx=None):
@@ -214,7 +227,8 @@ class TablaAvanceWidget(WidgetBase):
                 p['actual'] = guardado.get(p['id'], 0.0)
             return {'plantilla': plantilla, 'partidas': partidas}, []
         # Quien solo carga datos (ITO, Buscador…): cambia únicamente el % actual de los ítems ya definidos.
-        referencia = serie_proyecto(ctx.registro, ctx.paso.nombre)[-1][1]['filas']
+        referencia = (serie_proyecto(ctx.registro, ctx.paso.nombre)[-1][1]['filas']
+                      or calcular_serie([_por_defecto(config)])[0]['filas'])
         enviados = {p['id']: p for p in partidas}
         return {'plantilla': plantilla, 'partidas': [
             {'id': f['id'], 'nombre': f['nombre'], 'incidencia': _num(f['incidencia']),
@@ -231,6 +245,11 @@ class TablaAvanceWidget(WidgetBase):
         override = {ctx.registro.pk: actual_con_datos} if actual_con_datos is not None and ctx.registro.pk else None
         # Con datos aún no guardados (repintado tras un error) se calcula sobre lo escrito.
         resultado = serie_proyecto(ctx.registro, ctx.paso.nombre, override=override)[-1][1]
+        precargada = False
+        if not resultado['filas']:
+            defecto = _por_defecto(config)
+            if defecto:
+                resultado, precargada = calcular_serie([defecto])[0], True
         filas = _filas_vista(resultado['filas'])
         suma = sum((f['incidencia'] for f in filas), 0.0)
         escrito = {p.get('id'): p for p in actual_con_datos or [] if isinstance(p, dict)}
@@ -240,12 +259,15 @@ class TablaAvanceWidget(WidgetBase):
                 crudo = escrito.get(f['id'], {}).get(campo)
                 if isinstance(crudo, str):
                     f[f'{campo}_txt'] = crudo
+        incidencia_ok = abs(suma - 100) < 0.005 or not filas
+        puede_estructura = estructura_ok and ctx.puede_escribir
         return {
             'etiqueta': config.get('label', self.nombre), 'filas': filas, 'total': _num(resultado['total']),
-            'suma_incidencia': round(suma, 2), 'incidencia_ok': abs(suma - 100) < 0.005 or not filas,
+            'suma_incidencia': round(suma, 2), 'incidencia_ok': incidencia_ok, 'precargada': precargada,
             'plantillas': [p['nombre'] for p in _plantillas(config) if isinstance(p, dict) and p.get('nombre')],
             'plantilla_actual': datos.get('plantilla', ''),
-            'puede_estructura': estructura_ok and ctx.puede_escribir, 'puede_actual': cargar_ok and ctx.puede_escribir,
+            'puede_estructura': puede_estructura, 'editar_abierto': puede_estructura and (not filas or not incidencia_ok),
+            'puede_actual': cargar_ok and ctx.puede_escribir,
             'campo_id': self.nombre_campo('id'), 'campo_nombre': self.nombre_campo('nombre'),
             'campo_incidencia': self.nombre_campo('incidencia'), 'campo_actual': self.nombre_campo('actual'),
             'campo_plantilla': self.nombre_campo('plantilla'), 'campo_aplicar': self.nombre_campo('aplicar'),

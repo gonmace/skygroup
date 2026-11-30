@@ -29,7 +29,13 @@
     caja.addEventListener('click', function (e) {
       var agregar = e.target.closest('[data-agregar-fila]');
       var quitar = e.target.closest('[data-quitar-fila]');
-      if (agregar) {
+      var editar = e.target.closest('[data-editar-items]');
+      if (editar) {
+        // Habilita la estructura (solo llega este botón a administrador y superusuario; el servidor lo vuelve a exigir).
+        caja.querySelectorAll('[data-estructura]').forEach(function (c) { c.readOnly = false; });
+        caja.querySelectorAll('[data-edicion]').forEach(function (el) { el.hidden = false; });
+        editar.parentElement.remove();
+      } else if (agregar) {
         var plantilla = caja.querySelector('[data-fila-nueva]');
         var vacio = cuerpo.querySelector('[data-vacio]');
         if (vacio) vacio.remove();

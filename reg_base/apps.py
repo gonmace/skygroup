@@ -31,7 +31,6 @@ class RegBaseConfig(AppConfig):
             'reg.cambiar_responsable': ('Cambiar el responsable de un registro', {R.COORDINADOR}),
             'reg.concluir': ('Concluir registros', {R.COORDINADOR, R.MIEMBRO}),
             'reg.reabrir': ('Reabrir registros concluidos', {R.COORDINADOR}),
-            'reg.items_obra': ('Definir los ítems de obra', {R.COORDINADOR}),
             'reg.config.manage': ('Configurar el módulo Registros (solo superusuario)', set(), {'empresa': True}),
         })
         registrar_item('reg', 'Resumen', 'reg_base:inicio', 'chart', orden=5, exacto=True)

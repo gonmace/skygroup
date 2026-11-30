@@ -82,6 +82,7 @@ class AvanceBase(MotorBase):
         PasoWidget.objects.create(paso=self.libro, widget_slug='camera_libro_widget', orden=1, config={'foto_min': 0, 'opcional': True})
         PasoAsignado.objects.create(plantilla=self.pl, paso=self.avance, orden=1)
         PasoAsignado.objects.create(plantilla=self.pl, paso=self.libro, orden=2)
+        self.pmo.empresas_administradas.add(self.a)      # la estructura de ítems es de administrador/superusuario
 
     def crear_visita(self, fecha, user=None, proyecto=None):
         return RegConstruccion.objects.create(empresa=self.a, proyecto=proyecto or self.t1, user=user or self.ito1, fecha=fecha)
@@ -142,10 +143,10 @@ class ReglasPorRolTests(AvanceBase):
         self.post(self.ito1, v, self.filas(ids, ['x', 'x'], ['0', '0'], ['25', '30']))
         w = widgets.obtener(SLUG)
         rol = RolEmpresa.objects.create(empresa=self.a, nombre='Planificador', rol_base=RolBase.MIEMBRO)
-        RolPermiso.objects.create(rol_empresa=rol, capacidad='reg.items_obra', habilitado=True)
         RolPermiso.objects.create(rol_empresa=rol, capacidad='reg.cargar_datos', habilitado=False)
         u = User.objects.create_user('plan@x.cl', 'x')
         agregar_miembro(u, self.a, rol)
+        u.empresas_administradas.add(self.a)
         c = Contexto(registro=v, paso=self.avance, clave='construccion', user=User.objects.get(pk=u.pk), puede_escribir=True,
                      extra={'previos': self.tabla(v)})
         datos, errs = w.leer(self.filas(ids, ['Civil+', 'Montaje'], ['45', '55'], ['99', '99']) | {f'{SLUG}__plantilla': 'Torre'}, {}, {}, c)

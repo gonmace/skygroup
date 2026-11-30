@@ -100,6 +100,12 @@ plano y pastel del estándar. Vale **solo para ellos**: no extenderlo a otros bo
 - El significado de los colores no cambia (siguen siendo colores de estado). Quedan documentados también en `docs/estandar-interfaz.html`
   (sección 9c). Estilos al final del bloque `.btn-tactil` de `styles.css`.
 
+## Construcción: tabla de ítems y avance (`tabla_avance_widget`)
+La estructura (plantilla, ítems, incidencias) la define **solo el administrador de sistema de la empresa o el
+superusuario**, con el botón «Editar ítems» del paso; el resto ve la tabla fija y carga el % actual
+(`reg.cargar_datos`, que también necesita quien edita para poder guardar). Un sitio sin ítems arranca con la **primera
+plantilla** del paso, que queda guardada al guardar el paso.
+
 ## Mensajes al usuario: siempre en toast (regla de interfaz)
 
 Todo mensaje que la interfaz le muestre a la persona sale como **toast** arriba a la derecha, no como banner dentro de la

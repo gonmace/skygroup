@@ -355,9 +355,12 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 /* Fila de tabla distinguida por su tipo solo con una franja fina a la izquierda (sin pintar la fila). Va junto a `.badge-tipo-N`. */
 .fila-tipo > td:first-child { box-shadow: inset 3px 0 0 var(--tipo-borde); }
 .badge-outline[class*="badge-tipo-"], .badge-outline[class*="badge-rol-"], .badge-outline[class*="badge-plat-"] { border-color: var(--tipo-borde); color: var(--tipo-texto); }
-/* Entradas de la barra lateral con acceso restringido: contorno suave del color del nivel (violeta = coordinación,
-   ámbar = superusuario). Va con `.badge-rol-0` / `.badge-plat-super`, que fijan --tipo-borde. */
-.nav-nivel { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tipo-borde) 55%, transparent); }
+/* Entradas de la barra lateral con acceso restringido: contorno y fondo pastel del color del nivel (violeta =
+   coordinación, rosa = administradores, ámbar = superusuario). Va con `.badge-rol-0` / `.badge-plat-*`, que fijan
+   --tipo-borde. La entrada activa conserva el fondo del módulo. */
+.nav-nivel { box-shadow: inset 0 0 0 1px var(--tipo-borde); }
+.nav-nivel:not(.nav-activo) { background: color-mix(in oklab, var(--tipo-borde) 12%, transparent); }
+.nav-nivel:not(.nav-activo):hover { background: color-mix(in oklab, var(--tipo-borde) 22%, transparent); }
 .select[class*="badge-rol-"] { border-color: var(--tipo-borde); border-width: 2px; }
 
 /* Tabla con encabezado fijo dentro de un contenedor con scroll: el fondo debe ser opaco para tapar las filas. */

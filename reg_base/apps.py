@@ -41,6 +41,7 @@ class RegBaseConfig(AppConfig):
                        condicion=activo('txtss'))
         registrar_item('reg', 'Construcción', 'reg_construccion:lista', 'building',
                        capacidad='reg.construccion.ver', orden=12, condicion=activo('construccion'))
+        registrar_item('reg', 'Participantes', 'reg_base:participantes', 'users', orden=80, solo_admin=True)
         registrar_item('reg', 'Configuración', 'reg_base:config', 'settings', capacidad='reg.config.manage', orden=90,
                        solo_superusuario=True, exacto=True)
         registrar_item('reg', 'Tipos de registro', 'reg_base:tipos', 'layers', capacidad='reg.config.manage', orden=89,

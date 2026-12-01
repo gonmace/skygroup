@@ -24,7 +24,7 @@ Los colores identifican **quién accede**. Al agregar o cambiar pantallas, menú
 No usar estos colores para otra cosa (el rojo es solo para errores/«Bloqueado»; el azul de marca no identifica un rol).
 Las clases viven en `theme/static_src/src/styles.css`; tras tocarlas, recompilar con `cd theme/static_src && npm run build`.
 
-### Barra lateral: contorno suave según quién accede
+### Barra lateral: contorno y fondo pastel según quién accede
 Cada entrada del menú (`panel/menu.py`) lleva un `nivel`:
 - **`coordinador`** → contorno suave **violeta** (`nav-nivel badge-rol-0`): la entrada exige una capacidad que el Ejecutor
   (`RolBase.MIEMBRO`) **no** tiene por defecto. Se calcula solo con `cuentas.capacidades.solo_coordinador(capacidad)`;
@@ -131,6 +131,11 @@ administrador de sistema conserva el acceso que le da serlo. En la misma pantall
 (`tar.tickets.assign` y, si no podía crear ni editar, `tar.tickets.create`). **Quien puede asignar ve la columna
 Entrada** (`servicios.ve_entrada`). La regla vive en `cuentas/participacion.py`: usarla en toda
 lista nueva de personas o cargos del módulo.
+
+**Registros → Participantes** (`reg_base/views_participantes.py`) aplica la misma participación al módulo `reg` y suma
+**Coordina**: por cargo (`RolEmpresa.modulos_coordinador`) o persona (`Membresia.coordina_modulos`), da en ese módulo los
+permisos de nivel Coordinador sin cambiar el cargo. Quien tiene contratista no recibe las de ámbito empresa. A un cargo de
+nivel Coordinador no se le puede apagar ahí.
 
 ## Construcción: tabla de ítems y avance (`tabla_avance_widget`)
 La estructura (plantilla, ítems, incidencias) la define **solo el administrador de sistema de la empresa o el

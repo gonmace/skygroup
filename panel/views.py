@@ -736,6 +736,8 @@ def acceso(request):
                 messages.success(request, f'{form_correo.instance.email} bloqueado para el alta automática.')
                 return redirect('panel:acceso')
     return render(request, 'panel/acceso.html', {
+        # Se envía a `miembro_nuevo` (el mismo alta de Usuarios); `auto_id` evita repetir el id del correo bloqueado.
+        'form_invitar': MiembroForm(empresa=empresa, auto_id='invitar_%s'),
         'form_dominio': form_dominio, 'form_correo': form_correo,
         'dominios': empresa.dominios_permitidos.select_related('rol'),
         'bloqueados': empresa.correos_bloqueados.all(),

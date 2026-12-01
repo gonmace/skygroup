@@ -145,6 +145,18 @@ def administra(user, empresa_id):
     return memo[empresa_id]
 
 
+def _caps_por_coordinar(membresia):
+    """Permisos de Coordinador (los de su nivel de acceso) en los módulos que la persona coordina sin tener ese cargo.
+    Con contratista queda acotada, como el Coordinador acotado: nunca recibe las de ámbito empresa."""
+    from .participacion import coordina, es_coordinador
+    if es_coordinador(membresia.rol):
+        return set()
+    modulos = {m for m in {c.modulo for c in _REGISTRO.values()} if coordina(membresia, m)}
+    return {clave for clave, cap in _REGISTRO.items()
+            if cap.modulo in modulos and str(RolBase.COORDINADOR) in cap.roles_default
+            and not (cap.solo_empresa and membresia.contratista_id is not None)}
+
+
 def _modulos_sin_participacion(membresia):
     from .participacion import participa
     modulos = {c.modulo for c in _REGISTRO.values()}
@@ -208,6 +220,7 @@ def capacidades_de(user, empresa=None):
             con_excepcion = {a.modulo for a in membresia.accesos.all()}
             for modulo in set(membresia.rol.modulos_excluidos or []) - con_excepcion:
                 efectivo = {c for c in efectivo if not c.startswith(f'{modulo}.')}
+            efectivo |= _caps_por_coordinar(membresia)
             if acotado:  # Coordinador acotado a su contratista: sin capacidades de ámbito empresa
                 efectivo = {c for c in efectivo if c in _REGISTRO and not _REGISTRO[c].solo_empresa}
             if admin:   # administrador de sistema que además es miembro: suma la gestión de la empresa

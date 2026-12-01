@@ -94,6 +94,9 @@ class RolEmpresa(models.Model):
     modulos_excluidos = models.JSONField(
         'Módulos sin participación', default=list, blank=True,
         help_text='Códigos de módulo en los que este cargo no participa (ver cuentas.participacion).')
+    modulos_coordinador = models.JSONField(
+        'Módulos que coordina', default=list, blank=True,
+        help_text='Códigos de módulo en los que este cargo actúa como Coordinador sin serlo.')
 
     class Meta:
         ordering = ['empresa', 'orden', 'nombre']
@@ -144,6 +147,8 @@ class Membresia(models.Model):
     )
     activa = models.BooleanField(default=True)
     creada = models.DateTimeField(auto_now_add=True)
+    # Excepción a `RolEmpresa.modulos_coordinador`: {código de módulo: True/False}; sin la clave, sigue a su cargo.
+    coordina_modulos = models.JSONField('Coordinación por módulo', default=dict, blank=True)
 
     class Meta:
         verbose_name = 'Membresía'

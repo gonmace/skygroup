@@ -5,6 +5,7 @@
 - ninguno                   → solo los propios (Ejecutor = ITO / Buscador).
 Siempre acotado a la empresa; el superusuario ve todo."""
 from cuentas.capacidades import membresia_activa, tiene_capacidad
+from cuentas.participacion import ids_excluidos
 from cuentas.roles import RolBase
 
 
@@ -47,4 +48,5 @@ def responsables_posibles(user, empresa):
         m = membresia_activa(user, empresa)
         if m is not None and m.contratista_id:
             criterios['membresias__contratista_id'] = m.contratista_id
-    return get_user_model().objects.filter(**criterios).distinct().order_by('first_name', 'email')
+    return (get_user_model().objects.filter(**criterios).exclude(pk__in=ids_excluidos(empresa, 'reg'))
+            .distinct().order_by('first_name', 'email'))

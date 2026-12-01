@@ -1,7 +1,22 @@
 {% extends "shell.html" %}
 {% block page_title %}Alta por dominio{% endblock %}
 {% block content_main %}
-<p class="mb-4 max-w-3xl text-sm text-base-content/70">Quien tenga un correo de un <strong>dominio permitido</strong> puede crear su propio acceso desde la pantalla de inicio de sesión: confirma su correo, elige su contraseña y entra con el cargo indicado, sin aprobación. El alta automática nunca asigna Coordinador, y no se aceptan dominios públicos (gmail.com, hotmail.com…). Los correos bloqueados no pueden usarla aunque su dominio esté permitido.</p>
+<p class="mb-4 max-w-3xl text-sm text-base-content/70">Quien tenga un correo de un <strong>dominio permitido</strong> puede crear su propio acceso desde la pantalla de inicio de sesión: confirma su correo, elige su contraseña y entra con el cargo indicado, sin aprobación. El alta automática nunca asigna Coordinador, y no se aceptan dominios públicos (gmail.com, hotmail.com…). Los correos bloqueados no pueden usarla aunque su dominio esté permitido. Para dar acceso a alguien concreto, usa la invitación.</p>
+
+<section class="card mb-6 bg-base-100" aria-labelledby="invitar-titulo">
+  <div class="card-body gap-3">
+    <h2 id="invitar-titulo" class="card-title text-base">Invitar a una persona</h2>
+    <p class="max-w-3xl text-sm text-base-content/70">Entra con el cargo que elijas, sin aprobación y aunque su dominio no esté permitido. Si no tiene cuenta, recibe un correo para elegir su contraseña; si ya la tiene, un aviso de que fue agregada.</p>
+    <form method="post" action="{% url 'panel:miembro_nuevo' %}" class="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">{% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'panel:acceso' %}">
+      <input type="hidden" name="acceso" value="correo">
+      {% for campo in form_invitar %}{% if campo.name != 'acceso' %}
+      <div><label for="{{ campo.id_for_label }}" class="mb-1 block text-sm font-medium">{{ campo.label }}{% if campo.field.required %}<span class="text-error" aria-hidden="true"> *</span>{% endif %}</label>{{ campo }}</div>
+      {% endif %}{% endfor %}
+      <div class="flex justify-end sm:col-span-2 xl:col-span-3"><button class="btn btn-primary btn-sm gap-1">{% include "components/icon.html" with name="mail" cls="size-4" %}Enviar invitación</button></div>
+    </form>
+  </div>
+</section>
 
 <div class="grid gap-6 lg:grid-cols-2">
   <section class="card bg-base-100">

@@ -6,6 +6,7 @@ Manda la excepción de la persona (`AccesoModulo`) y, si no tiene, el interrupto
 from django.db import transaction
 
 from .models import AccesoModulo, Membresia
+from .roles import RolBase
 
 
 def cargo_participa(rol, modulo):
@@ -17,6 +18,45 @@ def participa(membresia, modulo):
         if acceso.modulo == modulo:
             return acceso.habilitado
     return cargo_participa(membresia.rol, modulo)
+
+
+# ── Coordinar un módulo sin tener cargo de Coordinador ───────────────────────
+
+def es_coordinador(rol):
+    return str(rol.rol_base) == str(RolBase.COORDINADOR)
+
+
+def cargo_coordina(rol, modulo):
+    return es_coordinador(rol) or modulo in (rol.modulos_coordinador or [])
+
+
+def coordina(membresia, modulo):
+    """Un cargo Coordinador coordina siempre (sus permisos se ajustan en «Cargos y permisos»)."""
+    if es_coordinador(membresia.rol):
+        return True
+    excepcion = (membresia.coordina_modulos or {}).get(modulo)
+    return cargo_coordina(membresia.rol, modulo) if excepcion is None else excepcion
+
+
+@transaction.atomic
+def definir_cargo_coordina(rol, modulo, habilitado):
+    modulos = set(rol.modulos_coordinador or [])
+    modulos.add(modulo) if habilitado else modulos.discard(modulo)
+    rol.modulos_coordinador = sorted(modulos)
+    rol.save(update_fields=['modulos_coordinador'])
+    for m in Membresia.objects.filter(rol=rol):    # las excepciones que ya coinciden sobran
+        if (m.coordina_modulos or {}).get(modulo) == habilitado:
+            del m.coordina_modulos[modulo]
+            m.save(update_fields=['coordina_modulos'])
+
+
+def definir_persona_coordina(membresia, modulo, habilitado):
+    excepciones = dict(membresia.coordina_modulos or {})
+    excepciones.pop(modulo, None)
+    if habilitado != cargo_coordina(membresia.rol, modulo):
+        excepciones[modulo] = habilitado
+    membresia.coordina_modulos = excepciones
+    membresia.save(update_fields=['coordina_modulos'])
 
 
 def ids_excluidos(empresa, modulo):

@@ -191,7 +191,7 @@ class TableroTests(TestCase):
         por_nombre = {n: (f['start'], f['end']) for f in filas for n in f['label'].split(' / ')}
         self.assertEqual(por_nombre['Coordinador'], (0, 4))
         self.assertEqual(por_nombre['Ejecutor'], (1, 3))
-        self.assertNotIn('Observador', por_nombre)  # observador: no figura
+        self.assertEqual(por_nombre['Observador'], (1, 4))  # todo menos Entrada
 
     def test_rol_personalizado_cambia_las_columnas(self):
         ito = RolEmpresa.objects.create(empresa=self.a, nombre='ITO', rol_base=RolBase.MIEMBRO)

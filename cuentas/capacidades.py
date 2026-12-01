@@ -145,6 +145,22 @@ def administra(user, empresa_id):
     return memo[empresa_id]
 
 
+def _modulos_sin_participacion(membresia):
+    from .participacion import participa
+    modulos = {c.modulo for c in _REGISTRO.values()}
+    return {m for m in modulos if not participa(membresia, m)}
+
+
+def fuera_del_modulo(user, empresa, modulo):
+    """True si `user` es miembro pero no participa en el módulo y tampoco puede leerlo como administrador."""
+    from .participacion import participa
+    if user.is_superuser:
+        return False
+    membresia = membresia_activa(user, empresa)
+    return (membresia is not None and not participa(membresia, modulo)
+            and not lee_modulo_como_admin(user, empresa, modulo))
+
+
 def lee_modulo_como_admin(user, empresa, modulo):
     """¿Es administrador de la empresa y tiene alguna capacidad de lectura (`admin_lectura`) de ese módulo? Con ella
     puede ENTRAR al módulo sin ser miembro; lo que haga dentro lo siguen decidiendo las capacidades de cada vista."""
@@ -188,6 +204,10 @@ def capacidades_de(user, empresa=None):
                 if acceso.habilitado:
                     rol = acceso.rol_override or membresia.rol
                     efectivo |= {c for c in _conjunto_rol(rol) if c.startswith(prefijo)}
+            # Cargo sin participación en un módulo (salvo excepción de la persona, ya resuelta arriba).
+            con_excepcion = {a.modulo for a in membresia.accesos.all()}
+            for modulo in set(membresia.rol.modulos_excluidos or []) - con_excepcion:
+                efectivo = {c for c in efectivo if not c.startswith(f'{modulo}.')}
             if acotado:  # Coordinador acotado a su contratista: sin capacidades de ámbito empresa
                 efectivo = {c for c in efectivo if c in _REGISTRO and not _REGISTRO[c].solo_empresa}
             if admin:   # administrador de sistema que además es miembro: suma la gestión de la empresa
@@ -197,6 +217,14 @@ def capacidades_de(user, empresa=None):
                     efectivo.add(clave)
                 else:
                     efectivo.discard(clave)
+            # Fuera de un módulo, ni las excepciones de capacidad lo devuelven; el administrador de sistema conserva ahí
+            # lo mismo que tendría sin cargo.
+            for modulo in _modulos_sin_participacion(membresia):
+                prefijo = f'{modulo}.'
+                efectivo = {c for c in efectivo if not c.startswith(prefijo)}
+                if admin:
+                    efectivo |= {c for c, cap in _REGISTRO.items()
+                                 if cap.modulo == modulo and (cap.solo_empresa or cap.admin_lectura)}
             memo[eid] = frozenset(efectivo & set(_REGISTRO))
     return memo[eid]
 

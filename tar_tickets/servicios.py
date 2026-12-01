@@ -6,9 +6,8 @@ usuario, ni siquiera con `tar.tickets.view_all` (ese alcance es su empresa).
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 
-from cuentas import capacidades
+from cuentas import capacidades, participacion
 from cuentas.capacidades import tiene_capacidad
-from cuentas.roles import RolBase
 
 from .models import Asignacion, Evento, Ticket
 
@@ -71,16 +70,22 @@ def aplicar_filtros(qs, params):
 def personas_de_la_empresa(empresa):
     """Usuarios activos con membresía activa en la empresa."""
     return (User.objects.filter(is_active=True, membresias__empresa=empresa, membresias__activa=True)
+            .exclude(pk__in=participacion.ids_excluidos(empresa, 'tar'))
             .distinct().order_by('email'))
 
 
 # ── Columnas del tablero ──────────────────────────────────────────────────────
 
+def ve_entrada(caps):
+    """«Entrada» es la bandeja de lo que falta asignar: la ve quien tiene `view_backlog` y todo el que puede asignar."""
+    return 'tar.tickets.view_backlog' in caps or 'tar.tickets.assign' in caps
+
+
 def estados_visibles(user, empresa):
     """Columnas del tablero para `user`: «Entrada» solo con `view_backlog` y «Suspendido/
     Cancelado» solo con `view_waiting`."""
     ocultos = set()
-    if not tiene_capacidad(user, 'tar.tickets.view_backlog', empresa):
+    if not ve_entrada(capacidades.capacidades_de(user, empresa)):
         ocultos.add(E.ENTRADA)
     if not tiene_capacidad(user, 'tar.tickets.view_waiting', empresa):
         ocultos.add(E.SUSPENDIDO)
@@ -92,12 +97,10 @@ def leyenda_visibilidad(empresa):
     que ven el mismo rango. Se calcula por rol (capacidades efectivas de la matriz), no por usuario."""
     estados = list(E.choices)
     grupos = {}
-    for rol in empresa.roles.filter(activo=True).order_by('orden'):
-        if rol.rol_base == RolBase.OBSERVADOR:
-            continue  # observador: no figura ante los demás roles (igual que el «Administrador» de skydesk)
+    for rol in participacion.cargos_que_participan(empresa, 'tar'):
         efectivas = capacidades._conjunto_rol(rol)
         ocultos = set()
-        if 'tar.tickets.view_backlog' not in efectivas:
+        if not ve_entrada(efectivas):
             ocultos.add(E.ENTRADA)
         if 'tar.tickets.view_waiting' not in efectivas:
             ocultos.add(E.SUSPENDIDO)
@@ -252,7 +255,18 @@ def columnas_por_subticket(request):
             visibles.append(a)
     estados = estados_visibles(user, empresa)
     por_estado = tarjetas_subticket(visibles, estados, viewer=user)
-    return [{'value': v, 'label': l, 'items': por_estado[v], 'count': len(por_estado[v])} for v, l in estados]
+    columnas = [{'value': v, 'label': l, 'items': por_estado[v], 'count': len(por_estado[v])} for v, l in estados]
+    for col in columnas:
+        if col['value'] == E.ENTRADA:
+            entrada = list(aplicar_filtros(tickets_visibles(user, empresa), request.GET).filter(estado=E.ENTRADA)
+                           .annotate(num_comments=Count('comentarios', distinct=True), num_children=Count('hijos', distinct=True))
+                           .prefetch_related('etiquetas', 'hijos', 'padre__hijos').order_by('posicion', 'pk'))
+            for t in entrada:
+                t.estado_visual = t.estado
+                t.solo_lectura = True    # en este tablero no se arrastran tickets completos
+            col['items'] = [{'type': 'ticket', 't': t} for t in entrada] + col['items']
+            col['count'] = len(col['items'])
+    return columnas
 
 
 def contexto_tablero(request):
@@ -335,8 +349,9 @@ def url_ticket(ticket):
 def avisar(ticket, destinatarios, actor, verbo):
     """Notifica a cada destinatario (menos al actor, que `notificar` ya omite)."""
     vistos = set()
+    fuera = participacion.ids_excluidos(ticket.empresa, 'tar')
     for u in destinatarios:
-        if u is None or u.pk in vistos:
+        if u is None or u.pk in vistos or (u.pk in fuera and capacidades.fuera_del_modulo(u, ticket.empresa, 'tar')):
             continue
         vistos.add(u.pk)
         notificar(u, ticket.empresa, f'{verbo}: {ticket.clave} · {ticket.titulo}', url=url_ticket(ticket), actor=actor)

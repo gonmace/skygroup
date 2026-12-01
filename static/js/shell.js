@@ -307,6 +307,16 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  // Interruptores que se aplican al guardar el formulario pero se confirman al cambiarlos:
+  // <input type="checkbox" data-confirmar-activar="…" data-confirmar-desactivar="…">. Al cancelar vuelven atrás.
+  document.addEventListener('change', function (e) {
+    var cb = e.target;
+    if (!cb || !cb.matches || !cb.matches('input[type="checkbox"]')) return;
+    var msg = cb.getAttribute(cb.checked ? 'data-confirmar-activar' : 'data-confirmar-desactivar');
+    if (!msg) return;
+    window.confirmarUI(msg).then(function (ok) { if (!ok) cb.checked = !cb.checked; });
+  });
+
   // Confirmaciones declarativas: <form data-confirmar="¿Seguro?">. Por delegación, así también
   // valen para formularios insertados por AJAX (mensajes del chat, fragmentos del tablero).
   document.addEventListener('submit', function (e) {
@@ -368,6 +378,13 @@ document.addEventListener('DOMContentLoaded', function () {
     if (u) u.value = b.getAttribute('data-user') || '';
     if (a) a.value = b.getAttribute('data-alternativa') || '';
     dlg.showModal();
+  });
+
+  // Abrir un <dialog> sin handlers en línea (los bloquea el CSP): <button data-abrir-modal="id-del-dialog">.
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-abrir-modal]');
+    var d = b && document.getElementById(b.getAttribute('data-abrir-modal'));
+    if (d && d.showModal && !d.open) d.showModal();
   });
 
   // Botones con confirmación propia: <button data-confirmar-click="¿Seguro?">.

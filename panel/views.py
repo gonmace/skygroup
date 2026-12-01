@@ -164,6 +164,7 @@ def administradores(request):
 @transaction.atomic
 def administrador_editar(request, pk=None):
     usuario = get_object_or_404(User, pk=pk, is_deleted=False) if pk else None
+    volver = _destino(request, reverse('panel:administradores'))    # se llega también desde Usuarios de una empresa
     inicial = {}
     if usuario:
         inicial = {'email': usuario.email, 'first_name': usuario.first_name, 'last_name': usuario.last_name,
@@ -181,7 +182,7 @@ def administrador_editar(request, pk=None):
                 usuario.save(update_fields=['password'])
         elif usuario.pk == request.user.pk and not d['superusuario']:
             messages.error(request, 'No puedes quitarte el rol de superusuario a ti mismo.')
-            return redirect('panel:administradores')
+            return redirect(volver)
         usuario.is_superuser = usuario.is_staff = d['superusuario']
         usuario.first_name, usuario.last_name = d['first_name'], d['last_name']
         usuario.save(update_fields=['is_superuser', 'is_staff', 'first_name', 'last_name'])
@@ -190,8 +191,8 @@ def administrador_editar(request, pk=None):
             transaction.on_commit(correos.sin_fallar(
                 request, correos.preparar_invitacion_admin(request, usuario, d['empresas'][0]), usuario.email))
         messages.success(request, f'Administrador {usuario.email} guardado.')
-        return redirect('panel:administradores')
-    return render(request, 'panel/administrador_form.html', {'form': form, 'obj': usuario})
+        return redirect(volver)
+    return render(request, 'panel/administrador_form.html', {'form': form, 'obj': usuario, 'volver': volver})
 
 
 @require_POST
@@ -505,10 +506,13 @@ def miembro_nuevo(request):
 @requiere_capacidad('cuentas.usuarios.manage')
 def miembro_editar(request, pk):
     membresia = get_object_or_404(Membresia.objects.select_related('user', 'rol'), pk=pk, empresa=request.empresa)
+    define_admin = request.user.is_superuser and not request.impersonador
     form = CambiarMiembroForm(
         request.POST or None, empresa=request.empresa,
         puede_admin=request.user.is_superuser and membresia.user_id != request.user.pk,
-        initial={'rol': membresia.rol, 'activa': membresia.activa, 'contratista': membresia.contratista, 'sede': membresia.sede,
+        define_admin=define_admin,
+        initial={'es_admin': define_admin and membresia.es_admin_aqui,
+                 'rol': membresia.rol, 'activa': membresia.activa, 'contratista': membresia.contratista, 'sede': membresia.sede,
                  'first_name': membresia.user.first_name, 'last_name': membresia.user.last_name,
                  'telefono': membresia.user.telefono},
     )
@@ -541,6 +545,9 @@ def miembro_editar(request, pk):
             persona.last_name = form.cleaned_data['last_name']
             persona.telefono = form.cleaned_data['telefono']
             persona.save(update_fields=['first_name', 'last_name', 'telefono'])
+            if 'es_admin' in form.fields:     # el campo solo existe para el superusuario
+                cambiar = persona.empresas_administradas.add if form.cleaned_data['es_admin'] else persona.empresas_administradas.remove
+                cambiar(request.empresa)
             messages.success(request, 'Miembro actualizado.')
             return redirect('panel:miembros')
     return render(request, 'panel/miembro_form.html', {'form': form, 'obj': membresia, 'volver': reverse('panel:miembros')})

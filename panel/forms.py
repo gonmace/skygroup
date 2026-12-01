@@ -185,7 +185,7 @@ class CambiarMiembroForm(EstiloMixin, forms.Form):
     sede = forms.ModelChoiceField(label='Sede', queryset=Sede.objects.none(), required=False)
     activa = forms.BooleanField(label='Activa', required=False)
 
-    def __init__(self, *args, empresa, puede_admin=False, **kwargs):
+    def __init__(self, *args, empresa, puede_admin=False, define_admin=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['rol'].queryset = empresa.roles.filter(activo=True)
         if puede_admin:
@@ -195,6 +195,18 @@ class CambiarMiembroForm(EstiloMixin, forms.Form):
         # Incluye los inactivos para que quien ya pertenece a uno no lo pierda al editar otro campo.
         self.fields['contratista'].queryset = empresa.contratistas.filter(is_deleted=False)
         self.fields['sede'].queryset = empresa.sedes.all()   # incluye inactivas: no se pierde la que ya tiene
+        if define_admin:
+            # Solo el superusuario. No reemplaza al cargo: la persona puede ser, p. ej., Coordinador y administrador.
+            self.fields['es_admin'] = forms.BooleanField(
+                label='Administrador de esta empresa', required=False,
+                help_text='Se suma a su cargo: gestiona usuarios, cargos, marca, contratistas y proyectos de la empresa. '
+                          'Solo el superusuario puede cambiarlo.',
+                widget=forms.CheckboxInput(attrs={
+                    'class': 'toggle toggle-success', 'role': 'switch',
+                    'data-confirmar-activar': '¿Hacer a esta persona administradora de la empresa? Se aplica al guardar.',
+                    'data-confirmar-desactivar': '¿Quitarle la administración de la empresa? Se aplica al guardar.',
+                }))
+            self.order_fields(['first_name', 'last_name', 'telefono', 'rol', 'es_admin'])
         _estilizar(self)
 
 

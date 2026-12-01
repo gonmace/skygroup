@@ -1,5 +1,15 @@
 # SkyGroup — reglas del proyecto
 
+## Ser administrador no es parte de la RACI (pero un administrador puede tener cargo)
+Lo que queda fuera de la RACI es el **papel** de superusuario o de administrador de sistema, no la persona. La RACI son solo
+los cuatro niveles de `RolBase` (Coordinador, Ejecutor, Especialista, Observador); «Administrador» y «Superusuario» no se
+listan como un nivel más. Hay dos casos distintos:
+- **Administrador sin cargo:** no está en la RACI.
+- **Administrador con cargo** (p. ej. Coordinador y administrador): está en la RACI **por su cargo**, que se muestra y cuenta
+  como el de cualquiera; la administración se suma aparte y no cambia su nivel.
+
+Detalle en `ROLES.md`.
+
 ## Colores por nivel de acceso (regla de interfaz)
 
 Los colores identifican **quién accede**. Al agregar o cambiar pantallas, menús o insignias, respétalos:
@@ -42,7 +52,13 @@ salen como filas de la tabla (rosa; más la ámbar si además es superusuario). 
 asignado como administrador de esa empresa **no se lista** (no recibe mensajes ni tareas);
 en la lista de Administradores (plataforma) también se muestran ambas insignias. Usar siempre las propiedades de `Membresia`
 al mostrar cargo o color de una persona, nunca `m.rol.nombre` / `badge-rol-{{ m.rol.jerarquia }}` directamente:
-`m.cargo_visible`, `m.clase_color`, `m.clase_avatar`. En Usuarios su cargo no es editable (se muestra fijo).
+`m.cargo_visible`, `m.clase_color`, `m.clase_avatar`. En Usuarios su cargo no es editable (se muestra fijo) y, además de
+la insignia de plataforma, se muestra la de su cargo con el color de su nivel (`m.cargo_adicional`,
+`m.clase_cargo_adicional`).
+
+Ser administrador de la empresa **se suma** al cargo: solo el superusuario lo define, con el interruptor «Administrador de
+esta empresa» al editar a la persona (o en Plataforma → Administradores). En Usuarios, un miembro que además administra
+muestra la insignia rosa «Administrador» junto a su cargo, que sigue siendo editable (`m.es_admin_aqui`).
 
 ## Estándar de interfaz (regla única de estilo)
 
@@ -100,6 +116,42 @@ plano y pastel del estándar. Vale **solo para ellos**: no extenderlo a otros bo
   (clases `.punto-paso-*`). Para cambiar un color se cambia solo la variable.
 - El significado de los colores no cambia (siguen siendo colores de estado). Quedan documentados también en `docs/estandar-interfaz.html`
   (sección 9c). Estilos al final del bloque `.btn-tactil` de `styles.css`.
+
+## El superusuario no figura en las ayudas
+Las ayudas y leyendas para usuarios (ventana «?» del tablero, Ayuda y Participantes de Tareas, «¿Qué es RACI?» y las que se
+agreguen) no mencionan al superusuario ni las acciones que son solo suyas: para ellas no existe.
+
+## Participación en Tareas
+No todos los cargos o personas participan en Tareas. Solo superusuario y administradores de sistema lo definen en
+**Tareas → Participantes**: un interruptor por cargo (`RolEmpresa.modulos_excluidos`) y excepciones por persona
+(`AccesoModulo`); manda la excepción. Quien no participa no entra al módulo, no se le asigna ni recibe sus avisos y no
+figura en la leyenda del tablero ni en la Ayuda; sus tickets anteriores se conservan. No afecta al superusuario; un
+administrador de sistema conserva el acceso que le da serlo. En la misma pantalla, el interruptor
+**Asigna** (`tar_tickets/asignacion.py`) no guarda un dato aparte: escribe los permisos del cargo o de la persona
+(`tar.tickets.assign` y, si no podía crear ni editar, `tar.tickets.create`). **Quien puede asignar ve la columna
+Entrada** (`servicios.ve_entrada`). La regla vive en `cuentas/participacion.py`: usarla en toda
+lista nueva de personas o cargos del módulo.
+
+## Construcción: tabla de ítems y avance (`tabla_avance_widget`)
+La estructura (plantilla, ítems, incidencias) la define **solo el administrador de sistema de la empresa o el
+superusuario**, con el botón «Editar ítems» del paso; el resto ve la tabla fija y carga el % actual
+(`reg.cargar_datos`, que también necesita quien edita para poder guardar). Un sitio sin ítems arranca con la **primera
+plantilla** del paso, que queda guardada al guardar el paso.
+
+## Supervisión Gabinete (`reg_gabinete_base`, clave `gabinete-base`)
+Informe **semanal** de supervisión hecho en escritorio (PMBOK). **Supervisión Campo no mide avance**: el avance programado y real
+nace aquí; las visitas de campo son solo respaldo (actividades, recursos en texto libre, fotos y hallazgos) y campo no se modifica.
+- **Primero se habilita el proyecto** (Línea base → Habilitar, capacidad `reg.gabinete_base.linea_base`). **El contrato no se
+  carga**: solo presupuesto del contrato, inicio, plazo, moneda y contratista; luego ítems (Excel o APU), cronograma e hitos.
+  Las cifras salen del contrato, nunca de `Proyecto.presupuesto` (inversión).
+- **Hito** = uno o varios ítems elegidos de la planilla; sin fechas ni estado propios (se calculan).
+- **Línea base versionada** (`LineaBase.datos`): cada informe mide contra la versión vigente a su corte. Tras habilitar solo se
+  edita con una orden de cambio aprobada sin aplicar; un ítem ya congelado no se borra (cantidad 0).
+- Avance por **cantidad ejecutada en la semana**; acumulado calculado. Valor ganado simple (`calculo.py`: PV, EV, SPI, SV); sin
+  costo real. Planillas y cambios viven en sus modelos y su estado se evalúa a la fecha de corte.
+- **Pantalla de escritorio** (barra lateral de capítulos, botones del estándar; **sin** `.btn-tactil`): capítulos = pasos del motor
+  de `reg_actividades` (`estandar.py`, pasos `gb_*`). El PDF (`pdf/reporte.py`) usa los nombres de paso `gb_*`: un paso propio de la
+  empresa se ve en pantalla pero no sale en el PDF.
 
 ## Mensajes al usuario: siempre en toast (regla de interfaz)
 

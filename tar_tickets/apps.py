@@ -45,3 +45,5 @@ class TarTicketsConfig(AppConfig):
         registrar_item('tar', 'Archivados', 'tar_tickets:archivados', 'archive', orden=50)
         registrar_item('tar', 'Tipos de actividad', 'tar_tickets:etiquetas', 'palette',
                        capacidad='tar.etiquetas.manage', orden=60)
+        registrar_item('tar', 'Ayuda', 'tar_tickets:ayuda', 'help', orden=90)
+        registrar_item('tar', 'Participantes', 'tar_tickets:participantes', 'users', orden=91, solo_admin=True)

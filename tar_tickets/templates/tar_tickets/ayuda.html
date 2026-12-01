@@ -1,0 +1,37 @@
+{% extends "shell.html" %}
+{% block page_title %}Ayuda de Tareas{% endblock %}
+{% block content_main %}
+<p class="mb-4 text-sm text-base-content/70">Quién puede hacer qué en <strong>{{ request.empresa }}</strong>, según sus cargos y permisos. La columna «Tú» muestra lo que puedes hacer con tu cuenta.</p>
+{% if define_participantes %}<div class="mb-4"><a href="{% url 'tar_tickets:participantes' %}" class="btn btn-primary btn-sm gap-1">{% include "components/icon.html" with name="users" cls="size-4" %}Elegir quién participa en Tareas</a></div>{% endif %}
+{% for titulo, filas in secciones %}
+<section class="mb-5">
+  <h2 class="mb-2 text-base font-semibold">{{ titulo }}</h2>
+  <div class="table-card overflow-x-auto">
+    <table class="table table-sm">
+      <thead><tr><th class="w-2/5">Acción</th><th>Quién puede</th><th class="text-center">Tú</th></tr></thead>
+      <tbody>
+      {% for f in filas %}
+        <tr>
+          <td class="align-top"><span class="font-medium">{{ f.accion }}</span>{% if f.nota %}<span class="block text-xs text-base-content/60">{{ f.nota }}</span>{% endif %}</td>
+          <td class="align-top">
+            <div class="flex flex-wrap items-center gap-1">
+              {% for c in f.cargos %}<span class="badge badge-outline badge-sm badge-rol-{{ c.jerarquia }}">{{ c.nombre }}</span>{% endfor %}
+              {% if f.admin %}<span class="badge badge-outline badge-sm badge-plat-admin" title="Administrador de sistema de la empresa, aunque no tenga cargo">Administrador</span>{% endif %}
+              {% if not f.cargos and not f.admin and not f.propios %}<span class="text-xs text-base-content/60">Ningún cargo.</span>{% endif %}
+            </div>
+            {% if f.propios %}<p class="mt-1 text-xs text-base-content/70">{{ f.propios }}</p>{% endif %}
+          </td>
+          <td class="whitespace-nowrap text-center align-top">
+            {% if f.tu == 'si' %}<span class="badge badge-success badge-outline badge-sm gap-1">{% include "components/icon.html" with name="check" cls="size-3" %}Sí</span>
+            {% elif f.tu == 'propios' %}<span class="badge badge-info badge-outline badge-sm gap-1">{% include "components/icon.html" with name="help" cls="size-3" %}Según el ticket</span>
+            {% else %}<span class="badge badge-ghost badge-sm">No</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endfor %}
+<p class="text-xs text-base-content/60">Una persona puede tener excepciones propias, y un Coordinador con contratista tiene menos alcance que su cargo. En esos casos vale lo que indica la columna «Tú». «Administrador» no es un nivel de la RACI; quien además tiene un cargo suma también lo que permite ese cargo.</p>
+{% endblock %}

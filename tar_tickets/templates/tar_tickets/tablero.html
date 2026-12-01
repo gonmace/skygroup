@@ -32,6 +32,14 @@
         </div>
       {% endfor %}
     </div></div>
+    <section class="mt-4 border-t border-base-content/10 pt-3">
+      <h3 class="mb-2 text-base font-bold">Quién puede asignar tickets</h3>
+      <div class="flex flex-wrap items-center gap-1">
+        {% for c in asignan.cargos %}<span class="badge badge-outline badge-sm badge-rol-{{ c.jerarquia }}">{{ c.nombre }}</span>{% empty %}<span class="text-sm text-base-content/70">Ningún cargo.</span>{% endfor %}
+      </div>
+      {% if asignan.ademas %}<p class="mt-2 text-xs text-base-content/70"><strong>También, por excepción:</strong> {% for m in asignan.ademas %}{{ m.user.get_full_name|default:m.user.email }} ({{ m.cargo_visible }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+      {% if asignan.excepto %}<p class="mt-1 text-xs text-base-content/70"><strong>No pueden, aunque su cargo sí:</strong> {% for m in asignan.excepto %}{{ m.user.get_full_name|default:m.user.email }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    </section>
     <div class="modal-action"><label for="status-legend-toggle" class="btn btn-ghost btn-sm">Cerrar</label></div>
   </div>
   <label class="modal-backdrop" for="status-legend-toggle">Cerrar</label>

@@ -1,6 +1,6 @@
 {% load tareas_extras %}
 <div data-ticket-id="{{ t.pk }}" data-status="{{ t.estado_visual|default:t.estado }}" data-priority="{{ t.prioridad }}"{% if t.suspendido_en %} data-locked="1"{% endif %}{% if t.atenuado %} data-muted="1"{% endif %}
-     class="ticket-card rounded-2xl bg-base-100 p-3 {% if t.suspendido_en %}is-locked{% endif %}{% if t.atenuado %} opacity-50{% endif %}">
+     class="ticket-card rounded-2xl bg-base-100 p-3 {% if t.suspendido_en %}is-locked{% endif %}{% if t.solo_lectura %} is-readonly{% endif %}{% if t.atenuado %} opacity-50{% endif %}">
   <div class="flex items-center justify-between gap-2">
     <div class="flex min-w-0 items-baseline gap-1.5">
       <a href="{% url 'tar_tickets:detalle' t.pk %}" class="shrink-0 font-mono text-xs font-semibold text-accent-text hover:underline">{{ t.clave }}</a>

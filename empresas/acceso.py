@@ -5,7 +5,8 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 
-from cuentas.capacidades import administra, lee_modulo_como_admin, tiene_capacidad
+from cuentas.capacidades import administra, lee_modulo_como_admin, membresia_activa, tiene_capacidad
+from cuentas.participacion import participa
 
 
 def _puede_entrar(user, empresa, capacidades, modulo=None):
@@ -13,8 +14,11 @@ def _puede_entrar(user, empresa, capacidades, modulo=None):
     exige capacidades de ámbito empresa (las que recibe sin membresía) y las tiene todas, o (b) el módulo declara
     capacidades de solo lectura para administradores y él las tiene. Lo que haga dentro lo deciden las capacidades de
     cada vista; una vista que pide solo «ser miembro» en un módulo sin lectura para administradores sigue cerrada."""
-    if user.is_superuser or user.membresias.filter(empresa=empresa, activa=True).exists():
+    if user.is_superuser:
         return True
+    if user.membresias.filter(empresa=empresa, activa=True).exists():
+        if modulo is None or participa(membresia_activa(user, empresa), modulo):
+            return True
     if not administra(user, empresa.pk):
         return False
     if capacidades and all(tiene_capacidad(user, c, empresa) for c in capacidades):

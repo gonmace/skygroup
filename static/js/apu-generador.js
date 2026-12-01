@@ -829,8 +829,6 @@
       }
     });
     document.addEventListener('click', function (e) {   // modales sin inline handlers (CSP)
-      var a = e.target.closest('[data-abrir-modal]');
-      if (a) { var d = document.getElementById(a.getAttribute('data-abrir-modal')); if (d && d.showModal) d.showModal(); return; }
       var c = e.target.closest('[data-cerrar-modal]');
       if (c) { var dlg = c.closest('dialog'); if (dlg) dlg.close(); }
     });

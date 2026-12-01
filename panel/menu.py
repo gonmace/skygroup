@@ -19,7 +19,7 @@ usuario; si la empresa tiene el módulo pero aún no hay entradas, se muestra «
 """
 from django.urls import NoReverseMatch, reverse
 
-from cuentas.capacidades import administra, solo_coordinador, tiene_capacidad
+from cuentas.capacidades import administra, fuera_del_modulo, solo_coordinador, tiene_capacidad
 
 # El color de cada módulo (pastel fijo) vive en theme/static_src/src/styles.css: `.mod-chip` + `.mod-<código>`.
 # El orden de este diccionario es el del selector de aplicaciones y el del lanzador de Inicio.
@@ -226,7 +226,7 @@ def construir_menu(request):
                 if empresa.tiene_modulo(codigo) and tiene_capacidad(user, meta['capacidad'], empresa):
                     agregar(codigo, meta, [], '#', accion=meta.get('accion', ''))
                 continue
-            if not empresa.tiene_modulo(codigo):
+            if not empresa.tiene_modulo(codigo) or fuera_del_modulo(user, empresa, codigo):
                 continue
             if codigo == 'apu' and _apu_cerrado(user, empresa):
                 agregar(codigo, meta, [], '#', disponible=False)  # «Próximamente» para quien no administra

@@ -1,6 +1,6 @@
 {# Botón «?» + modal que explica RACI. Uso: {% include "panel/_ayuda_raci.html" with id="raci-ayuda" %} #}
 <button type="button" class="btn btn-ghost btn-circle btn-sm text-info" title="¿Qué es RACI?" aria-label="¿Qué es RACI?"
-        onclick="document.getElementById('{{ id|default:'raci-ayuda' }}').showModal()">{% include "components/icon.html" with name="help" cls="size-5" %}</button>
+        data-abrir-modal="{{ id|default:'raci-ayuda' }}">{% include "components/icon.html" with name="help" cls="size-5" %}</button>
 <dialog id="{{ id|default:'raci-ayuda' }}" class="modal">
   <div class="modal-box max-w-2xl">
     <h3 class="text-lg font-semibold">¿Qué es RACI?</h3>
@@ -19,7 +19,7 @@
     <ul class="mt-4 list-disc space-y-1 pl-5 text-sm text-base-content/80">
       <li>Cada empresa pone sus propios nombres de cargo sobre estos cuatro niveles y puede ajustar los permisos en <strong>Cargos y permisos</strong>.</li>
       <li>Un <strong>Coordinador con contratista</strong> queda acotado a ese contratista: gestiona lo suyo pero no administra la empresa entera.</li>
-      <li>El <strong>Administrador</strong> de la plataforma no es un cargo de empresa: es la cuenta superusuario.</li>
+      <li><strong>Ser administrador no es un nivel de la RACI</strong>. Un administrador puede tener además un cargo: entonces está en la matriz <strong>por ese cargo</strong>. Sin cargo, queda fuera de ella.</li>
     </ul>
     <div class="modal-action"><form method="dialog"><button class="btn">Cerrar</button></form></div>
   </div>

@@ -2,11 +2,10 @@
 
 **Vocabulario de la interfaz:** *Cargo* = `RolEmpresa` (nombre propio que pone cada empresa: ITO, Supervisor…). *Nivel de acceso* = `RolBase` (los cuatro roles base RACI fijos, que definen los permisos por defecto). En el código se conservan los nombres `RolEmpresa`/`rol_base`.
 
-La plataforma tiene **cuatro roles base de empresa**, alineados a la matriz RACI de PMBOK, más el **Administrador** de la plataforma. Cada empresa pone sus propios nombres visibles encima de los roles base (`RolEmpresa`) y ajusta la matriz de permisos en *Inicio → Roles y permisos*.
+La plataforma tiene **cuatro roles base de empresa**, alineados a la matriz RACI de PMBOK. **Ser superusuario o administrador de sistema no es un nivel de la RACI**; un administrador que además tiene un cargo está en ella por ese cargo (ver [más abajo](#superusuario-y-administradores-de-sistema)). Cada empresa pone sus propios nombres visibles encima de los roles base (`RolEmpresa`) y ajusta la matriz de permisos en *Inicio → Roles y permisos*.
 
 | Rol base | RACI | Quién es | Ejemplos de nombre por módulo |
 |---|---|---|---|
-| **Administrador** | — | Administra la plataforma. Es el superusuario (`User.is_superuser`), no un rol de empresa: las empresas no lo ven ni lo asignan. | — |
 | **Coordinador** | A (Accountable) | La cabeza de la empresa: responde por el resultado, administra miembros, roles y configuración, y aprueba. | reg: Coordinador de obra · tar: Coordinador · jor: Supervisor / Jefe de proyecto |
 | **Ejecutor** | R (Responsible) | Ejecuta el trabajo. | reg: ITO, Buscador · tar: Ejecutor · jor: Empleado |
 | **Especialista** | C (Consulted) | Asesora: consulta y comenta, sin ejecutar el flujo. | reg: Revisor técnico · tar: Experto · jor: Empleado técnico |
@@ -20,7 +19,7 @@ Las capacidades de ámbito empresa se marcan al registrarlas con un tercer eleme
 
 ## Superusuario y administradores de sistema
 
-No forman parte de la RACI: se definen en **Plataforma → Administradores** (`/panel/administradores/`), solo el superusuario.
+Estos papeles no son niveles de la RACI. Se definen, solo por el superusuario, en **Plataforma → Administradores** (`/panel/administradores/`) o con el interruptor «Administrador de esta empresa» al editar a un usuario. Un administrador puede tener además un cargo (p. ej. Coordinador): por ese cargo sí está en la RACI.
 
 - **Superusuario** (`User.is_superuser`): administra toda la plataforma, todas las empresas y a los demás administradores; puede bloquear, eliminar y restaurar cuentas.
 - **Administrador de sistema** (`User.empresas_administradas`): se le asignan una o varias empresas. En ellas entra aunque no sea miembro y tiene las capacidades de **ámbito empresa** (miembros, cargos, marca, contratistas, proyectos, y las de Asistencia/Tareas/Mensajería que abarcan a la empresa entera). Las capacidades de cada módulo solo las tiene si además es miembro con un cargo. No ve Plataforma ni puede bloquear, eliminar o restaurar cuentas.
@@ -41,7 +40,7 @@ Si el administrador además es miembro, suma ambas cosas. Las excepciones por pe
 | `reg.alcance.todo` ¹ | ✔ | | | ✔ |
 | `reg.alcance.contratista` | ✔ | | | |
 | `reg.cargar_datos` · `reg.concluir` | ✔ | ✔ | | |
-| `reg.activar` · `reg.cambiar_responsable` · `reg.reabrir` ² · `reg.items_obra` | ✔ | | | |
+| `reg.activar` · `reg.cambiar_responsable` · `reg.reabrir` ² | ✔ | | | |
 | `reg.config.manage` (sin rol por defecto: solo superusuario) | | | | |
 | **Tareas** `tar.tickets.create` · `edit_any` · `assign` · `close` · `unarchive` · `view_backlog` · `tar.etiquetas.manage` | ✔ | | | |
 | `tar.tickets.move` | ✔ | ✔ | | |

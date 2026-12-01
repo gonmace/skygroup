@@ -91,6 +91,9 @@ class RolEmpresa(models.Model):
     descripcion = models.CharField('Descripción', max_length=200, blank=True)
     orden = models.PositiveSmallIntegerField(default=0)
     activo = models.BooleanField(default=True)
+    modulos_excluidos = models.JSONField(
+        'Módulos sin participación', default=list, blank=True,
+        help_text='Códigos de módulo en los que este cargo no participa (ver cuentas.participacion).')
 
     class Meta:
         ordering = ['empresa', 'orden', 'nombre']
@@ -169,6 +172,15 @@ class Membresia(models.Model):
     def clase_color(self):
         if self.user.is_superuser:
             return 'badge-plat-admin' if self.es_admin_aqui else 'badge-plat-super'
+        return f'badge-rol-{self.rol.jerarquia}'
+
+    @property
+    def cargo_adicional(self):
+        """Cargo propio de un superusuario miembro: se muestra en Usuarios junto a su insignia de plataforma."""
+        return self.rol.nombre if self.user.is_superuser else ''
+
+    @property
+    def clase_cargo_adicional(self):
         return f'badge-rol-{self.rol.jerarquia}'
 
     @property

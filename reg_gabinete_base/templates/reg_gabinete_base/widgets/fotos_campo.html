@@ -1,0 +1,15 @@
+{% if b.visitas %}
+{% if puede_escribir %}<p class="text-xs text-base-content/60">Marca las fotos que van al anexo del informe (hasta {{ b.maximo }}).</p>{% endif %}
+{% for v in b.visitas %}
+<fieldset {% if not puede_escribir %}disabled{% endif %}>
+  <legend class="mb-1 text-sm font-semibold">Visita {{ v.visita.numero }} · {{ v.visita.fecha|date:"d/m/Y" }}</legend>
+  <div class="flex flex-wrap gap-2">
+    {% for f in v.fotos %}
+    <label class="gb-foto"><input type="checkbox" class="sr-only" name="{{ b.campo }}" value="{{ f.pk }}"{% if f.pk in b.elegidas %} checked{% endif %}>
+      <img src="{% url 'reg_fotos:miniatura' f.pk %}" alt="{{ f.descripcion|default:'Foto de la visita' }}" loading="lazy">
+      <span class="gb-foto-marca">{% include "components/icon.html" with name="check" cls="size-4" %}</span></label>
+    {% endfor %}
+  </div>
+</fieldset>
+{% endfor %}
+{% else %}<p class="text-sm text-base-content/60">No hay fotos en las visitas de Supervisión Campo del período.</p>{% endif %}

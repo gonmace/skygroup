@@ -1,0 +1,11 @@
+{% if b.visitas %}
+<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+  {% for v in b.visitas %}
+  <div class="superficie p-3">
+    <p class="text-sm font-semibold"><a class="link" href="{% url 'reg_construccion_base:detalle' v.visita.pk %}" target="_blank" rel="noopener">Visita {{ v.visita.numero }}</a> · {{ v.visita.fecha|date:"d/m/Y" }}</p>
+    {% if v.situacion %}<p class="text-xs text-base-content/60">{{ v.situacion }}</p>{% endif %}
+    {% if v.recursos %}<ul class="mt-1 list-disc pl-5 text-sm">{% for x in v.recursos %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="mt-1 text-sm text-base-content/50">Sin recursos registrados.</p>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}<p class="text-sm text-base-content/60">No hay visitas de Supervisión Campo en el período.</p>{% endif %}

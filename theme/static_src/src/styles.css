@@ -847,3 +847,33 @@ a.reg-fila:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); out
 }
 .resaltado-ta { color: transparent !important; caret-color: var(--color-base-content); }
 .resaltado-eco .var-ia { color: var(--mod-ink, var(--color-primary)); }
+
+/* ── Supervisión Gabinete (pantalla de escritorio) ─────────────────────────────
+   Barra de capítulos: la entrada activa como el botón «Abrir» (pastel del módulo, contorno fino). El estado de cada
+   capítulo va en una insignia con icono y texto. */
+.gb-capitulo { display: flex; align-items: flex-start; gap: .625rem; padding: .5rem .625rem; border-radius: .75rem; transition: background-color .15s, box-shadow .15s; }
+.gb-capitulo:hover { background: color-mix(in oklab, var(--color-base-content) 5%, transparent); }
+.gb-capitulo[aria-current="page"] { background: var(--mod-soft); color: var(--mod-ink); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mod-ink) 45%, transparent); }
+.gb-capitulo-numero { display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 9999px; font-size: .75rem; font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mod-line, var(--color-base-content)) 70%, transparent); }
+/* Curva S (SVG del servidor). */
+.gb-curva { display: block; width: 100%; max-width: 60rem; height: auto; min-width: 34rem; }
+.gb-curva-texto { fill: color-mix(in oklab, var(--color-base-content) 65%, transparent); font-size: 10px; }
+.gb-curva-rejilla { stroke: color-mix(in oklab, var(--color-base-content) 12%, transparent); }
+.gb-curva-corte { stroke: color-mix(in oklab, var(--color-base-content) 45%, transparent); }
+.gb-curva-programado { stroke: color-mix(in oklab, var(--color-base-content) 50%, transparent); stroke-width: 2; }
+.gb-curva-real { stroke: var(--mod-ink, var(--p-text)); stroke-width: 2.5; }
+.gb-curva-real-punto { fill: var(--mod-ink, var(--p-text)); }
+.gb-leyenda { display: inline-flex; align-items: center; gap: .375rem; }
+.gb-leyenda::before { content: ""; width: 1.25rem; border-top: 2.5px solid var(--mod-ink, var(--p-text)); }
+.gb-leyenda-programado::before { border-top: 2px dashed color-mix(in oklab, var(--color-base-content) 50%, transparent); }
+/* Fotos de campo elegibles para el anexo: miniatura cuadrada; elegida = contorno del módulo y marca. */
+.gb-foto { position: relative; width: 5.5rem; height: 5.5rem; border-radius: .75rem; overflow: hidden; cursor: pointer;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--mod-line, var(--color-base-content)) 70%, transparent); }
+.gb-foto img { width: 100%; height: 100%; object-fit: cover; }
+.gb-foto-marca { position: absolute; top: .25rem; right: .25rem; display: none; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: .5rem; background: var(--mod-soft); color: var(--mod-ink); }
+.gb-foto:has(input:checked) { box-shadow: 0 0 0 3px var(--mod-ink); }
+.gb-foto:has(input:checked) .gb-foto-marca { display: grid; }
+.gb-foto:has(input:focus-visible) { outline: 2px solid var(--mod-ink); outline-offset: 3px; }
+fieldset:disabled .gb-foto { cursor: default; }
+fieldset:disabled .gb-foto:not(:has(input:checked)) { display: none; }

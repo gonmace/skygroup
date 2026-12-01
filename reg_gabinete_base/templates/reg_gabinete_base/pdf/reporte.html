@@ -1,0 +1,132 @@
+{% load gabinete %}<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><title>Informe semanal de supervisión — {{ codigo|default:proyecto.nombre }}</title>
+<style>:root { --pdf-color: {{ colores.color }}; --pdf-texto: {{ colores.texto }}; --pdf-tinta: {{ colores.tinta }}; }</style></head>
+<body>
+{% if borrador %}<div class="marca-agua">BORRADOR</div>{% endif %}
+<div id="page-header">
+  <table class="header-table"><tr>
+    <td class="header-logo left">{% if logo_empresa %}<img src="{{ logo_empresa }}" alt="{{ empresa.nombre }}">{% endif %}</td>
+    <td class="header-title">
+      <h1>Informe semanal de supervisión</h1>
+      <div class="header-proyecto">{% if codigo %}{{ codigo }} · {% endif %}{{ proyecto.nombre }}</div>
+      <div class="header-fecha">Semana {{ registro.numero }} · {{ registro.periodo_desde|date:"d/m/Y" }} – {{ registro.fecha|date:"d/m/Y" }}</div>
+    </td>
+    <td class="header-logo right">{% if logo_proveedor %}<img src="{{ logo_proveedor }}" alt="{{ proveedor|default:'Proveedor' }}">{% endif %}</td>
+  </tr></table>
+</div>
+<div id="page-footer">{% if codigo %}{{ codigo }}{% else %}{{ proyecto.nombre|truncatechars:50 }}{% endif %} · Informe {{ registro.numero }} · {{ registro.rev_etiqueta }}{% if borrador %} · BORRADOR{% endif %}</div>
+
+<table class="fichas"><tr>
+  <td class="ficha"><h3>Proyecto</h3><table class="datos-2col">
+    {% for etiqueta, valor in ficha_proyecto %}<tr><th>{{ etiqueta }}</th><td>{{ valor|linebreaksbr }}</td></tr>{% endfor %}
+  </table></td>
+  <td class="ficha-separador"></td>
+  <td class="ficha"><h3>Contrato e informe</h3><table class="datos-2col">
+    <tr><th>Contratista</th><td>{{ contratista.nombre|default:"—" }}</td></tr>
+    <tr><th>Presupuesto del contrato</th><td>{{ moneda }} {{ med.presupuesto|dinero }}</td></tr>
+    <tr><th>Inicio</th><td>{{ ind.fecha_inicio|date:"d/m/Y" }}</td></tr>
+    <tr><th>Plazo y fin contractual</th><td>{{ ind.plazo_dias }} días · {{ ind.fecha_fin|date:"d/m/Y" }}</td></tr>
+    <tr><th>Línea base</th><td>Versión {{ med.version.version }}</td></tr>
+    <tr><th>Fecha de corte</th><td>{{ registro.fecha|date:"d/m/Y" }}</td></tr>
+    <tr><th>Supervisor</th><td>{{ supervisor|default:"—" }}</td></tr>
+    <tr><th>Estado del informe</th><td>{% if borrador %}Borrador (sin emitir){% else %}Emitido{% if registro.emitido_en %} el {{ registro.emitido_en|date:"d/m/Y" }}{% endif %}{% endif %}</td></tr>
+    {% if registro.rev_numero and registro.rev_comentario %}<tr><th>Motivo de la revisión</th><td>{{ registro.rev_comentario }}</td></tr>{% endif %}
+  </table></td>
+</tr></table>
+
+{% if descripcion_proyecto %}<article id="descripcion"><h3>{{ descripcion_proyecto.etiqueta }}</h3><div class="parrafos">{{ descripcion_proyecto.texto|linebreaks }}</div></article>{% endif %}
+
+<article id="resumen">
+  <h2>Resumen ejecutivo{% if periodo.estado_general %} · {{ periodo.estado_general }}{% endif %}</h2>
+  {% if periodo.resumen %}<div class="parrafos">{{ periodo.resumen|linebreaks }}</div>{% else %}<p class="sin-datos">Sin resumen registrado.</p>{% endif %}
+  <table class="cifras"><tr>
+    <td><div class="cifra">{{ ind.pct_programado|floatformat:1 }} %</div><div class="cifra-titulo">Avance programado</div></td>
+    <td><div class="cifra">{{ ind.pct_real|floatformat:1 }} %</div><div class="cifra-titulo">Avance real</div><div class="cifra-detalle">Desviación {{ ind.desviacion|floatformat:1 }} puntos</div></td>
+    <td><div class="cifra">{{ ind.spi|floatformat:2|default:"—" }}</div><div class="cifra-titulo">SPI</div><div class="cifra-detalle">Según indicadores: {{ med.estado_sugerido.1 }}</div></td>
+  </tr><tr>
+    <td><div class="cifra">{{ med.pct_certificado|floatformat:1 }} %</div><div class="cifra-titulo">Avance certificado</div><div class="cifra-detalle">{{ moneda }} {{ med.certificado|dinero }}</div></td>
+    <td><div class="cifra">{{ ind.pct_plazo|floatformat:0 }} %</div><div class="cifra-titulo">Plazo consumido</div><div class="cifra-detalle">{{ ind.dias_transcurridos }} de {{ ind.plazo_dias }} días</div></td>
+    <td><div class="cifra">{{ ind.fin_proyectado|date:"d/m/Y"|default:"—" }}</div><div class="cifra-titulo">Fin proyectado (estimado)</div><div class="cifra-detalle">Contractual {{ ind.fecha_fin|date:"d/m/Y" }}</div></td>
+  </tr></table>
+</article>
+
+<article id="avance">
+  <h2>Avance físico</h2>
+  {% if curva %}<img class="curva-s" src="{{ curva }}" alt="Curva S programada y real">
+  <p class="nota">Curva S: línea punteada = programado; línea continua = real. Valor planificado {{ moneda }} {{ ind.pv|dinero }} · valor ganado {{ moneda }} {{ ind.ev|dinero }} · variación del cronograma (SV) {{ moneda }} {{ ind.sv|dinero }}.</p>{% endif %}
+  <table class="tabla-avance">
+    <thead><tr><th>Ítem</th><th>Und.</th><th class="num">Contratado</th><th class="num">Anterior</th><th class="num">Semana</th><th class="num">Acumulado</th><th class="num">% real</th><th class="num">% prog.</th><th class="num">Valor ganado</th></tr></thead>
+    <tbody>
+    {% for g in grupos %}
+      <tr class="grupo"><td colspan="6">{{ g.nombre }}</td><td class="num">{{ g.pct|floatformat:1 }}</td><td></td><td class="num">{{ g.ganado|dinero }}</td></tr>
+      {% for f in g.filas %}<tr><td>{% if f.codigo %}{{ f.codigo }} · {% endif %}{{ f.descripcion }}{% if f.estado.1 %} <span class="marca marca-{{ f.estado.0 }}">{{ f.estado.1 }}</span>{% endif %}</td><td>{{ f.unidad }}</td>
+        <td class="num">{{ f.cantidad|cifra }}</td><td class="num">{{ f.anterior|cifra }}</td><td class="num">{% if f.semana %}{{ f.semana|cifra }}{% else %}—{% endif %}</td><td class="num">{{ f.acumulado|cifra }}</td>
+        <td class="num">{{ f.pct_real|floatformat:1 }}</td><td class="num">{{ f.pct_programado|floatformat:1 }}</td><td class="num">{{ f.ganado|dinero }}</td></tr>
+      {% endfor %}
+    {% endfor %}
+      <tr class="total"><td colspan="6">Total ({{ moneda }})</td><td class="num">{{ ind.pct_real|floatformat:1 }}</td><td class="num">{{ ind.pct_programado|floatformat:1 }}</td><td class="num">{{ ind.ev|dinero }}</td></tr>
+    </tbody>
+  </table>
+  <p class="nota-metodo">Programado: cada ítem repartido linealmente entre su inicio y su fin. Valor ganado: cantidad ejecutada × precio unitario, sin superar lo contratado. SPI = valor ganado ÷ valor planificado. Fin proyectado = plazo ÷ SPI (estimación; cerca del final del plazo el SPI tiende a 1). No se mide el costo real del contratista.</p>
+</article>
+
+<article id="plazo">
+  <h2>Plazo e hitos</h2>
+  {% if med.hitos %}<table class="tabla-hallazgos">
+    <thead><tr><th>Hito</th><th class="col-fecha">Fecha</th><th class="col-dias">% prog.</th><th class="col-dias">% real</th><th class="col-corta">Estado</th></tr></thead>
+    <tbody>{% for h in med.hitos %}<tr><td>{{ h.nombre }}</td><td>{{ h.fecha|date:"d/m/Y"|default:"—" }}</td><td class="num">{{ h.programado|floatformat:1 }}</td><td class="num">{{ h.avance|floatformat:1 }}</td>
+      <td>{% if h.fila %}<span class="marca marca-{{ h.fila }}">{{ h.estado_texto }}</span>{% else %}{{ h.estado_texto }}{% endif %}{% if h.cumplido_el %}<div class="subdato">{{ h.cumplido_el|date:"d/m/Y" }}</div>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p class="sin-datos">La línea base no tiene hitos.</p>{% endif %}
+  {% if analisis_plazo %}<div class="parrafos">{{ analisis_plazo|linebreaks }}</div>{% endif %}
+</article>
+
+<article id="financiero">
+  <h2>Avance financiero</h2>
+  <table class="datos-2col">
+    <tr><th>Presupuesto del contrato</th><td>{{ moneda }} {{ med.presupuesto|dinero }}</td></tr>
+    <tr><th>Valor ganado acumulado</th><td>{{ moneda }} {{ ind.ev|dinero }} (en la semana {{ med.ev_semana|dinero }})</td></tr>
+    <tr><th>Certificado (planillas aprobadas)</th><td>{{ moneda }} {{ med.certificado|dinero }}</td></tr>
+    <tr><th>Pagado</th><td>{{ moneda }} {{ med.pagado|dinero }}</td></tr>
+    <tr><th>Saldo del presupuesto</th><td>{{ moneda }} {{ med.saldo|dinero }}</td></tr>
+  </table>
+  {% if planillas %}<table class="tabla-hallazgos"><thead><tr><th>Planilla</th><th>Monto</th><th class="col-fecha">Presentada</th><th class="col-corta">Estado</th></tr></thead>
+    <tbody>{% for p in planillas %}<tr><td>{{ p.o.numero }}</td><td>{{ p.o.monto|dinero }}</td><td>{{ p.o.presentada|date:"d/m/Y" }}</td><td>{{ p.estado }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="sin-datos">Sin planillas de pago a la fecha de corte.</p>{% endif %}
+</article>
+
+<article id="cambios">
+  <h2>Cambios y reclamos</h2>
+  {% if cambios %}<table class="tabla-hallazgos"><thead><tr><th class="col-cod">Cód.</th><th class="col-corta">Tipo</th><th>Descripción</th><th class="col-fecha">Solicitado</th><th class="col-corta">Monto</th><th class="col-dias">Días</th><th class="col-corta">Estado</th></tr></thead>
+    <tbody>{% for c in cambios %}<tr><td class="codigo">{{ c.o.codigo }}</td><td>{{ c.o.get_tipo_display }}</td><td>{{ c.o.descripcion|linebreaksbr }}</td><td>{{ c.o.fecha_solicitud|date:"d/m/Y" }}</td><td class="num">{{ c.o.monto|dinero }}</td><td class="num">{{ c.o.dias }}</td><td>{{ c.estado }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="sin-datos">Sin cambios ni reclamos a la fecha de corte.</p>{% endif %}
+</article>
+
+<article id="calidad">
+  <h2>Calidad</h2>
+  <p class="nota">Hallazgos de campo — nuevos en el período: {{ hallazgos.nuevos }} · cerrados: {{ hallazgos.cerrados }} · pendientes al corte: {{ hallazgos.pendientes }} · vencidos: {{ hallazgos.vencidos }}.</p>
+  {% if hallazgos.lista %}<table class="tabla-hallazgos"><thead><tr><th class="col-cod">Cód.</th><th>Observación</th><th class="col-corta">Tipo</th><th class="col-corta">Severidad</th><th class="col-fecha">Plazo</th><th class="col-corta">Estado</th></tr></thead>
+    <tbody>{% for h in hallazgos.lista %}<tr{% if h.vencido_al_corte %} class="fila-vencida"{% endif %}><td class="codigo">{{ h.codigo }}</td><td>{{ h.descripcion|linebreaksbr }}</td><td>{{ h.get_tipo_display }}</td><td><span class="sev sev-{{ h.severidad }}">{{ h.get_severidad_display }}</span></td><td>{{ h.plazo|date:"d/m/Y"|default:"—" }}</td><td>{% if h.cerrado_al_corte %}Cerrado{% elif h.vencido_al_corte %}Vencido{% else %}Pendiente{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% if ensayos %}<h3>Ensayos y no conformidades</h3><ol class="lista-numerada">{% for e in ensayos %}<li>{{ e|linebreaksbr }}</li>{% endfor %}</ol>{% endif %}
+</article>
+
+<article id="recursos">
+  <h2>Recursos vistos en campo</h2>
+  {% if visitas %}<table class="tabla-hallazgos"><thead><tr><th class="col-fecha">Visita</th><th class="col-ancha">Trabajos</th><th>Recursos presentes</th></tr></thead>
+    <tbody>{% for v in visitas %}<tr><td>{{ v.visita.fecha|date:"d/m/Y" }} (N° {{ v.visita.numero }})</td><td>{{ v.situacion|default:"—" }}</td><td>{{ v.recursos|join:" · "|default:"Sin recursos registrados" }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="sin-datos">Sin visitas de Supervisión Campo en el período.</p>{% endif %}
+  {% if comentario_recursos %}<div class="parrafos">{{ comentario_recursos|linebreaks }}</div>{% endif %}
+</article>
+
+<article id="conclusiones">
+  <h2>Conclusiones</h2>{% if conclusiones.conclusiones %}<div class="parrafos">{{ conclusiones.conclusiones|linebreaks }}</div>{% else %}<p class="sin-datos">Sin conclusiones registradas.</p>{% endif %}
+  <h2>Recomendaciones</h2>{% if conclusiones.recomendaciones %}<div class="parrafos">{{ conclusiones.recomendaciones|linebreaks }}</div>{% else %}<p class="sin-datos">Sin recomendaciones registradas.</p>{% endif %}
+  <h2>Actividades previstas para la próxima semana</h2>{% if conclusiones.proxima_semana %}<div class="parrafos">{{ conclusiones.proxima_semana|linebreaks }}</div>{% else %}<p class="sin-datos">Sin registro.</p>{% endif %}
+</article>
+
+<div class="firmas"><div class="linea">{% if firma %}<img class="firma-img" src="{{ firma }}" alt="Firma"><br>{% endif %}Supervisor<br><strong>{{ firmante|default:supervisor }}</strong></div></div>
+
+{% if fotos %}<div class="anexo"><p class="anexo-titulo">Anexo: Reporte fotográfico de campo</p>
+  <article>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos cols=2 %}</article></div>{% endif %}
+</body>
+</html>

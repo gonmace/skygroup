@@ -1,7 +1,8 @@
 """Supervisión Campo (clave `construccion-base`): reporte de visita de supervisión de obra, con hallazgos que se siguen de visita en visita.
 
-El reporte de visita solo deja evidencia de lo observado ese día. El análisis (avance programado vs real,
-desviaciones, indicadores) corresponde al informe semanal, que se arma con estos datos estructurados.
+El reporte de visita solo deja evidencia de lo observado ese día: NO mide avance (no guarda ítems, cantidades,
+porcentajes ni cronograma). El avance programado y real nace en Supervisión Gabinete (`reg_gabinete_base`), el informe
+semanal, que usa las visitas como respaldo.
 """
 from datetime import date
 

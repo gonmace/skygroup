@@ -66,12 +66,17 @@ class Command(BaseCommand):
         from reg_construccion.models import RegConstruccion
         from reg_construccion_base.models import Hallazgo, RegConstruccionBase
         from reg_fotos.models import Foto
+        from reg_gabinete_base.models import ProyectoGabinete, RegGabineteBase
         from reg_txtss.models import RegTxtss
         from tar_tickets.models import Ticket
 
         self._qs(n, 'tickets', Ticket.objects.filter(empresa=e))
         for nombre, modelo in (('reg TX/TSS', RegTxtss), ('reg Construcción', RegConstruccion)):
             self._uno_a_uno(n, nombre, modelo.objects.filter(empresa=e))
+        self._uno_a_uno(n, 'informes de gabinete', RegGabineteBase.objects.filter(empresa=e))
+        for pg in ProyectoGabinete.objects.filter(empresa=e):
+            pg.hitos.all().delete()
+        self._qs(n, 'líneas base de gabinete', ProyectoGabinete.objects.filter(empresa=e))
         self._qs(n, 'hallazgos', Hallazgo.objects.filter(empresa=e))
         self._uno_a_uno(n, 'reg Construcción base', RegConstruccionBase.objects.filter(empresa=e))
         self._uno_a_uno(n, 'fotos sueltas', Foto.objects.filter(empresa=e))

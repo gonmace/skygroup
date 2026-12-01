@@ -1,0 +1,40 @@
+{% extends "shell.html" %}
+{% load gabinete %}
+{% block page_title %}Línea base{% endblock %}
+{% block wrap_max %}max-w-6xl{% endblock %}
+{% block content_main %}
+<div class="mb-4 flex flex-wrap items-start gap-3">
+  <div class="min-w-0 flex-1">
+    <h1 class="text-2xl font-semibold">Proyectos de Supervisión Gabinete</h1>
+    <p class="text-sm text-base-content/70">Un {{ termino_proyecto|lower }} se habilita con los valores del contrato, sus ítems, el cronograma y los hitos. Sin habilitar no hay informe semanal.</p>
+  </div>
+  {% if puede_gestionar %}<a href="{% url 'reg_gabinete_base:habilitar' %}" class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Habilitar {{ termino_proyecto|lower }}</a>{% endif %}
+</div>
+{% if lista %}
+<div class="table-card"><table class="table">
+  <thead><tr><th>{{ termino_proyecto }}</th><th>Contratista</th><th class="text-right">Presupuesto del contrato</th><th>Plazo</th><th>Línea base</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+  <tbody>
+  {% for pg in lista %}
+    <tr>
+      <td><span class="font-medium">{{ pg.proyecto.nombre }}</span>{% if pg.proyecto.codigo %}<span class="block text-xs text-base-content/60">{{ pg.proyecto.codigo }}</span>{% endif %}</td>
+      <td>{{ pg.contratista.nombre|default:"—" }}</td>
+      <td class="text-right tabular-nums">{{ pg.moneda }} {{ pg.presupuesto|dinero }}</td>
+      <td class="whitespace-nowrap tabular-nums">{{ pg.fecha_inicio|date:"d/m/Y" }} – {{ pg.fecha_fin|date:"d/m/Y" }}<span class="block text-xs text-base-content/60">{{ pg.plazo_dias }} días</span></td>
+      <td>{% if not pg.habilitado %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Sin confirmar</span>
+        {% else %}<span class="badge badge-success badge-soft gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Versión {{ pg.n_versiones|add:"-1" }}</span>
+          {% if pg.por_aplicar %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} {{ pg.por_aplicar }} cambio{{ pg.por_aplicar|pluralize }} sin aplicar</span>{% endif %}{% endif %}</td>
+      <td class="whitespace-nowrap text-right"><a href="{% if pg.habilitado %}{% url 'reg_gabinete_base:linea_base' pg.pk %}{% else %}{% url 'reg_gabinete_base:items' pg.pk %}{% endif %}" class="btn-icono icono-ver" title="Ver línea base" aria-label="Ver la línea base de {{ pg.proyecto.nombre }}">{% include "components/icon.html" with name="eye" cls="size-5" %}</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="calendar" cls="size-5" %}</span>Todavía no hay ningún {{ termino_proyecto|lower }} habilitado.</div>{% endif %}
+{% if puede_gestionar %}
+<form method="post" action="{% url 'reg_gabinete_base:dia_corte' %}" class="superficie mt-4 flex flex-wrap items-center gap-3 p-4">{% csrf_token %}
+  <label for="dia-corte" class="text-sm font-medium">Día de corte del informe semanal</label>
+  <select id="dia-corte" name="dia" class="select select-sm w-auto">{% for v, nombre in dias %}<option value="{{ v }}"{% if v == dia_corte %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select>
+  <button class="btn btn-sm btn-success gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+  <p class="text-xs text-base-content/60">Solo sugiere la fecha de cada informe nuevo; se puede cambiar.</p>
+</form>
+{% endif %}
+{% endblock %}

@@ -27,6 +27,9 @@ if not DEBUG:
 
 ADMIN_URL = config('ADMIN_URL', default='admin/')
 
+# La planilla de ítems y el avance semanal de Supervisión Gabinete son tablas largas (hasta 1000 ítems × 7 campos).
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -46,6 +49,7 @@ INSTALLED_APPS = [
     'reg_txtss',
     'reg_construccion',
     'reg_construccion_base',
+    'reg_gabinete_base',
     'reg_fotos',
     'reg_actividades',
     'jor_empleados',

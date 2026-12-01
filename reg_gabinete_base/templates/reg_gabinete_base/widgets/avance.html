@@ -1,0 +1,44 @@
+{% load gabinete %}
+{% if b.med %}
+<div class="overflow-x-auto">{{ b.curva_svg|safe }}</div>
+<p class="flex flex-wrap gap-4 text-xs text-base-content/70"><span class="gb-leyenda gb-leyenda-programado">Programado</span><span class="gb-leyenda gb-leyenda-real">Real</span><span>PV {{ b.med.moneda }} {{ b.ind.pv|dinero }} · EV {{ b.med.moneda }} {{ b.ind.ev|dinero }} · SV {{ b.med.moneda }} {{ b.ind.sv|dinero }} · SPI {{ b.ind.spi|floatformat:2|default:"—" }}</span></p>
+<details class="superficie p-3">
+  <summary class="cursor-pointer text-sm font-semibold">Respaldo de campo: {{ b.visitas|length }} visita{{ b.visitas|length|pluralize }} en el período</summary>
+  {% if b.visitas %}<div class="mt-3 grid gap-3 md:grid-cols-2">
+    {% for v in b.visitas %}
+    <div class="space-y-2 border-l-2 border-base-content/10 pl-3">
+      <p class="text-sm font-semibold"><a class="link" href="{% url 'reg_construccion_base:detalle' v.visita.pk %}" target="_blank" rel="noopener">Visita {{ v.visita.numero }}</a> · {{ v.visita.fecha|date:"d/m/Y" }}{% if v.situacion %} <span class="font-normal text-base-content/60">· {{ v.situacion }}</span>{% endif %}</p>
+      {% if v.actividades %}<ul class="list-disc pl-5 text-sm">{% for a in v.actividades %}<li>{{ a }}</li>{% endfor %}</ul>{% else %}<p class="text-sm text-base-content/50">Sin actividades registradas.</p>{% endif %}
+      {% if v.fotos %}<div class="flex flex-wrap gap-2">{% for f in v.fotos|slice:":8" %}<a href="{% url 'reg_fotos:imagen' f.pk %}" target="_blank" rel="noopener" class="foto-mini"><img src="{% url 'reg_fotos:miniatura' f.pk %}" alt="{{ f.descripcion|default:'Foto de la visita' }}" loading="lazy"></a>{% endfor %}{% if v.fotos|length > 8 %}<span class="self-center text-xs text-base-content/60">+{{ v.fotos|length|add:"-8" }}</span>{% endif %}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>{% else %}<p class="mt-2 text-sm text-base-content/60">No hay visitas de Supervisión Campo entre esas fechas.</p>{% endif %}
+</details>
+<div class="flex flex-wrap items-center gap-3">
+  {% if b.grupos %}<label class="flex items-center gap-2 text-sm">Capítulo
+    <select class="select select-sm w-auto max-w-64" data-gb-filtrar><option value="">Todos</option>{% for g in b.grupos %}<option value="{{ g }}">{{ g }}</option>{% endfor %}</select></label>{% endif %}
+  {% if puede_escribir %}<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox checkbox-sm" name="{{ b.prefijo }}__sin_avance" value="1"{% if b.sin_avance %} checked{% endif %}> Esta semana no hubo avance medible</label>{% endif %}
+</div>
+<div class="table-card"><table class="table table-sm">
+  <thead><tr><th>Ítem</th><th>Und.</th><th class="text-right">Contratado</th><th class="text-right">Acum. anterior</th><th class="text-right">Esta semana</th><th class="text-right">Acumulado</th><th class="text-right">Saldo</th><th class="text-right">% real</th><th class="text-right">% prog.</th></tr></thead>
+  <tbody>
+  {% for f in b.filas %}
+    <tr class="fila-estado fila-estado-sobria{% if f.estado.0 %} fila-estado-{{ f.estado.0 }}{% endif %}" data-gb-grupo="{{ f.agrupador }}" data-gb-avance data-anterior="{{ f.anterior|plano }}" data-contratado="{{ f.cantidad|plano }}">
+      <td class="min-w-64">{% if f.codigo %}<span class="font-medium">{{ f.codigo }}</span> · {% endif %}{{ f.descripcion }}
+        {% if f.estado.1 %}<span class="badge badge-xs badge-soft gap-1 {% if f.estado.0 == 'ok' %}badge-success{% elif f.estado.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% include "components/icon.html" with name=f.estado.2 cls="size-3" %} {{ f.estado.1 }}</span>{% endif %}
+        {% if puede_escribir %}<input type="text" class="input input-sm mt-1 w-full{% if not f.justificacion and not f.excede %} hidden{% endif %}" name="{{ b.prefijo }}__j_{{ f.id }}" value="{{ f.justificacion }}" maxlength="500" placeholder="Justificación (excede lo contratado o corrige en negativo)" data-gb-justificacion aria-label="Justificación de {{ f.descripcion }}">
+        {% elif f.justificacion %}<span class="block text-xs text-base-content/70">Justificación: {{ f.justificacion }}</span>{% endif %}</td>
+      <td>{{ f.unidad }}</td>
+      <td class="text-right tabular-nums">{{ f.cantidad|cifra }}</td>
+      <td class="text-right tabular-nums">{{ f.anterior|cifra }}</td>
+      <td class="text-right">{% if puede_escribir %}<input type="text" inputmode="decimal" class="input input-sm w-28 text-right tabular-nums" name="{{ b.prefijo }}__q_{{ f.id }}" value="{{ f.entrada }}" data-gb-semana aria-label="Cantidad ejecutada esta semana de {{ f.descripcion }}">{% else %}<span class="tabular-nums">{{ f.semana|cifra }}</span>{% endif %}</td>
+      <td class="text-right font-medium tabular-nums" data-gb-acumulado>{{ f.acumulado|cifra }}</td>
+      <td class="text-right tabular-nums" data-gb-saldo>{{ f.saldo|cifra }}</td>
+      <td class="text-right tabular-nums" data-gb-pct>{{ f.pct_real|floatformat:1 }}</td>
+      <td class="text-right tabular-nums text-base-content/60">{{ f.pct_programado|floatformat:1 }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if puede_escribir %}<p class="text-xs text-base-content/60">Los totales, la curva y los indicadores se actualizan al guardar el capítulo. El valor ganado de un ítem no pasa de lo contratado.</p>{% endif %}
+{% endif %}

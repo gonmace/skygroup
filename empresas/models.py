@@ -158,6 +158,9 @@ class Empresa(models.Model):
     color_acento = models.CharField('Color de acento (claro)', max_length=7, blank=True, validators=[hex_color_validator])
     color_acento_oscuro = models.CharField('Color de acento (oscuro)', max_length=7, blank=True, validators=[hex_color_validator])
 
+    # Supervisión Gabinete: día de la semana en que se sugiere el corte del informe (0 = lunes … 4 = viernes).
+    dia_corte_gabinete = models.PositiveSmallIntegerField('Día de corte del informe semanal', default=4, editable=False)
+
     # ── Correo ──
     email_remitente_nombre = models.CharField('Nombre del remitente', max_length=100, blank=True)
     email_remitente = models.EmailField('Correo del remitente', blank=True)

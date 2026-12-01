@@ -1,0 +1,90 @@
+{% extends "shell.html" %}
+{% load static reg_ui gabinete %}
+{% block page_title %}Gabinete · {{ r.proyecto.codigo|default:"—" }} · semana {{ r.numero }}{% endblock %}
+{% block wrap_max %}max-w-[96rem]{% endblock %}
+{% block content_main %}
+<div class="mb-4 flex flex-wrap items-start gap-3">
+  <div class="min-w-0 flex-1">
+    <a href="{% url 'reg_gabinete_base:lista' %}?proyecto={{ r.proyecto_id }}" class="btn btn-ghost btn-sm -ml-3 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Informes</a>
+    <h1 class="mt-1 text-2xl font-semibold">Informe semanal {{ r.numero }} · {{ r.proyecto.nombre|default:"Sin proyecto" }}</h1>
+    <p class="text-sm text-base-content/70">Período {{ r.periodo_desde|date:"d/m/Y" }} – {{ r.fecha|date:"d/m/Y" }} · {{ r.responsable_nombre }}{% if med %} · línea base versión {{ med.version.version }}{% endif %}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <span class="badge badge-ghost" title="Revisión">{{ r.rev_etiqueta }}</span>
+    {% if not r.rev_vigente %}<span class="badge badge-warning badge-soft">Revisión anterior</span>{% endif %}
+    {% if r.concluido %}<span class="badge badge-success">{{ terminos.Hecho }}</span>{% else %}<span class="badge badge-ghost">Borrador</span>{% endif %}
+  </div>
+</div>
+
+{% if med %}
+<div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Avance programado</p><p class="text-2xl font-semibold tabular-nums">{{ med.ind.pct_programado|floatformat:1 }} %</p></div>
+  <div class="dato-tile dato-tile-fuerte"><p class="text-xs text-base-content/60">Avance real</p><p class="text-2xl font-semibold tabular-nums">{{ med.ind.pct_real|floatformat:1 }} %</p><p class="text-xs tabular-nums">desviación {{ med.ind.desviacion|floatformat:1 }} pts</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Índice de desempeño del cronograma = valor ganado / valor planificado">SPI</p><p class="text-2xl font-semibold tabular-nums">{{ med.ind.spi|floatformat:2|default:"—" }}</p>
+    <p class="mt-1">{% with e=med.estado_sugerido %}<span class="badge badge-xs badge-soft gap-1 {% if e.0 == 'ok' %}badge-success{% elif e.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% if e.0 == 'ok' %}{% include "components/icon.html" with name="check" cls="size-3" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3" %}{% endif %} {{ e.1 }}</span>{% endwith %}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Certificado acumulado</p><p class="text-xl font-semibold tabular-nums">{{ med.moneda }} {{ med.certificado|dinero }}</p><p class="text-xs tabular-nums">{{ med.pct_certificado|floatformat:1 }} % del contrato</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Plazo</p><p class="text-2xl font-semibold tabular-nums">{% if med.ind.dias_restantes >= 0 %}{{ med.ind.dias_restantes }} d{% else %}Vencido{% endif %}</p><p class="text-xs tabular-nums">{% if med.ind.dias_restantes >= 0 %}restantes · {% endif %}{{ med.ind.pct_plazo|floatformat:0 }} % consumido</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Estimación: plazo ÷ SPI">Fin proyectado</p><p class="text-xl font-semibold tabular-nums">{{ med.ind.fin_proyectado|date:"d/m/Y"|default:"—" }}</p><p class="text-xs tabular-nums">contractual {{ med.ind.fecha_fin|date:"d/m/Y" }}</p></div>
+</div>
+{% endif %}
+
+<div class="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+  <aside class="space-y-3 lg:sticky lg:top-4">
+    <nav class="superficie p-2" aria-label="Capítulos del informe">
+      <p class="flex items-center justify-between px-2 py-1 text-xs font-semibold text-base-content/60"><span>CAPÍTULOS</span><span class="tabular-nums">{{ completos }}/{{ capitulos|length }}</span></p>
+      <ol class="space-y-1">
+        {% for c in capitulos %}
+        <li><a href="{% url 'reg_gabinete_base:detalle' r.pk %}?capitulo={{ c.paso.nombre }}" class="gb-capitulo"{% if c.paso.pk == capitulo.paso.pk %} aria-current="page"{% endif %}>
+          <span class="gb-capitulo-numero">{{ c.n }}</span>
+          <span class="min-w-0 flex-1"><span class="block text-sm font-medium leading-tight">{{ c.paso.titulo }}</span>{% include "reg_gabinete_base/_insignia_capitulo.html" %}</span>
+        </a></li>
+        {% empty %}<li class="px-2 py-1 text-sm text-base-content/60">El informe no tiene una plantilla de capítulos.</li>{% endfor %}
+      </ol>
+    </nav>
+    <div class="superficie p-3">{% include "reg_gabinete_base/_acciones.html" %}</div>
+  </aside>
+
+  <div class="min-w-0 space-y-4">
+    {% if capitulo %}
+    <form method="post" action="{% url 'reg_gabinete_base:guardar' r.pk capitulo.paso.nombre %}" class="card bg-base-100" data-gb-aviso-cambios><div class="card-body gap-4">
+      {% csrf_token %}
+      <div><h2 class="card-title text-lg">{{ capitulo.n }}. {{ capitulo.paso.titulo }}</h2>
+        {% if capitulo.paso.descripcion %}<p class="text-sm text-base-content/70">{{ capitulo.paso.descripcion }}</p>{% endif %}</div>
+      {% if not med %}<p class="text-sm text-error">El proyecto no está habilitado para Supervisión Gabinete.</p>{% endif %}
+      {% for b in bloques %}
+      <section class="space-y-3{% if not forloop.first %} border-t border-base-content/10 pt-4{% endif %}">
+        <div class="flex items-center gap-2"><h3 class="font-semibold">{{ b.etiqueta|default:b.widget.nombre }}</h3>{% if b.opcional and b.widget.guarda_datos %}<span class="badge badge-ghost badge-xs">opcional</span>{% endif %}</div>
+        {% for e in b.errores %}<p class="flex items-start gap-2 text-sm text-error">{% include "components/icon.html" with name="alert-triangle" cls="size-4 shrink-0" %}<span>{{ e }}</span></p>{% endfor %}
+        {% include b.plantilla %}
+      </section>
+      {% empty %}<p class="text-sm text-base-content/60">Este capítulo no tiene elementos configurados.</p>{% endfor %}
+      <div class="flex flex-wrap items-center gap-2 border-t border-base-content/10 pt-4">
+        {% if anterior %}<a class="btn btn-ghost gap-1" href="{% url 'reg_gabinete_base:detalle' r.pk %}?capitulo={{ anterior.paso.nombre }}">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} {{ anterior.paso.titulo|truncatechars:30 }}</a>{% endif %}
+        {% if siguiente %}<a class="btn btn-ghost gap-1" href="{% url 'reg_gabinete_base:detalle' r.pk %}?capitulo={{ siguiente.paso.nombre }}">{{ siguiente.paso.titulo|truncatechars:30 }} {% include "components/icon.html" with name="arrow-right" cls="size-4" %}</a>{% endif %}
+        {% if puede_escribir %}<button type="submit" class="btn btn-primary ml-auto gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar capítulo</button>{% endif %}
+      </div>
+    </div></form>
+    {% endif %}
+
+    {% include "reg_base/_revisiones.html" %}
+
+    {% reg_tarjeta "Informes de este proyecto" contador=informes|length icono="calendar" %}
+      <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {% for v in informes %}<li><a href="{% url 'reg_gabinete_base:detalle' v.pk %}" class="reg-fila{% if v.serie == r.serie %} reg-fila-actual{% endif %}">
+          <span class="ficha text-sm font-bold tabular-nums" aria-hidden="true">{{ v.numero }}</span>
+          <span class="min-w-0 flex-1"><span class="block text-sm font-medium">Semana {{ v.numero }}</span><span class="block text-xs text-base-content/60 tabular-nums">Corte {{ v.fecha|date:"d/m/Y" }}</span></span>
+          {% if v.concluido %}<span class="badge badge-success badge-soft badge-sm gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Emitido</span>{% else %}<span class="badge badge-ghost badge-sm gap-1">{% include "components/icon.html" with name="pencil" cls="size-3" %} Borrador</span>{% endif %}
+        </a></li>{% endfor %}
+      </ul>
+    {% endreg_tarjeta %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{% static 'js/reg-gabinete.js' %}" defer></script>
+  <script src="{% static 'js/reg-lista.js' %}?v=5" defer></script>
+  <script src="{% static 'js/reg-firma.js' %}" defer></script>
+  <script src="{% static 'js/reg-tabla.js' %}" defer></script>
+  <script src="{% static 'js/reg-ubicacion.js' %}" defer></script>
+{% endblock %}

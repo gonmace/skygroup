@@ -1,0 +1,8 @@
+<tr data-fila data-id="{{ f.o.pk }}">
+  <td><input type="hidden" name="{{ b.prefijo }}__fila" value="{{ f.k }}"><input type="hidden" name="{{ b.prefijo }}__id_{{ f.k }}" value="{{ f.o.pk }}"><input class="input input-sm w-28" name="{{ b.prefijo }}__numero_{{ f.k }}" value="{{ f.numero }}" maxlength="30" aria-label="N° de planilla"></td>
+  <td><input class="input input-sm w-36 text-right tabular-nums" inputmode="decimal" name="{{ b.prefijo }}__monto_{{ f.k }}" value="{{ f.monto }}" aria-label="Monto"></td>
+  <td><input type="date" class="input input-sm" name="{{ b.prefijo }}__presentada_{{ f.k }}" value="{{ f.presentada }}" aria-label="Fecha de presentación"></td>
+  <td><input type="date" class="input input-sm" name="{{ b.prefijo }}__aprobada_{{ f.k }}" value="{{ f.aprobada }}" aria-label="Fecha de aprobación"></td>
+  <td><input type="date" class="input input-sm" name="{{ b.prefijo }}__pagada_{{ f.k }}" value="{{ f.pagada }}" aria-label="Fecha de pago"></td>
+  <td class="text-right"><button type="button" class="btn-icono icono-peligro" data-fila-quitar title="Quitar planilla" aria-label="Quitar planilla">{% include "components/icon.html" with name="trash" cls="size-4" %}</button></td>
+</tr>

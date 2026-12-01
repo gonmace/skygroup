@@ -1,0 +1,23 @@
+{% extends "shell.html" %}
+{% load gabinete %}
+{% block page_title %}Valores del contrato{% endblock %}
+{% block content_main %}
+{% include "reg_gabinete_base/base/_cabecera.html" %}
+{% if editable %}
+<form method="post" class="card max-w-3xl bg-base-100"><div class="card-body gap-4">
+  {% csrf_token %}
+  <p class="text-sm text-base-content/70">El contrato no se carga: solo los valores que hacen falta para medir el avance.</p>
+  {% include "components/campos.html" %}
+  <div class="card-actions justify-end">
+    <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar y continuar</button>
+  </div>
+</div></form>
+{% else %}
+<div class="grid max-w-3xl gap-3 sm:grid-cols-2">
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Presupuesto del contrato</p><p class="text-xl font-semibold tabular-nums">{{ pg.moneda }} {{ pg.presupuesto|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Contratista</p><p class="text-xl font-semibold">{{ pg.contratista.nombre|default:"—" }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Inicio (orden de proceder)</p><p class="text-xl font-semibold tabular-nums">{{ pg.fecha_inicio|date:"d/m/Y" }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Plazo y fin contractual</p><p class="text-xl font-semibold tabular-nums">{{ pg.plazo_dias }} días · {{ pg.fecha_fin|date:"d/m/Y" }}</p></div>
+</div>
+{% endif %}
+{% endblock %}

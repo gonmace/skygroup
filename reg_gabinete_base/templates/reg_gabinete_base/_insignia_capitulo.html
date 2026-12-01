@@ -1,0 +1,4 @@
+{% if c.estado == 'ok' %}<span class="badge badge-success badge-soft badge-xs gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} {{ c.estado_texto }}</span>
+{% elif c.estado == 'parcial' %}<span class="badge badge-warning badge-soft badge-xs gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} {{ c.estado_texto }}</span>
+{% elif c.estado == 'vacio' %}<span class="badge badge-error badge-soft badge-xs gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} {{ c.estado_texto }}</span>
+{% else %}<span class="badge badge-ghost badge-xs gap-1">{% include "components/icon.html" with name="info" cls="size-3" %} {{ c.estado_texto }}</span>{% endif %}

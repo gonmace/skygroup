@@ -1,0 +1,15 @@
+<div class="superficie space-y-2 p-3" data-fila data-id="{{ f.o.pk }}">
+  <input type="hidden" name="{{ b.prefijo }}__fila" value="{{ f.k }}"><input type="hidden" name="{{ b.prefijo }}__id_{{ f.k }}" value="{{ f.o.pk }}">
+  <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
+    <label class="text-xs xl:col-span-2">Tipo{% if f.o %} · {{ f.o.codigo }}{% endif %}<select class="select select-sm mt-1 w-full" name="{{ b.prefijo }}__tipo_{{ f.k }}">{% for v, t in b.tipos %}<option value="{{ v }}"{% if f.tipo == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="text-xs">Monto (+/−)<input class="input input-sm mt-1 w-full text-right tabular-nums" inputmode="decimal" name="{{ b.prefijo }}__monto_{{ f.k }}" value="{{ f.monto }}"></label>
+    <label class="text-xs">Días de plazo (+/−)<input class="input input-sm mt-1 w-full text-right tabular-nums" inputmode="numeric" name="{{ b.prefijo }}__dias_{{ f.k }}" value="{{ f.dias }}"></label>
+    <label class="text-xs">Solicitado el<input type="date" class="input input-sm mt-1 w-full" name="{{ b.prefijo }}__fecha_solicitud_{{ f.k }}" value="{{ f.fecha_solicitud }}"></label>
+    <label class="text-xs">Estado<select class="select select-sm mt-1 w-full" name="{{ b.prefijo }}__estado_{{ f.k }}">{% for v, t in b.estados %}<option value="{{ v }}"{% if f.estado == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    {% if b.aprueba %}<label class="text-xs xl:col-start-6">Aprobado o rechazado el<input type="date" class="input input-sm mt-1 w-full" name="{{ b.prefijo }}__fecha_resolucion_{{ f.k }}" value="{{ f.fecha_resolucion }}"></label>{% endif %}
+  </div>
+  <div class="flex items-start gap-2">
+    <textarea class="textarea textarea-sm w-full" rows="2" maxlength="2000" name="{{ b.prefijo }}__descripcion_{{ f.k }}" placeholder="Qué se solicita, por qué y quién" aria-label="Descripción del cambio">{{ f.descripcion }}</textarea>
+    <button type="button" class="btn-icono icono-peligro" data-fila-quitar title="Quitar" aria-label="Quitar este cambio">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>
+  </div>
+</div>

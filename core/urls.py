@@ -28,6 +28,7 @@ urlpatterns = [
     path('', include('reg_txtss.urls')),
     path('', include('reg_construccion.urls')),
     path('', include('reg_construccion_base.urls')),
+    path('', include('reg_gabinete_base.urls')),
     path('', include('reg_fotos.urls')),
     path('', include('reg_actividades.urls')),
     path('', include('jor_empleados.urls')),

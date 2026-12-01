@@ -1,0 +1,42 @@
+{% extends "shell.html" %}
+{% load static gabinete %}
+{% block page_title %}Hitos{% endblock %}
+{% block wrap_max %}max-w-7xl{% endblock %}
+{% block content_main %}
+{% include "reg_gabinete_base/base/_cabecera.html" %}
+<p class="mb-3 text-sm text-base-content/70">Un hito es un ítem o un grupo de ítems de la planilla. No lleva fechas propias: su fecha es el fin más tardío de sus ítems, y su avance y estado salen de ellos en cada informe.</p>
+{% if hitos %}
+<div class="table-card mb-4"><table class="table">
+  <thead><tr><th>Hito</th><th>Ítems</th><th class="text-right">Monto</th><th>Fecha programada</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+  <tbody>
+  {% for h in hitos %}
+    <tr><td class="font-medium">{{ h.h.nombre }}</td>
+      <td class="text-sm">{% for i in h.items %}{% if forloop.counter <= 6 %}<span class="badge badge-ghost badge-sm" title="{{ i.descripcion }}">{{ i.codigo|default:i.descripcion|truncatechars:24 }}</span> {% endif %}{% endfor %}{% if h.items|length > 6 %}<span class="text-xs text-base-content/60">y {{ h.items|length|add:"-6" }} más</span>{% endif %}</td>
+      <td class="whitespace-nowrap text-right tabular-nums">{{ h.monto|dinero }}</td>
+      <td class="tabular-nums">{{ h.fecha|date:"d/m/Y"|default:"Sin cronograma" }}</td>
+      <td class="text-right">{% if editable %}<form method="post" action="{% url 'reg_gabinete_base:hito_eliminar' pg.pk h.h.pk %}" data-confirmar="¿Eliminar el hito «{{ h.h.nombre }}»?">{% csrf_token %}<button class="btn-icono icono-peligro" title="Eliminar hito" aria-label="Eliminar el hito {{ h.h.nombre }}">{% include "components/icon.html" with name="trash" cls="size-4" %}</button></form>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<div class="reg-vacio mb-4">Todavía no hay hitos.</div>{% endif %}
+
+{% if editable and grupos %}
+<form method="post" class="card bg-base-100"><div class="card-body gap-3">{% csrf_token %}
+  <h2 class="card-title text-base">Nuevo hito</h2>
+  <div><label for="gb-hito" class="mb-1 block text-sm font-medium">Nombre</label>
+    <input id="gb-hito" name="nombre" maxlength="150" class="input w-full max-w-xl" placeholder="Si lo dejas vacío toma el nombre del ítem o del capítulo marcado"></div>
+  <div class="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
+    {% for grupo, lista in grupos %}
+    <fieldset data-gb-hito-grupo>
+      <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" class="checkbox checkbox-sm" data-gb-marcar-grupo> {{ grupo|default:"Sin capítulo" }} <span class="font-normal text-base-content/60">(todo el grupo)</span></label>
+      <div class="mt-1 grid gap-1 pl-6 sm:grid-cols-2">
+        {% for i in lista %}<label class="flex items-start gap-2 text-sm"><input type="checkbox" class="checkbox checkbox-sm" name="item" value="{{ i.pk }}"> <span>{% if i.codigo %}<span class="font-medium">{{ i.codigo }}</span> · {% endif %}{{ i.descripcion }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+  </div>
+  <div class="flex justify-end"><button class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar hito</button></div>
+</div></form>
+{% endif %}
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-gabinete.js' %}" defer></script>{% endblock %}

@@ -1,0 +1,27 @@
+{% load gabinete %}
+{% if b.med %}
+<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Valor planificado (PV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.ind.pv|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Valor ganado (EV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.ind.ev|dinero }}</p><p class="text-xs tabular-nums">en la semana {{ b.med.ev_semana|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Certificado (aprobado)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.certificado|dinero }}</p><p class="text-xs tabular-nums">pagado {{ b.med.pagado|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Saldo del presupuesto</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.saldo|dinero }}</p></div>
+</div>
+{% endif %}
+<h4 class="text-sm font-semibold">Planillas de pago</h4>
+{% if puede_escribir %}
+<div data-filas>
+  <div class="table-card"><table class="table table-sm">
+    <thead><tr><th>N°</th><th>Monto</th><th>Presentada</th><th>Aprobada</th><th>Pagada</th><th><span class="sr-only">Quitar</span></th></tr></thead>
+    <tbody data-filas-lista>{% for f in b.filas %}{% include "reg_gabinete_base/widgets/_fila_planilla.html" %}{% endfor %}</tbody>
+  </table></div>
+  <div data-filas-eliminados data-prefijo="{{ b.prefijo }}__eliminar"></div>
+  <template data-filas-plantilla><table><tbody>{% include "reg_gabinete_base/widgets/_fila_planilla.html" with f=b.fila_nueva %}</tbody></table></template>
+  <button type="button" class="btn btn-sm btn-success mt-2 gap-1" data-fila-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar planilla</button>
+</div>
+{% elif b.vista %}
+<div class="table-card"><table class="table table-sm">
+  <thead><tr><th>N°</th><th class="text-right">Monto</th><th>Presentada</th><th>Estado al corte</th></tr></thead>
+  <tbody>{% for p in b.vista %}<tr><td>{{ p.o.numero }}</td><td class="text-right tabular-nums">{{ p.o.monto|dinero }}</td><td class="tabular-nums">{{ p.o.presentada|date:"d/m/Y" }}</td>
+    <td><span class="badge badge-sm badge-soft gap-1 {% if p.estado == 'pagada' %}badge-success{% elif p.estado == 'aprobada' %}badge-info{% else %}badge-warning{% endif %}">{% if p.estado == 'presentada' %}{% include "components/icon.html" with name="clock" cls="size-3" %}{% else %}{% include "components/icon.html" with name="check" cls="size-3" %}{% endif %} {{ p.estado_texto }}</span></td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="text-sm text-base-content/60">Sin planillas hasta la fecha de corte.</p>{% endif %}

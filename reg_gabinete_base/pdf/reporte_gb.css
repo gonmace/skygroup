@@ -1,0 +1,14 @@
+/* Propio del informe semanal (sobre las hojas de Construcción y Supervisión Campo). */
+.curva-s { width: 100%; }
+.tabla-avance { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
+.tabla-avance th, .tabla-avance td { border-bottom: .5pt solid #d8d8d8; padding: 2.5pt 3pt; vertical-align: top; text-align: left; }
+.tabla-avance thead th { background: var(--pdf-color); color: var(--pdf-tinta); }
+.tabla-avance .num { text-align: right; white-space: nowrap; }
+.tabla-avance .grupo td { font-weight: bold; background: #f1f1f1; }
+.tabla-avance .total td { font-weight: bold; border-top: 1pt solid #666666; }
+.marca { display: inline-block; padding: 0 3pt; border-radius: 6pt; font-size: 6.5pt; border: .5pt solid; }
+.marca-ok { color: #166534; background: #dcfce7; }
+.marca-parcial { color: #854d0e; background: #fef9c3; }
+.marca-vacio { color: #991b1b; background: #fee2e2; }
+.nota-metodo { font-size: 6.5pt; color: #666666; }
+.firma-img { width: 160pt; }

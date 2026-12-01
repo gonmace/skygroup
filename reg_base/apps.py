@@ -23,6 +23,9 @@ class RegBaseConfig(AppConfig):
             'reg.txtss.ver': ('Ver los registros TX/TSS', lector, {'admin_lectura': True}),
             'reg.construccion.ver': ('Ver los registros de Construcción', lector, {'admin_lectura': True}),
             'reg.construccion_base.ver': ('Ver los registros de Supervisión Campo', lector, {'admin_lectura': True}),
+            'reg.gabinete_base.ver': ('Ver los informes de Supervisión Gabinete', lector, {'admin_lectura': True}),
+            'reg.gabinete_base.linea_base': ('Habilitar proyectos, editar la línea base y aprobar cambios (Supervisión Gabinete)',
+                                             {R.COORDINADOR}),
             # Alcance de datos: qué registros ve cada rol (si no tiene ninguno, solo los propios).
             'reg.alcance.todo': ('Ver los registros de toda la empresa', {R.COORDINADOR, R.OBSERVADOR}, {'empresa': True}),
             'reg.alcance.contratista': ('Ver los registros de su contratista', {R.COORDINADOR}),
@@ -31,7 +34,6 @@ class RegBaseConfig(AppConfig):
             'reg.cambiar_responsable': ('Cambiar el responsable de un registro', {R.COORDINADOR}),
             'reg.concluir': ('Concluir registros', {R.COORDINADOR, R.MIEMBRO}),
             'reg.reabrir': ('Reabrir registros concluidos', {R.COORDINADOR}),
-            'reg.items_obra': ('Definir los ítems de obra', {R.COORDINADOR}),
             'reg.config.manage': ('Configurar el módulo Registros (solo superusuario)', set(), {'empresa': True}),
         })
         registrar_item('reg', 'Resumen', 'reg_base:inicio', 'chart', orden=5, exacto=True)

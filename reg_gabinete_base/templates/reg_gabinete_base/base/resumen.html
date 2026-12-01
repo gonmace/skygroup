@@ -1,0 +1,47 @@
+{% extends "shell.html" %}
+{% load gabinete %}
+{% block page_title %}Resumen de la línea base{% endblock %}
+{% block wrap_max %}max-w-7xl{% endblock %}
+{% block content_main %}
+{% include "reg_gabinete_base/base/_cabecera.html" %}
+<div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="dato-tile dato-tile-fuerte"><p class="text-xs text-base-content/60">Presupuesto del contrato</p><p class="text-xl font-semibold tabular-nums">{{ pg.moneda }} {{ pg.presupuesto|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Suma de ítems ({{ n_items }})</p><p class="text-xl font-semibold tabular-nums">{{ total_items|dinero }}</p>{% if diferencia %}<p class="mt-1"><span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Diferencia {{ diferencia|dinero }}</span></p>{% endif %}</div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Plazo</p><p class="text-xl font-semibold tabular-nums">{{ pg.plazo_dias }} días</p><p class="text-xs text-base-content/60 tabular-nums">{{ pg.fecha_inicio|date:"d/m/Y" }} – {{ pg.fecha_fin|date:"d/m/Y" }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Hitos</p><p class="text-xl font-semibold tabular-nums">{{ n_hitos }}</p></div>
+</div>
+
+{% if curva_svg %}<section class="card mb-4 bg-base-100"><div class="card-body gap-2"><h2 class="card-title text-base">Curva S programada{% if editable and revision %} (borrador de la revisión){% endif %}</h2><div class="overflow-x-auto">{{ curva_svg|safe }}</div></div></section>{% endif %}
+
+{% if editable %}
+<section class="card mb-4 bg-base-100"><div class="card-body gap-3">
+  <h2 class="card-title text-base">{% if revision %}Confirmar una versión nueva{% else %}Confirmar la línea base{% endif %}</h2>
+  {% if por_aplicar %}<ul class="text-sm">{% for c in por_aplicar %}<li><strong>{{ c.codigo }}</strong> {{ c.get_tipo_display }} · {{ pg.moneda }} {{ c.monto|dinero }} · {{ c.dias }} días · aprobada el {{ c.fecha_resolucion|date:"d/m/Y" }}: {{ c.descripcion|truncatechars:140 }}</li>{% endfor %}</ul>
+  <p class="text-sm text-base-content/70">Antes de confirmar, refleja estos cambios en «Valores del contrato» (presupuesto y plazo), los ítems, el cronograma y los hitos.</p>{% endif %}
+  {% if errores %}<ul class="space-y-1">{% for e in errores %}<li class="flex items-start gap-2 text-sm text-error">{% include "components/icon.html" with name="alert-triangle" cls="size-4 shrink-0" %}<span>{{ e }}</span></li>{% endfor %}</ul>
+  {% else %}
+  <form method="post" action="{% url 'reg_gabinete_base:confirmar' pg.pk %}" class="space-y-3" data-confirmar="{% if diferencia %}La suma de los ítems difiere del presupuesto del contrato en {{ diferencia|dinero }}. {% endif %}La línea base quedará congelada: solo cambiará con una orden de cambio aprobada.">{% csrf_token %}
+    {% if diferencia %}<input type="hidden" name="aceptar_diferencia" value="1">{% endif %}
+    {% if revision %}<div class="grid gap-3 sm:grid-cols-[1fr_auto]">
+      <div><label class="mb-1 block text-sm font-medium" for="gb-motivo">Motivo de la versión</label><input id="gb-motivo" name="motivo" maxlength="300" required class="input w-full" placeholder="Ej.: OC-01, ampliación de plazo y volúmenes adicionales"></div>
+      <div><label class="mb-1 block text-sm font-medium" for="gb-desde">Rige desde</label><input id="gb-desde" type="date" name="vigente_desde" required value="{{ hoy|date:'Y-m-d' }}" class="input"></div>
+    </div>{% endif %}
+    <div class="flex justify-end"><button class="btn btn-primary gap-1">{% include "components/icon.html" with name="lock" cls="size-4" %} {% if revision %}Confirmar versión{% else %}Confirmar y habilitar{% endif %}</button></div>
+  </form>
+  {% endif %}
+  {% if not revision %}<form method="post" action="{% url 'reg_gabinete_base:descartar' pg.pk %}" data-confirmar="¿Descartar esta habilitación? Se borran los ítems e hitos cargados.">{% csrf_token %}<button class="btn btn-sm btn-error gap-1">{% include "components/icon.html" with name="trash" cls="size-4" %} Descartar habilitación</button></form>{% endif %}
+</div></section>
+{% endif %}
+
+{% if versiones %}
+<div class="table-card"><table class="table">
+  <thead><tr><th>Versión</th><th>Rige desde</th><th>Motivo</th><th>Cambios</th><th class="text-right">Presupuesto</th><th class="text-right">Plazo (días)</th><th>Confirmada por</th></tr></thead>
+  <tbody>{% for v in versiones %}
+    <tr><td class="tabular-nums">{{ v.version }}</td><td class="tabular-nums">{{ v.vigente_desde|date:"d/m/Y" }}</td><td>{{ v.motivo }}</td>
+      <td>{% for c in v.cambios.all %}<span class="badge badge-ghost badge-sm">{{ c.codigo }}</span> {% empty %}—{% endfor %}</td>
+      <td class="text-right tabular-nums">{{ v.datos.presupuesto|dinero }}</td><td class="text-right tabular-nums">{{ v.datos.plazo_dias }}</td>
+      <td class="text-sm">{{ v.creado_por.get_full_name|default:v.creado_por.email|default:"—" }}<span class="block text-xs text-base-content/60">{{ v.creado|date:"d/m/Y H:i" }}</span></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

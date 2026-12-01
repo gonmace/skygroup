@@ -1,0 +1,20 @@
+{% load gabinete %}
+{% if b.por_aplicar and b.pg %}<p class="flex flex-wrap items-center gap-2 text-sm">{% include "components/icon.html" with name="alert-triangle" cls="size-5 text-warning" %}<span>Hay {{ b.por_aplicar }} cambio{{ b.por_aplicar|pluralize }} aprobado{{ b.por_aplicar|pluralize }} que la línea base todavía no recoge.</span>{% if b.aprueba %}<a class="btn btn-sm gap-1" href="{% url 'reg_gabinete_base:linea_base' b.pg.pk %}">{% include "components/icon.html" with name="calendar" cls="size-4" %} Revisar línea base</a>{% endif %}</p>{% endif %}
+{% if puede_escribir %}
+  {% if b.bloqueadas %}<ul class="space-y-2">{% for o in b.bloqueadas %}
+    <li class="reg-fila"><div class="min-w-0 flex-1 text-sm"><p><strong>{{ o.codigo }}</strong> · {{ o.get_tipo_display }} · {{ o.monto|dinero }} · {{ o.dias }} días</p><p class="break-words">{{ o.descripcion }}</p></div>
+      <span class="badge badge-ghost badge-sm gap-1">{% include "components/icon.html" with name="lock" cls="size-3" %} {{ o.get_estado_display }}{% if o.linea_base %} · en línea base v{{ o.linea_base.version }}{% endif %}</span></li>
+  {% endfor %}</ul>{% endif %}
+  <div data-filas class="space-y-2">
+    <div data-filas-lista class="space-y-2">{% for f in b.filas %}{% include "reg_gabinete_base/widgets/_fila_cambio.html" %}{% endfor %}</div>
+    <div data-filas-eliminados data-prefijo="{{ b.prefijo }}__eliminar"></div>
+    <template data-filas-plantilla>{% include "reg_gabinete_base/widgets/_fila_cambio.html" with f=b.fila_nueva %}</template>
+    <button type="button" class="btn btn-sm btn-success gap-1" data-fila-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar cambio o reclamo</button>
+    {% if not b.aprueba %}<p class="text-xs text-base-content/60">Aprobar o rechazar un cambio lo hace quien tiene el permiso de línea base.</p>{% endif %}
+  </div>
+{% elif b.vista %}
+<div class="table-card"><table class="table table-sm">
+  <thead><tr><th>Cód.</th><th>Tipo</th><th>Descripción</th><th class="text-right">Monto</th><th class="text-right">Días</th><th>Estado al corte</th></tr></thead>
+  <tbody>{% for c in b.vista %}<tr><td>{{ c.o.codigo }}</td><td>{{ c.o.get_tipo_display }}</td><td>{{ c.o.descripcion }}</td><td class="text-right tabular-nums">{{ c.o.monto|dinero }}</td><td class="text-right tabular-nums">{{ c.o.dias }}</td><td>{{ c.estado.label }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="text-sm text-base-content/60">Sin cambios ni reclamos hasta la fecha de corte.</p>{% endif %}

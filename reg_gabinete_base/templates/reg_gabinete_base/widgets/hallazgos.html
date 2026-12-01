@@ -1,0 +1,19 @@
+<div class="flex flex-wrap gap-2">
+  <span class="dato-resumen">Nuevos en el período <strong class="tabular-nums">{{ b.resumen.nuevos }}</strong></span>
+  <span class="dato-resumen">Cerrados en el período <strong class="tabular-nums">{{ b.resumen.cerrados }}</strong></span>
+  <span class="dato-resumen">Pendientes al corte <strong class="tabular-nums">{{ b.resumen.pendientes }}</strong></span>
+  <span class="dato-resumen">Vencidos <strong class="tabular-nums">{{ b.resumen.vencidos }}</strong></span>
+  {% for s in b.resumen.severidades %}<span class="dato-resumen">Pendientes de severidad {{ s.nombre|lower }} <strong class="tabular-nums">{{ s.n }}</strong></span>{% endfor %}
+</div>
+{% if b.resumen.lista %}
+<div class="table-card"><table class="table table-sm">
+  <thead><tr><th>Cód.</th><th>Observación</th><th>Tipo</th><th>Severidad</th><th>Plazo</th><th>Estado al corte</th></tr></thead>
+  <tbody>{% for h in b.resumen.lista %}
+    <tr class="fila-estado {% if h.cerrado_al_corte %}fila-estado-ok{% elif h.vencido_al_corte %}fila-estado-vacio{% else %}fila-estado-parcial{% endif %}">
+      <td class="whitespace-nowrap"><a class="link font-semibold tabular-nums" href="{% url 'reg_construccion_base:hallazgo_detalle' h.pk %}" target="_blank" rel="noopener">{{ h.codigo }}</a></td>
+      <td>{{ h.descripcion|truncatechars:160 }}</td><td>{{ h.get_tipo_display }}</td><td>{{ h.get_severidad_display }}</td>
+      <td class="tabular-nums">{{ h.plazo|date:"d/m/Y"|default:"—" }}</td>
+      <td>{% if h.cerrado_al_corte %}<span class="badge badge-success badge-soft badge-sm gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Cerrado</span>{% elif h.vencido_al_corte %}<span class="badge badge-error badge-soft badge-sm gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Vencido</span>{% else %}<span class="badge badge-warning badge-soft badge-sm gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Pendiente</span>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<p class="text-sm text-base-content/60">Sin hallazgos de campo pendientes ni del período.</p>{% endif %}

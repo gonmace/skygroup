@@ -1,0 +1,19 @@
+{# Cabecera del asistente de línea base. Contexto: pg, paso, pasos_base, editable, revision. #}
+<div class="mb-4 flex flex-wrap items-start gap-3">
+  <div class="min-w-0 flex-1">
+    <a href="{% url 'reg_gabinete_base:proyectos' %}" class="btn btn-ghost btn-sm -ml-3 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Proyectos</a>
+    <h1 class="mt-1 text-2xl font-semibold">{% if pg %}{{ pg.proyecto.nombre }}{% else %}Habilitar un {{ termino_proyecto|lower }}{% endif %}</h1>
+    <p class="text-sm text-base-content/70">Línea base de Supervisión Gabinete: contra ella se mide el avance de cada informe semanal.</p>
+  </div>
+  {% if pg %}{% if pg.habilitado %}<span class="badge badge-success badge-soft gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Habilitado</span>{% else %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Sin confirmar</span>{% endif %}{% endif %}
+</div>
+{% if pg %}
+<nav class="segmentado mb-4" aria-label="Pasos de la línea base">
+  {% for clave, nombre in pasos_base %}
+  <a href="{% if clave == 'valores' %}{% url 'reg_gabinete_base:valores' pg.pk %}{% elif clave == 'items' %}{% url 'reg_gabinete_base:items' pg.pk %}{% elif clave == 'cronograma' %}{% url 'reg_gabinete_base:cronograma' pg.pk %}{% elif clave == 'hitos' %}{% url 'reg_gabinete_base:hitos' pg.pk %}{% else %}{% url 'reg_gabinete_base:linea_base' pg.pk %}{% endif %}"{% if paso == clave %} aria-current="page"{% endif %}>{{ forloop.counter }}. {{ nombre }}</a>
+  {% endfor %}
+</nav>
+{% if pg.habilitado %}
+<p class="mb-4 flex items-start gap-2 text-sm text-base-content/70">{% include "components/icon.html" with name="info" cls="size-5 shrink-0" %}<span>{% if editable %}Estás revisando la línea base por un cambio aprobado. Los informes siguen midiendo contra la versión confirmada hasta que confirmes una nueva en «Resumen».{% else %}La línea base está confirmada. Solo se modifica cuando hay una orden de cambio aprobada y sin aplicar (capítulo «Cambios y reclamos» del informe).{% endif %}</span></p>
+{% endif %}
+{% endif %}

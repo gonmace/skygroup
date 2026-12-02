@@ -2,7 +2,7 @@
 {% load interfaz %}
 {% block page_title %}Cargos y permisos{% endblock %}
 {% block content_main %}
-{% encabezado titulo="Cargos y permisos" descripcion="Cada cargo de la empresa (por ejemplo «ITO» o «Supervisor») tiene un nivel de acceso que fija sus permisos por defecto: Coordinador, Ejecutor, Especialista u Observador. Puedes crear cargos y ajustar sus permisos." %}
+{% encabezado titulo="Cargos y permisos" descripcion="Cada cargo de la empresa (por ejemplo «ITO» o «Supervisor») tiene un nivel de acceso que fija sus permisos por defecto: Coordinador, Ejecutor, Especialista u Observador. Aquí creas los cargos; sus permisos se ajustan en cada módulo (Permisos) y los generales en la pestaña «Permisos generales»." pestanas=pestanas %}
   {% include "panel/_ayuda_raci.html" with id="raci-cargos" %}
   <a href="{% url 'panel:rol_nuevo' %}" class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo cargo</a>
 {% endencabezado %}
@@ -17,7 +17,6 @@
         <td>{{ r.membresias.all|length }}</td>
         <td>{% if r.activo %}<span class="badge badge-success badge-sm">Activo</span>{% else %}<span class="badge badge-ghost badge-sm">Inactivo</span>{% endif %}</td>
         <td class="text-right whitespace-nowrap">
-          <a class="btn-icono icono-ver" title="Permisos" aria-label="Permisos" href="{% url 'panel:rol_matriz' r.pk %}">{% include "components/icon.html" with name="shield" cls="size-5" %}</a>
           <a class="btn-icono icono-editar" title="Editar" aria-label="Editar" href="{% url 'panel:rol_editar' r.pk %}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
           <a class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar" href="{% url 'panel:rol_eliminar' r.pk %}">{% include "components/icon.html" with name="trash" cls="size-5" %}</a>
         </td>

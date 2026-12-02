@@ -27,7 +27,7 @@ from cuentas import capacidades
 from cuentas.capacidades import requiere_capacidad
 from cuentas import correos
 from cuentas.models import (CorreoBloqueado, CorreoConfig, CredencialesEmpresa, DominioPermitido, Membresia, NextcloudConfig, RolEmpresa,
-                            RolPermiso, User)
+                            User)
 from cuentas.services import agregar_miembro, sembrar_roles
 from empresas.models import Contratista, Empresa, Sede
 from proyectos import campos, estados
@@ -805,7 +805,8 @@ def nextcloud_probar(request):
 @requiere_capacidad('cuentas.roles.manage')
 def roles(request):
     lista = request.empresa.roles.all().prefetch_related('membresias')
-    return render(request, 'panel/roles.html', {'lista': lista})
+    from .permisos import pestanas_permisos
+    return render(request, 'panel/roles.html', {'lista': lista, 'pestanas': pestanas_permisos(request, 'general', 'principal')})
 
 
 @empresa_requerida
@@ -816,7 +817,7 @@ def rol_editar(request, pk=None):
     if request.method == 'POST' and form.is_valid():
         rol = form.save()
         messages.success(request, f'Cargo «{rol.nombre}» guardado.')
-        return redirect('panel:rol_matriz', pk=rol.pk)
+        return redirect('panel:roles')
     return render(request, 'panel/rol_form.html', {'form': form, 'obj': rol})
 
 
@@ -854,41 +855,11 @@ def rol_eliminar(request, pk):
         'obj': rol, 'n_miembros': n_miembros, 'en_uso': en_uso, 'destinos': destinos})
 
 
-def _modulos_visibles_matriz(empresa):
-    """Módulos cuyas capacidades muestra (y por tanto puede guardar) la matriz de la empresa."""
-    return set(empresa.modulos or []) | {'cuentas', 'empresas', 'proyectos', 'mje_mensajes'}
-
-
 @empresa_requerida
 @requiere_capacidad('cuentas.roles.manage')
-@transaction.atomic
 def rol_matriz(request, pk):
-    """Tablero de capacidades de un rol: solo se guardan las DIFERENCIAS con el default.
-
-    Solo se tocan las capacidades de los módulos visibles: las de un módulo desactivado no llegan en el
-    POST y conservan sus excepciones guardadas (si no, al reactivarlo el rol quedaría sin permisos)."""
-    rol = get_object_or_404(RolEmpresa, pk=pk, empresa=request.empresa)
-    todas = capacidades.todas()
-    modulos_activos = _modulos_visibles_matriz(request.empresa)
-    if request.method == 'POST':
-        visibles = {clave: cap for clave, cap in todas.items() if cap.modulo in modulos_activos}
-        marcadas = set(request.POST.getlist('cap')) & set(visibles)
-        rol.permisos.filter(capacidad__in=visibles).delete()
-        RolPermiso.objects.bulk_create([
-            RolPermiso(rol_empresa=rol, capacidad=clave, habilitado=(clave in marcadas))
-            for clave, cap in visibles.items()
-            if (clave in marcadas) != (rol.rol_base in cap.roles_default)
-        ])
-        capacidades.invalidar_rol(rol.pk)
-        messages.success(request, 'Permisos guardados.')
-        return redirect('panel:roles')
-    efectivas = capacidades._conjunto_rol(rol)
-    grupos = [
-        {'modulo': modulo, 'caps': [{'clave': c.clave, 'etiqueta': c.etiqueta, 'activa': c.clave in efectivas,
-                                     'por_defecto': rol.rol_base in c.roles_default} for c in caps]}
-        for modulo, caps in capacidades.agrupadas_por_modulo().items() if modulo in modulos_activos
-    ]
-    return render(request, 'panel/rol_matriz.html', {'rol': rol, 'grupos': grupos})
+    """URL de siempre de los permisos de un cargo: ahora se editan por módulo (`panel/permisos.py`)."""
+    return redirect('panel:permisos_general')
 
 
 # ── Contratistas (organizaciones dentro de la empresa) ────────────────────────

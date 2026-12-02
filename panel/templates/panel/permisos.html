@@ -1,0 +1,36 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block wrap_max %}max-w-none{% endblock %}
+{% block content_main %}
+{% encabezado titulo=titulo descripcion="Qué puede hacer cada cargo en esta parte de la plataforma. Las casillas marcadas son los permisos efectivos; las que difieren del nivel de acceso del cargo se resaltan." pestanas=pestanas %}{% endencabezado %}
+{% if not roles %}
+<div class="table-card py-10 text-center text-base-content/60">La empresa aún no tiene cargos activos.</div>
+{% else %}
+<form method="post">{% csrf_token %}
+  <div class="table-card overflow-x-auto">
+    <table class="table">
+      <thead><tr>
+        <th class="min-w-64">Permiso</th>
+        {% for r in roles %}<th class="text-center"><span class="badge badge-rol-{{ r.jerarquia }} whitespace-nowrap">{{ r.nombre }}</span></th>{% endfor %}
+      </tr></thead>
+      <tbody>
+      {% for f in filas %}
+        {% if varios_modulos %}{% ifchanged f.cap.modulo %}<tr><td colspan="{{ roles|length|add:1 }}" class="bg-base-200/60 text-xs font-semibold uppercase tracking-wide text-base-content/60">{{ f.cap.modulo }}</td></tr>{% endifchanged %}{% endif %}
+        <tr class="hover">
+          <td><div class="text-sm">{{ f.cap.etiqueta }}</div><code class="text-xs text-base-content/50">{{ f.cap.clave }}</code></td>
+          {% for c in f.celdas %}
+          <td class="text-center {% if c.activa != c.por_defecto %}bg-warning/15{% endif %}">
+            <input type="checkbox" name="cap" value="{{ c.rol.pk }}:{{ f.cap.clave }}" class="checkbox checkbox-sm" {% if c.activa %}checked{% endif %}
+                   aria-label="{{ c.rol.nombre }}: {{ f.cap.etiqueta }}">
+          </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="mt-4 flex justify-end"><button type="submit" class="btn btn-primary">Guardar permisos</button></div>
+</form>
+{% endif %}
+{% endblock %}

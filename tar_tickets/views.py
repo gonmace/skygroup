@@ -759,8 +759,9 @@ def participantes(request):
             m.es_excepcion = m.participa != activo
             m.asigna_excepcion = m.participa and not m.user.is_superuser and m.asigna != asignacion.cargo_asigna(rol)
         grupos.append({'rol': rol, 'participa': activo, 'asigna': asigna, 'personas': personas})
+    from panel.permisos import pestanas_permisos
     return render(request, 'tar_tickets/participantes.html', {
-        'grupos': grupos, 'total': len(miembros), 'dentro': sum(m.participa for m in miembros),
+        'pestanas': pestanas_permisos(request, 'tar', 'principal'), 'grupos': grupos, 'total': len(miembros), 'dentro': sum(m.participa for m in miembros),
     })
 
 

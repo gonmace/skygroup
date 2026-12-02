@@ -42,7 +42,11 @@ class RegBaseConfig(AppConfig):
                        condicion=activo('txtss'))
         registrar_item('reg', 'Construcción', 'reg_construccion:lista', 'building',
                        capacidad='reg.construccion.ver', orden=12, condicion=activo('construccion'))
-        registrar_item('reg', 'Participantes', 'reg_base:participantes', 'users', orden=80, solo_admin=True, seccion='Gestión')
+        registrar_item('reg', 'Participantes', 'reg_base:participantes', 'users', orden=80, solo_admin=True, seccion='Gestión',
+                       activo_en=('panel:permisos_reg',))    # «Permisos» es su pestaña hermana
+        from cuentas.participacion import sin_participantes
+        registrar_item('reg', 'Permisos', 'panel:permisos_reg', 'shield', capacidad='cuentas.roles.manage', orden=81,
+                       seccion='Gestión', condicion=sin_participantes)
         # Una sola entrada con pestañas (Tipos de registro · Pasos · Plantillas · Tipos de proyecto, que enlaza a Proyectos); todas bajo /registros/config/.
         registrar_item('reg', 'Configuración', 'reg_base:tipos', 'settings', capacidad='reg.config.manage', orden=90,
                        solo_superusuario=True, activo_en=('reg_base:config', 'reg_actividades:pasos_config', 'reg_actividades:plantillas'))

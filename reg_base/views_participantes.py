@@ -53,8 +53,9 @@ def participantes(request):
             m.coordina_excepcion = m.participa and not m.user.is_superuser and m.coordina != coordina_cargo
         grupos.append({'rol': rol, 'participa': activo, 'coordina': activo and coordina_cargo,
                        'es_coordinador': participacion.es_coordinador(rol), 'personas': personas})
+    from panel.permisos import pestanas_permisos
     return render(request, 'reg_base/participantes.html', {
-        'grupos': grupos, 'total': len(miembros), 'dentro': sum(m.participa for m in miembros),
+        'pestanas': pestanas_permisos(request, 'reg', 'principal'), 'grupos': grupos, 'total': len(miembros), 'dentro': sum(m.participa for m in miembros),
     })
 
 

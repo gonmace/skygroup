@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import permisos, views
 
 app_name = 'panel'
 
@@ -56,4 +56,9 @@ urlpatterns = [
     path('config/roles/<int:pk>/', views.rol_editar, name='rol_editar'),
     path('config/roles/<int:pk>/eliminar/', views.rol_eliminar, name='rol_eliminar'),
     path('config/roles/<int:pk>/permisos/', views.rol_matriz, name='rol_matriz'),
+    path('config/permisos/', permisos.permisos, {'alcance': 'general'}, name='permisos_general'),
+    path('config/permisos/tareas/', permisos.permisos, {'alcance': 'tar'}, name='permisos_tar'),
+    path('config/permisos/registros/', permisos.permisos, {'alcance': 'reg'}, name='permisos_reg'),
+    path('config/permisos/asistencia/', permisos.permisos, {'alcance': 'jor'}, name='permisos_jor'),
+    path('config/permisos/apu/', permisos.permisos, {'alcance': 'apu'}, name='permisos_apu'),
 ]

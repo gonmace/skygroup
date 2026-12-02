@@ -59,3 +59,4 @@ class JorDiarioConfig(AppConfig):
         registrar_item('jor', 'Configuración', 'jor_empleados:config', 'settings',
                        capacidad=('jor.config.manage', 'jor.etiquetas.manage'), orden=90, seccion='Ajustes',
                        activo_en=('jor_actividades:categorias', 'jor_actividades:etiquetas'))
+        registrar_item('jor', 'Permisos', 'panel:permisos_jor', 'shield', capacidad='cuentas.roles.manage', orden=91, seccion='Ajustes')

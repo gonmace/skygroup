@@ -2,7 +2,7 @@
 {% load interfaz %}
 {% block page_title %}Participantes en Registros{% endblock %}
 {% block content_main %}
-{% encabezado titulo="Participantes en Registros" descripcion="Elige quién participa en Registros en la empresa. Quien no participa no ve el módulo ni se le puede poner como responsable; sus registros anteriores se conservan. El cargo marca la regla y puedes hacer excepciones por persona." %}{% endencabezado %}
+{% encabezado titulo="Participantes en Registros" descripcion="Elige quién participa en Registros en la empresa. Quien no participa no ve el módulo ni se le puede poner como responsable; sus registros anteriores se conservan. El cargo marca la regla y puedes hacer excepciones por persona." pestanas=pestanas %}{% endencabezado %}
 <p class="mb-3 text-sm text-base-content/70"><strong>Coordina</strong> da, solo en Registros, lo que hace un Coordinador: ver todos los registros, activarlos, cambiar el responsable, concluir y reabrir, y habilitar la línea base de Gabinete. No cambia su cargo ni sus permisos en otros módulos. Quien pertenece a un contratista solo alcanza los registros de ese contratista.</p>
 <div id="participantes" data-refrescar="participantes">
   <p class="mb-3 text-sm"><strong class="text-lg">{{ dentro }}</strong> de {{ total }} persona{{ total|pluralize }} participa{{ dentro|pluralize:"n" }}</p>

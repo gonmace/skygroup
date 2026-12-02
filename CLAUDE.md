@@ -168,6 +168,15 @@ lista nueva de personas o cargos del módulo.
 permisos de nivel Coordinador sin cambiar el cargo. Quien tiene contratista no recibe las de ámbito empresa. A un cargo de
 nivel Coordinador no se le puede apagar ahí.
 
+## Cargos y permisos: los cargos en Config, los permisos en cada módulo
+**Cargos** (crear, editar, eliminar, nivel) siguen en Inicio → Personas y accesos → Cargos y permisos. Los **permisos** ya no se
+editan por cargo con todos los módulos juntos: cada módulo tiene su matriz «capacidades × cargos» (`panel/permisos.py`, plantilla
+`panel/permisos.html`; solo se guardan las diferencias con el nivel del cargo, `RolPermiso`). Dónde está: Tareas y Registros →
+pestaña **Permisos** junto a Participantes (quien gestiona cargos sin ser administrador la ve como entrada propia,
+`cuentas.participacion.sin_participantes`); Asistencia y APU → entrada **Permisos** en Ajustes; lo general (Proyectos,
+cuentas, empresas, Mensajería) → pestaña **Permisos generales** junto a Cargos. Un módulo nuevo con capacidades suma su URL
+`permisos_<módulo>` en `panel/urls.py` y su entrada o pestaña. `/config/roles/<id>/permisos/` redirige a los generales.
+
 ## Construcción: tabla de ítems y avance (`tabla_avance_widget`)
 La estructura (plantilla, ítems, incidencias) la define **solo el administrador de sistema de la empresa o el
 superusuario**, con el botón «Editar ítems» del paso; el resto ve la tabla fija y carga el % actual

@@ -15,3 +15,4 @@ class ApuGeneradorConfig(AppConfig):
                        solo_admin=True, seccion='Gestión')
         registrar_item('apu', 'Plantillas', 'apu_generador:plantillas', 'layers', solo_superusuario=True, orden=75)
         registrar_item('apu', 'Consumo IA', 'apu_generador:consumo_ia', 'chart', solo_superusuario=True, orden=80)
+        registrar_item('apu', 'Permisos', 'panel:permisos_apu', 'shield', capacidad='cuentas.roles.manage', orden=72, seccion='Ajustes')

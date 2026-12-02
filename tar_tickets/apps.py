@@ -45,5 +45,9 @@ class TarTicketsConfig(AppConfig):
         registrar_item('tar', 'Resumen', 'tar_tickets:dashboard', 'chart', capacidad='tar.dashboard.view', orden=30)
         registrar_item('tar', 'Tipos de actividad', 'tar_tickets:etiquetas', 'palette',
                        capacidad='tar.etiquetas.manage', orden=60, seccion='Gestión')
-        registrar_item('tar', 'Participantes', 'tar_tickets:participantes', 'users', orden=70, solo_admin=True, seccion='Gestión')
+        registrar_item('tar', 'Participantes', 'tar_tickets:participantes', 'users', orden=70, solo_admin=True, seccion='Gestión',
+                       activo_en=('panel:permisos_tar',))    # «Permisos» es su pestaña hermana
+        from cuentas.participacion import sin_participantes
+        registrar_item('tar', 'Permisos', 'panel:permisos_tar', 'shield', capacidad='cuentas.roles.manage', orden=71,
+                       seccion='Gestión', condicion=sin_participantes)
         registrar_item('tar', 'Ayuda', 'tar_tickets:ayuda', 'help', orden=90, seccion='Gestión')

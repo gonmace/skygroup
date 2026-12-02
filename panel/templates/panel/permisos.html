@@ -12,7 +12,7 @@
     <table class="table">
       <thead><tr>
         <th class="min-w-64">Permiso</th>
-        {% for r in roles %}<th class="text-center"><span class="badge badge-rol-{{ r.jerarquia }} whitespace-nowrap">{{ r.nombre }}</span></th>{% endfor %}
+        {% for r in roles %}<th class="text-center"><span class="badge badge-outline badge-rol-{{ r.jerarquia }} whitespace-nowrap" title="{{ r.get_rol_base_display }}">{{ r.nombre }}</span></th>{% endfor %}
       </tr></thead>
       <tbody>
       {% for f in filas %}

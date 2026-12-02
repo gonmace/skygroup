@@ -183,7 +183,7 @@ def _items_config(request):
         n = cap('cuentas.usuarios.manage')
         candidatos.append(('Usuarios', 'panel:miembros', 'users', False, 'general', 'Personas y accesos', (), n))
     if tiene_capacidad(user, 'cuentas.roles.manage', empresa):
-        candidatos.append(('Cargos y permisos', 'panel:roles', 'shield', False, 'general', 'Personas y accesos', (), cap('cuentas.roles.manage')))
+        candidatos.append(('Cargos y permisos', 'panel:roles', 'shield', False, 'general', 'Personas y accesos', ('panel:permisos_general',), cap('cuentas.roles.manage')))
     if tiene_capacidad(user, 'cuentas.usuarios.manage', empresa):
         candidatos.append(('Alta por dominio', 'panel:acceso', 'lock', False, 'general', 'Personas y accesos', (), n))
     if tiene_capacidad(user, 'empresas.marca.manage', empresa):

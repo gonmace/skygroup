@@ -1,7 +1,7 @@
 {% extends "shell.html" %}
 {% block page_title %}Campos de {{ obj.termino_proyecto_plural|lower }}{% endblock %}
 {% block content_main %}
-<a href="{% url 'panel:empresas' %}" class="link text-sm">← Empresas</a>
+<a href="{% url 'panel:empresas' %}" class="link link-hover inline-flex items-center gap-1 text-sm">{% include "components/icon.html" with name="arrow-left" cls="size-4" %}Empresas</a>
 <p class="mb-4 mt-2 text-sm text-base-content/70">
   Elige qué campos usa <strong>{{ obj.nombre }}</strong> y cómo se llaman. Nombre, Fase y Estado se usan siempre.
   Apagar un campo no borra sus datos: solo deja de mostrarse en el formulario, la ficha, la lista y la importación.

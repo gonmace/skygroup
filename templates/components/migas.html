@@ -1,0 +1,15 @@
+{# Migas de pan (módulo › sección › pantalla). Las usa {% encabezado %} y, sola, {% migas %}. #}
+{% if migas|length > 1 %}
+<nav aria-label="Ruta de navegación" class="text-xs text-base-content/60">
+  <ol class="flex flex-wrap items-center gap-x-1 gap-y-0.5">
+    {% for m in migas %}
+    <li class="flex min-w-0 items-center gap-1">
+      {% if not forloop.first %}{% include "components/icon.html" with name="chevron-right" cls="size-3 shrink-0" %}{% endif %}
+      {% if m.url and not forloop.last %}<a href="{{ m.url }}" class="link link-hover truncate">{{ m.nombre }}</a>
+      {% elif forloop.last %}<span aria-current="page" class="truncate font-medium text-base-content/80">{{ m.nombre }}</span>
+      {% else %}<span class="truncate">{{ m.nombre }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</nav>
+{% endif %}

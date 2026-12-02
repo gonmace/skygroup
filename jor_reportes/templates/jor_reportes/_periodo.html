@@ -4,6 +4,7 @@
     {% for m in modos_enlaces %}<a href="{{ m.url }}" {% if m.activo %}aria-current="page"{% endif %}>{{ m.nombre }}</a>{% endfor %}
   </div>
   <input type="hidden" name="mode" value="{{ periodo.modo }}">
+  {% if sec %}<input type="hidden" name="sec" value="{{ sec }}">{% endif %}
   {% if periodo.modo == 'range' %}
     <input type="date" name="from" value="{{ periodo.desde|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" class="input input-bordered input-md sm:input-sm" data-autoenviar-select aria-label="Desde">
     <span class="text-sm text-base-content/50">a</span>

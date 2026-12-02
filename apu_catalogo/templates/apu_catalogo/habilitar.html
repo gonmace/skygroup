@@ -1,10 +1,12 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Habilitar proyecto · APU{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Habilitar un proyecto para APU" %}
 <div>
   <a href="{% url 'apu_catalogo:proyectos' %}" class="inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-base-content">{% include "components/icon.html" with name="chevron-left" cls="size-4" %} Proyectos con APU</a>
-  <h1 class="mt-1 text-2xl font-semibold">Habilitar un proyecto para APU</h1>
+  <h2 class="mt-1 text-2xl font-semibold">Habilitar un proyecto para APU</h2>
   <p class="mt-1 max-w-3xl text-sm text-base-content/60">Es el primer paso: elige el proyecto, el perfil de cálculo con el que se calculan todos sus APU y la región de sus precios. La IA usa la descripción que el proyecto ya tiene, tal cual.</p>
 </div>
 

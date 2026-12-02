@@ -635,10 +635,32 @@ def archivar(request, pk):
     if not sv.puede_archivar(request.user, ticket):
         raise PermissionDenied
     if sv.archivar(ticket, request.user):
-        messages.success(request, f'{ticket.clave} archivado.')
+        # extra_tags «deshacer:<url>»: shell.html pinta el botón «Deshacer» dentro del toast.
+        messages.success(request, f'{ticket.clave} archivado.',
+                         extra_tags='deshacer:' + reverse('tar_tickets:deshacer_archivar', args=[ticket.pk]))
     else:
         messages.error(request, 'Solo se archivan tickets Concluidos o Suspendidos/Cancelados.')
     return redirect('tar_tickets:tablero')
+
+
+DESHACER_ARCHIVAR_SEGUNDOS = 120
+
+
+@require_POST
+@acceso_tareas()
+def deshacer_archivar(request, pk):
+    """«Deshacer» del toast de archivar: lo puede usar quien pudo archivar (no exige `tar.tickets.unarchive`), pero solo
+    unos minutos después de archivar; pasado ese tiempo hay que desarchivar desde Archivados."""
+    ticket = _ticket(request, pk)
+    if not sv.puede_archivar(request.user, ticket):
+        raise PermissionDenied
+    reciente = ticket.archivado_en and (timezone.now() - ticket.archivado_en).total_seconds() <= DESHACER_ARCHIVAR_SEGUNDOS
+    if not reciente:
+        messages.error(request, f'{ticket.clave} ya no se puede restaurar desde aquí: busca el ticket en Archivados.')
+        return redirect('tar_tickets:tablero')
+    sv.desarchivar(ticket, request.user)
+    messages.success(request, f'{ticket.clave} volvió al tablero.')
+    return redirect('tar_tickets:detalle', pk=ticket.pk)
 
 
 @require_POST
@@ -672,6 +694,17 @@ def eliminar(request, pk):
 
 # ── Listados ──────────────────────────────────────────────────────────────────
 
+def _pestanas_tickets(request, activa):
+    """Pestañas de «Tickets» (una sola entrada del menú): Míos · Seguimiento (solo con `tar.chat.view_all`) · Archivados.
+    Cada pestaña conserva su URL de siempre."""
+    empresa = _empresa(request)
+    lista = [('mios', 'Míos', 'tar_tickets:mis_tickets')]
+    if tiene_capacidad(request.user, 'tar.chat.view_all', empresa):
+        lista.append(('seguimiento', 'Seguimiento', 'tar_tickets:seguimiento'))
+    lista.append(('archivados', 'Archivados', 'tar_tickets:archivados'))
+    return [{'nombre': n, 'url': reverse(u), 'activa': c == activa} for c, n, u in lista]
+
+
 @acceso_tareas()
 def archivados(request):
     empresa = _empresa(request)
@@ -680,6 +713,7 @@ def archivados(request):
     return render(request, 'tar_tickets/archivados.html', {
         'pagina': Paginator(qs, 30).get_page(request.GET.get('page')),
         'puede_desarchivar': tiene_capacidad(request.user, 'tar.tickets.unarchive', empresa),
+        'pestanas': _pestanas_tickets(request, 'archivados'),
     })
 
 
@@ -838,7 +872,8 @@ def mis_tickets(request):
         t.mi_en_progreso = _fmt_delta(mia.tiempo_en(E.EN_PROGRESO, ahora)) if mia else None
         t.viewer_es_ejecutor = es_director and any(
             a.user_id == user.id and a.tipo == Asignacion.Tipo.EJECUTOR for a in t.asignaciones.all())
-    return render(request, 'tar_tickets/mis_tickets.html', {'pagina': pagina, 'orden': orden})
+    return render(request, 'tar_tickets/mis_tickets.html', {'pagina': pagina, 'orden': orden,
+                                                            'pestanas': _pestanas_tickets(request, 'mios')})
 
 
 @acceso_tareas('tar.chat.view_all')
@@ -851,6 +886,7 @@ def seguimiento(request):
     ).prefetch_related('etiquetas').order_by('-actualizado')
     return render(request, 'tar_tickets/seguimiento.html', {
         'pagina': Paginator(qs, 25).get_page(request.GET.get('page')),
+        'pestanas': _pestanas_tickets(request, 'seguimiento'),
     })
 
 

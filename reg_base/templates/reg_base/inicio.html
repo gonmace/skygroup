@@ -1,11 +1,13 @@
 {% extends "shell.html" %}
-{% load static %}
+{% load static interfaz %}
 {% block page_title %}Registros{% endblock %}
 {% block extra_head %}{% if hay_mapa %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endif %}{% endblock %}
 {% block extra_scripts %}{% if hay_mapa %}<script src="{% static 'vendor/leaflet/leaflet.js' %}" defer></script>
 <script src="{% static 'js/proyectos-mapa.js' %}" defer></script>{% endif %}{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Resumen" %}
+{% pestanas pestanas %}
 <div class="flex flex-wrap items-end justify-between gap-3">
   <div>
     <h2 class="text-2xl font-semibold tracking-tight">Hola, {{ request.user.first_name|default:request.user.email }}</h2>

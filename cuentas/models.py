@@ -318,7 +318,7 @@ class UsuarioPermiso(models.Model):
 
 class NextcloudConfig(models.Model):
     """Inicio de sesión con Nextcloud (OAuth2) de UNA empresa: cada empresa usa su propio servidor y su propio
-    cliente OAuth. Se configura en Panel → Usuarios y accesos → Nextcloud."""
+    cliente OAuth. Se configura en Panel → Empresa → Nextcloud."""
 
     empresa = models.OneToOneField('empresas.Empresa', on_delete=models.CASCADE, related_name='nextcloud')
     activo = models.BooleanField('Activo', default=False)

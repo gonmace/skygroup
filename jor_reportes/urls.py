@@ -5,6 +5,7 @@ from . import views
 app_name = 'jor_reportes'
 
 urlpatterns = [
+    path('jornadas/reportes/', views.inicio, name='inicio'),
     path('jornadas/asistencia/', views.asistencia, name='asistencia'),
     path('jornadas/asistencia/excel/', views.asistencia_excel, name='asistencia_excel'),
     path('jornadas/estadisticas/', views.estadisticas, name='estadisticas'),

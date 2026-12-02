@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}{{ nombre_campo }}{% endblock %}
 {% block content_main %}
+{% encabezado titulo=nombre_campo %}{% endencabezado %}
 <div class="grid gap-4 md:grid-cols-2">
   <section class="table-card">
     <table class="table">

@@ -1,5 +1,2 @@
-{% if pestanas|length > 1 %}
-<div role="tablist" class="tabs tabs-box mb-4 w-fit">
-  {% for p in pestanas %}<a role="tab" class="tab {% if p.activa %}tab-active{% endif %}" href="{{ p.url }}">{{ p.nombre }}</a>{% endfor %}
-</div>
-{% endif %}
+{# Se conserva por compatibilidad: ahora usa el componente compartido components/pestanas.html #}
+{% include "components/pestanas.html" with margen=True %}

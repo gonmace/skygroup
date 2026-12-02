@@ -39,6 +39,32 @@ Al registrar una entrada nueva (`registrar_item`) basta con indicar su `capacida
 de ahí. Las entradas creadas a mano en `_items_config`, `construir_menu` y `_items_plataforma` deben pasar `nivel=` con
 `_nivel_item(...)`. Si un menú nuevo no sigue esta regla, el contorno no aparecerá.
 
+### Barra lateral: secciones, orden y buscador
+- **Secciones**: una entrada sin `seccion` va antes de todas las que la llevan; si va después, queda bajo el encabezado
+  anterior. Al registrar entradas de gestión (Participantes, Imágenes…) darles su `seccion` (p. ej. «Gestión»); el shell
+  pinta una línea simple cuando se vuelve a entradas sin sección.
+- **Orden**: la primera entrada visible es a la que lleva el selector de aplicaciones: debe ser la pantalla de trabajo
+  (Tareas abre en Tablero), no un resumen. Excepción: Registros abre en Resumen, porque ningún tipo de registro (TX/TSS, Construcción…) debe quedar como prioritario. Dentro de un mismo menú, **cada entrada con su propio icono**.
+- **Secciones en todos los módulos, en este orden**: pantallas de trabajo (sin título) → Consulta/Reportes → **Gestión** (operar
+  datos de la empresa) → **Ajustes** (configuración de la empresa) → Administración (superusuario, la pone el shell). Una
+  sección con una sola entrada pierde su título (`_sin_secciones_solas` en `panel/menu.py`).
+- **Varias entradas = una pantalla con pestañas**: cuando listas casi iguales (mismo objeto, otro filtro) ocupaban varias
+  entradas, se fusionan en una con `{% encabezado … pestanas=pestanas %}` o `{% pestanas pestanas %}`
+  (`templates/components/pestanas.html`; lista `[{nombre, url, activa}]`). La entrada apunta a la primera pestaña y las demás
+  rutas se registran con `activo_en`; las URLs de siempre se conservan. Ejemplo: Tareas → **Tickets** (Míos · Seguimiento ·
+  Archivados, `tar_tickets/views.py::_pestanas_tickets`). Otras ya hechas: Registros → **TX/TSS** (una pestaña por tipo de
+  proyecto), **Configuración** (Tipos de registro · Pasos · Plantillas · Tipos de proyecto, que enlaza a Proyectos → Tipos, la
+  única pantalla que los gestiona), Supervisión Gabinete → **Informes / Línea base**; Asistencia → **Reportes** (cada pestaña
+  exige su permiso; la entrada abre la primera visible); APU → **Catálogo** (Insumos · Categorías). Una pantalla larga se
+  **Eliminados / Borrados** (solo superusuario) son una pestaña de la misma lista (`?ver=eliminados`, `panel.views.pestanas_eliminados`
+  en Usuarios y Contratistas; `?ver=borrados` en TX/TSS), no un bloque al pie. Una pantalla larga se
+  divide en secciones con `.segmentado` y `?sec=` (Estadísticas de Asistencia) o `?panel=` (Resumen de Registros con 3+ paneles).
+- **Buscador Ctrl/⌘ K** (`#paleta` en `shell.html`, código en `shell.js`): lista las mismas entradas del menú de todos los
+  módulos que la persona puede abrir (`construir_menu()['paleta']`). No tiene lista propia: una entrada nueva aparece sola.
+- **Módulos siempre a la vista**: arriba de la barra lateral hay una fila de iconos (Inicio y cada módulo habilitado, con el activo
+  marcado) para cambiar de módulo con un clic; el selector de la cabecera se conserva. Sale de `apps_menu`: un módulo nuevo aparece solo.
+- El logo de la barra lateral lleva a Inicio; en el móvil el menú se cierra al tocar una entrada.
+
 ### Cabecera
 Bajo el nombre del usuario (arriba a la derecha) se muestra su **cargo** en la empresa activa (color de su nivel); si no
 tiene cargo, su papel de plataforma («Administrador» rosa). **Un superusuario siempre se identifica como «Superusuario»
@@ -100,7 +126,12 @@ insignias, segmentado), 12 px (campos, fichas, iconos), 16 px (tarjetas, tablas)
 - **Mensajes**: ver la sección siguiente (toast con superficie del 9 % del color del estado, contorno, ficha, título + detalle, acción
   opcional, cierre con icono y barra de tiempo que se pausa al pasar el cursor).
 - **Estructura de pantalla**: enlace de vuelta, título de 24 px + descripción corta + acciones (una principal), resumen en recuadros, luego
-  tablas o tarjetas.
+  tablas o tarjetas. Se abre con `{% load interfaz %}{% encabezado titulo="…" descripcion="…" %}acciones{% endencabezado %}`
+  (migas incluidas; `templates/components/encabezado.html`). Pantalla nueva = con el componente. Ya migrado: `panel` (sin Usuarios), `tar_tickets`
+  (menos detalle y resumen), `jor_*` (listas, ajustes y formularios; no Mi jornada, Resumen, Estadísticas, Equipo ni mapa) y las
+  pantallas simples de `reg_*` y `proyectos`. `apu_*` (migas; su título propio pasó a `h2`). Las pantallas densas de trabajo
+  (listas, Resumen de cada módulo, Usuarios, informes) llevan solo las migas con `{% migas titulo="…" %}`, para no quitarles altura.
+  Pendientes: Mi jornada, mapa y los pasos de un registro (pantallas de campo).
 - Dentro de un módulo (`[data-modulo]`) filete, anillos y campos toman el color del módulo; fuera de uno, gris/marca.
 Las clases viven en `theme/static_src/src/styles.css`; tras tocarlas, `cd theme/static_src && npm run build`.
 
@@ -182,8 +213,15 @@ página, `alert()` ni `confirm()` del navegador:
 - Los errores de validación de un formulario junto a su campo (`templates/components/campos.html`) siguen en línea,
   porque señalan qué campo corregir; el resumen del resultado (guardado, falló) sí va en toast.
 
-Pendientes de migrar (aún usan banner): `reg_construccion/detalle.html`, `reg_actividades/paso.html`, `jor_diario/inicio.html`, `panel/correo.html`,
-`panel/almacenamiento.html`, `panel/nextcloud.html`, `panel/credenciales.html`. Al tocar una de esas pantallas, migrarla.
+**Qué va en toast y qué se queda en línea.** El toast es para el **resultado de una acción** (guardó, falló, se envió): es
+momentáneo. Se quedan **en línea** (alerta dentro de la página, con icono) los avisos que describen un **estado que sigue
+vigente** y que la persona necesita releer: bloqueos de un registro o paso (`aviso_bloqueo` en `reg_construccion/detalle.html`
+y `reg_actividades/paso.html`), advertencias de configuración o seguridad (`panel/almacenamiento.html`), notas de situación
+(`jor_diario/inicio.html`), el resultado detallado de una prueba de conexión (`panel/nextcloud.html`, con sus datos) y los
+**errores de validación** de un formulario, también los de `non_field_errors` (`panel/correo.html`, `panel/credenciales.html`,
+`components/campos.html`), porque señalan qué corregir. Un aviso en línea que describe un estado no se migra a toast: se
+perdería a los 6 s. Pendiente de revisar caso por caso (son mensajes de resultado): `proyectos/importar.html`
+(si es corto), `apu_catalogo/incidencias.html` (`huerfanos`) y la página de login (mensajes de Django).
 
 ## Credenciales de servicios externos (propias de cada empresa)
 Las claves de servicios externos (hoy: Google Maps y la API de n8n con que se mide la IA de APU) son **propias de cada

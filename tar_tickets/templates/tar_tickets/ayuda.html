@@ -1,8 +1,10 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Ayuda de Tareas{% endblock %}
 {% block content_main %}
-<p class="mb-4 text-sm text-base-content/70">Quién puede hacer qué en <strong>{{ request.empresa }}</strong>, según sus cargos y permisos. La columna «Tú» muestra lo que puedes hacer con tu cuenta.</p>
-{% if define_participantes %}<div class="mb-4"><a href="{% url 'tar_tickets:participantes' %}" class="btn btn-primary btn-sm gap-1">{% include "components/icon.html" with name="users" cls="size-4" %}Elegir quién participa en Tareas</a></div>{% endif %}
+{% encabezado titulo="Ayuda de Tareas" descripcion="Quién puede hacer qué en la empresa, según sus cargos y permisos. La columna «Tú» muestra lo que puedes hacer con tu cuenta." %}
+  {% if define_participantes %}<a href="{% url 'tar_tickets:participantes' %}" class="btn btn-primary btn-sm gap-1">{% include "components/icon.html" with name="users" cls="size-4" %}Elegir quién participa en Tareas</a>{% endif %}
+{% endencabezado %}
 {% for titulo, filas in secciones %}
 <section class="mb-5">
   <h2 class="mb-2 text-base font-semibold">{{ titulo }}</h2>

@@ -26,8 +26,16 @@ document.addEventListener('click', function (e) {
   var fuente = b && document.getElementById(b.getAttribute('data-copiar'));
   if (!fuente || !navigator.clipboard) return;
   navigator.clipboard.writeText(fuente.textContent.trim()).then(function () {
-    b.classList.add('text-success');
-    setTimeout(function () { b.classList.remove('text-success'); }, 1500);
+    // Si el botón trae [data-copiar-icono] y [data-copiar-hecho], el icono de copiar pasa a check verde 1,5 s.
+    var ico = b.querySelector('[data-copiar-icono]'), hecho = b.querySelector('[data-copiar-hecho]');
+    if (ico && hecho) { ico.classList.add('hidden'); hecho.classList.remove('hidden'); }
+    else b.classList.add('text-success');
+    setTimeout(function () {
+      if (ico && hecho) { ico.classList.remove('hidden'); hecho.classList.add('hidden'); }
+      else b.classList.remove('text-success');
+    }, 1500);
+  }, function () {
+    if (window.avisar) window.avisar('El navegador no permitió copiar. Selecciona el texto y cópialo a mano.', 'error');
   });
 });
 
@@ -91,23 +99,32 @@ document.addEventListener('click', function (e) {
     }
     return new Promise(function (resolver) {
       var el = crear('div', 'aviso aviso-confirmar ' + (peligro ? 'aviso-error' : 'aviso-warning'));
-      el.setAttribute('role', 'alertdialog');
+      el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true');
+      var previo = document.activeElement;   // para devolverle el foco al cerrar
       var fila = crear('div', 'aviso__fila');
       var ficha = crear('span', 'ficha ' + (peligro ? 'ficha-error' : 'ficha-aviso')); ficha.innerHTML = window.iconoSVG(peligro ? 'papelera' : 'alerta');
       var cuerpo = crear('div', 'aviso__cuerpo');
-      cuerpo.append(crear('span', 'aviso__titulo', op.titulo || (peligro ? 'Eliminar' : 'Confirmar')), crear('span', 'aviso__detalle', msg));
+      var tit = crear('span', 'aviso__titulo', op.titulo || (peligro ? 'Eliminar' : 'Confirmar')), det = crear('span', 'aviso__detalle', msg);
+      var uid = 'conf-' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+      tit.id = uid + '-t'; det.id = uid + '-d';
+      el.setAttribute('aria-labelledby', tit.id); el.setAttribute('aria-describedby', det.id);
+      cuerpo.append(tit, det);
       fila.append(ficha, cuerpo);
       var botones = crear('div', 'aviso__botones');
       var no = crear('button', 'btn btn-sm btn-ghost', op.cancelar || 'Cancelar'); no.type = 'button';
       var si = crear('button', 'btn btn-sm ' + (peligro ? 'btn-error' : 'btn-warning'), op.aceptar || (peligro ? 'Eliminar' : 'Confirmar')); si.type = 'button';
       botones.append(no, si); el.append(fila, botones);
-      function fin(ok) { document.removeEventListener('keydown', tecla); el.remove(); resolver(ok); }
+      function fin(ok) {
+        document.removeEventListener('keydown', tecla); el.remove();
+        if (previo && previo.isConnected && previo.focus) previo.focus();
+        resolver(ok);
+      }
       function tecla(e) { if (e.key === 'Escape') fin(false); }
       si.addEventListener('click', function () { fin(true); });
       no.addEventListener('click', function () { fin(false); });
       document.addEventListener('keydown', tecla);
       caja.appendChild(el);
-      si.focus();
+      (peligro ? no : si).focus();   // en lo destructivo, Enter cancela: hay que elegir «Eliminar» a propósito
     });
   };
 })();
@@ -128,6 +145,66 @@ document.addEventListener('DOMContentLoaded', function () {
     b.addEventListener('click', function () { abrir(sidebar.classList.contains('-translate-x-full')); });
   });
   if (velo) velo.addEventListener('click', function () { abrir(false); });
+  // En el móvil el menú se cierra al tocar una entrada (al volver con «atrás» no debe quedar abierto encima).
+  if (sidebar) sidebar.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('a[href]') && window.matchMedia('(max-width: 767px)').matches) abrir(false);
+  });
+
+  // Buscador de pantallas (Ctrl/⌘ K, o el botón «Buscar» de la cabecera). Lista las mismas entradas del menú que la
+  // persona ya puede ver (las manda el servidor en #paleta-datos), de todos los módulos: nada que no pueda abrir.
+  (function () {
+    var dlg = document.getElementById('paleta'), datos = document.getElementById('paleta-datos');
+    if (!dlg || !datos || !dlg.showModal) return;
+    var items = [];
+    try { items = JSON.parse(datos.textContent) || []; } catch (e) { return; }
+    var q = document.getElementById('paleta-q'), lista = document.getElementById('paleta-lista'), vacio = document.getElementById('paleta-vacio');
+    var visibles = [], activo = 0;
+    function crear(tag, cls, texto) {
+      var e = document.createElement(tag); if (cls) e.className = cls; if (texto !== undefined) e.textContent = texto; return e;
+    }
+    function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    var indice = items.map(function (i) { return norm(i.nombre + ' ' + i.app + ' ' + i.seccion); });
+    function marcar(n) {
+      activo = Math.max(0, Math.min(n, visibles.length - 1));
+      Array.prototype.forEach.call(lista.children, function (li, k) {
+        var on = k === activo;
+        li.setAttribute('aria-selected', on ? 'true' : 'false');
+        li.classList.toggle('bg-base-content/10', on);
+        if (on) { q.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({ block: 'nearest' }); }
+      });
+    }
+    function pintar() {
+      var terminos = norm(q.value).split(/\s+/).filter(Boolean);
+      visibles = items.filter(function (_, k) { return terminos.every(function (t) { return indice[k].indexOf(t) !== -1; }); }).slice(0, 50);
+      lista.textContent = '';
+      visibles.forEach(function (it, k) {
+        var li = crear('li', 'rounded-xl', undefined); li.id = 'paleta-op-' + k; li.setAttribute('role', 'option');
+        var a = crear('a', 'flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm'); a.href = it.url;
+        var izq = crear('span', 'min-w-0 truncate font-medium', it.nombre);
+        var der = crear('span', 'badge badge-ghost badge-sm shrink-0', it.seccion ? it.app + ' · ' + it.seccion : it.app);
+        a.append(izq, der); li.append(a); lista.append(li);
+        li.addEventListener('mousemove', function () { if (activo !== k) marcar(k); });
+      });
+      vacio.classList.toggle('hidden', visibles.length > 0);
+      marcar(0);
+    }
+    function abrirPaleta() { q.value = ''; pintar(); if (!dlg.open) dlg.showModal(); q.focus(); }
+    q.addEventListener('input', pintar);
+    q.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); marcar(activo + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); marcar(activo - 1); }
+      else if (e.key === 'Enter' && visibles[activo]) { e.preventDefault(); window.location.href = visibles[activo].url; }
+    });
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        if (dlg.open) dlg.close(); else abrirPaleta();
+      }
+    });
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-accion="paleta"]')) abrirPaleta();
+    });
+  })();
 
   function marcarTema() {
     var oscuro = html.getAttribute('data-theme') === 'dark';
@@ -361,6 +438,36 @@ document.addEventListener('DOMContentLoaded', function () {
         delete form.dataset.enviando;
         controles.forEach(function (c) { if (c.isConnected) c.disabled = false; });
       });
+  });
+
+  // Envío único: todo formulario POST normal (sin data-ajax ni target propio) pone el spinner en su botón y no se puede
+  // enviar dos veces. Se desactiva con data-sin-ocupado. Va DESPUÉS de las confirmaciones y del envío AJAX: si alguien
+  // canceló el envío (e.defaultPrevented) no hacemos nada. El botón se deshabilita en el turno siguiente, porque
+  // deshabilitarlo antes quitaría su name/value de los datos enviados. Si la respuesta es una descarga (la página no
+  // cambia), el botón se libera solo a los 10 s.
+  function liberar(f, b) {
+    delete f.dataset.ocupado;
+    if (b && b.isConnected) window.btnOcupado(b, false);
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || !f.matches || !f.matches('form') || (f.method || '').toLowerCase() !== 'post') return;
+    if (f.hasAttribute('data-ajax') || f.hasAttribute('data-sin-ocupado')) return;
+    var b = e.submitter || f.querySelector('button[type="submit"], button:not([type]), input[type="submit"]');
+    if ((f.target && f.target !== '_self') || (b && b.formTarget && b.formTarget !== '_self')) return;
+    if (f.dataset.ocupado) { e.preventDefault(); return; }       // segundo envío mientras el primero sigue en curso
+    if (e.defaultPrevented) return;
+    f.dataset.ocupado = '1';
+    var visible = b && b.tagName === 'BUTTON' ? b : null;        // <input type=submit> no admite spinner: solo se bloquea el reenvío
+    setTimeout(function () { if (visible) window.btnOcupado(visible, true); }, 0);
+    setTimeout(function () { liberar(f, visible); }, 10000);
+  });
+  window.addEventListener('pageshow', function (e) {               // volver con «atrás» no deja botones girando
+    if (!e.persisted) return;
+    document.querySelectorAll('form[data-ocupado]').forEach(function (f) {
+      delete f.dataset.ocupado;
+      f.querySelectorAll('[data-spinner]').forEach(function (s) { var bt = s.parentElement; s.remove(); bt.disabled = false; bt.setAttribute('aria-busy', 'false'); });
+    });
   });
 
   // Edición en modal: <button data-editar-registro data-action="…" data-user="…" data-alternativa="…"> rellena y abre

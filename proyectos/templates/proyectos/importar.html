@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Importar {{ termino_proyectos|lower }}{% endblock %}
 {% block content_main %}
+{% with t=termino_proyectos|lower %}{% encabezado titulo="Importar "|add:t %}{% endencabezado %}{% endwith %}
 <div class="grid max-w-3xl gap-4">
   <section class="card bg-base-100"><div class="card-body gap-3">
     <h2 class="card-title text-base">1. Descarga la plantilla</h2>

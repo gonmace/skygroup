@@ -28,6 +28,18 @@
     return el.hasAttribute('data-assignment-id') || el.hasAttribute('data-assignment-ids');
   }
 
+  // Al fallar, se recarga igual (para que el tablero muestre lo real), pero antes se guarda el aviso para mostrarlo
+  // tras la recarga (el toast se perdería con ella).
+  function recargarConAviso(texto) {
+    try { sessionStorage.setItem('tablero-aviso', texto); } catch (e) {}
+    window.location.reload();
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var t = null;
+    try { t = sessionStorage.getItem('tablero-aviso'); sessionStorage.removeItem('tablero-aviso'); } catch (e) {}
+    if (t && window.avisar) window.avisar(t, 'error');
+  });
+
   function persistTicketOrder(board, column) {
     // Los subtickets de un ticket multiproducto (tablero del coordinador) no tienen
     // posición propia de ticket y su data-ticket-id es el del PADRE: si entraran al
@@ -38,11 +50,12 @@
     });
     post(board.getAttribute('data-move-url'), {
       status: column.getAttribute('data-status'), order: order
-    }).catch(function () { window.location.reload(); });
+    }).catch(function () { recargarConAviso('No se pudo guardar el orden de los tickets. Se recarga el tablero para mostrar el estado real.'); });
   }
 
-  function persistAssignment(board, item, toColumn) {
-    var body = { status: toColumn.getAttribute('data-status') };
+  // Cuerpo del POST de un subticket (o del grupo fusionado) hacia un estado.
+  function bodyAsignacion(item, status) {
+    var body = { status: status };
     var groupIds = item.getAttribute('data-assignment-ids');
     if (groupIds) {
       // Merged del coordinador: mueve todos los subtickets del grupo de una.
@@ -50,13 +63,51 @@
     } else {
       body.assignment = parseInt(item.getAttribute('data-assignment-id'), 10);
     }
-    post(board.getAttribute('data-assignment-move-url'), body).then(function (r) {
-      if (!r.ok) { window.location.reload(); return; }
+    return body;
+  }
+
+  function persistAssignment(board, item, toColumn, bodyPrevio) {
+    var body = bodyPrevio || bodyAsignacion(item, toColumn.getAttribute('data-status'));
+    return post(board.getAttribute('data-assignment-move-url'), body).then(function (r) {
+      if (!r.ok) { recargarConAviso('No se pudo mover el ticket (' + r.status + '). Se recarga el tablero para mostrar el estado real.'); return; }
       // El servidor puede fusionar/separar cards multiproducto (mismo ticket, mismo
       // estado) — SortableJS solo movió el nodo que arrastramos, así que hace falta
       // refrescar el fragmento para que la fusión/separación (y el fantasma) se vean.
       if (window.refreshBoard) window.refreshBoard();
-    }).catch(function () { window.location.reload(); });
+    }).catch(function () { recargarConAviso('No se pudo mover el ticket: sin conexión. Se recarga el tablero para mostrar el estado real.'); });
+  }
+
+  function nombreColumna(col) {
+    var h = col.previousElementSibling && col.previousElementSibling.querySelector('h2');
+    return h ? h.textContent.trim() : col.getAttribute('data-status');
+  }
+
+  // Tras cambiar un ticket de columna se ofrece «Deshacer» en el toast: lo devuelve a su columna y posición. Cuenta con
+  // el mismo endpoint de movimiento, así que se aplican las mismas reglas del servidor. Si el tablero se refrescó
+  // mientras tanto y la tarjeta ya no existe, se avisa en vez de adivinar.
+  function ofrecerDeshacer(board, evt, modo) {
+    if (!window.avisar) return;
+    var from = evt.from, to = evt.to, item = evt.item;
+    var idx = evt.oldDraggableIndex != null ? evt.oldDraggableIndex : evt.oldIndex;
+    var estadoAntes = from.getAttribute('data-status');
+    var cuerpoAtras = modo === 'asignacion' ? bodyAsignacion(item, estadoAntes) : null;
+    window.avisar('Movido a «' + nombreColumna(to) + '».', 'success', {
+      titulo: 'Ticket movido',
+      accion: { texto: 'Deshacer', alClick: function () {
+        if (modo === 'asignacion') {
+          persistAssignment(board, item, from, cuerpoAtras);
+          return;
+        }
+        if (!item.isConnected || item.parentNode !== to || !from.isConnected) {
+          window.avisar('El tablero cambió y la tarjeta ya no está donde la dejaste. Muévela a mano.', 'warning');
+          return;
+        }
+        var tarjetas = from.querySelectorAll(':scope > .ticket-card');
+        from.insertBefore(item, tarjetas[idx] || null);
+        persistTicketOrder(board, from);
+        persistTicketOrder(board, to);
+      } }
+    });
   }
 
   function init() {
@@ -89,11 +140,13 @@
           return true;
         },
         onEnd: function (evt) {
+          var cambio = evt.from !== evt.to;
           if (mode === 'subticket' || isAssignmentCard(evt.item)) {
+            if (cambio) ofrecerDeshacer(board, evt, 'asignacion');   // antes de persistir: aún lleva sus ids
             persistAssignment(board, evt.item, evt.to);
           } else {
             persistTicketOrder(board, evt.to);
-            if (evt.from !== evt.to) persistTicketOrder(board, evt.from);
+            if (cambio) { persistTicketOrder(board, evt.from); ofrecerDeshacer(board, evt, 'ticket'); }
           }
         }
       });

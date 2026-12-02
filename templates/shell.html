@@ -11,13 +11,32 @@ y rellenan `page_title` y `content_main`. El menú viene de panel.menu (context 
 
   <aside id="sidebar" class="print:hidden fixed md:static inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-base-content/10 bg-base-200 shadow-xl md:bg-base-200/80 md:shadow-none md:backdrop-blur-2xl md:backdrop-saturate-150 -translate-x-full md:translate-x-0 transition-transform duration-200">
     <div class="flex h-16 items-center px-4">
+      {% if empresa %}<a href="{% url 'home' %}" class="flex items-center rounded-lg" title="Ir al inicio" aria-label="{{ marca }}: ir al inicio">{% endif %}
       {% if logo_claro_url %}
-        <img src="{{ logo_claro_url }}" alt="{{ marca }}" class="max-h-10 w-auto dark:hidden">
-        <img src="{{ logo_oscuro_url }}" alt="{{ marca }}" class="max-h-10 w-auto hidden dark:block">
+        <img src="{{ logo_claro_url }}" alt="{% if empresa %}{% else %}{{ marca }}{% endif %}" class="max-h-10 w-auto dark:hidden">
+        <img src="{{ logo_oscuro_url }}" alt="" class="max-h-10 w-auto hidden dark:block">
       {% else %}
         <span class="text-lg font-semibold tracking-tight">{{ marca }}</span>
       {% endif %}
+      {% if empresa %}</a>{% endif %}
     </div>
+
+    {% if apps_menu|length > 1 %}
+    {# Módulos siempre a la vista: un clic para pasar de uno a otro (el selector de la cabecera sigue existiendo). #}
+    <nav class="mx-3 mb-2 flex flex-wrap items-center gap-1.5" aria-label="Módulos">
+      {% for a in apps_menu %}
+        {% if a.accion %}
+        <button type="button" data-accion="{{ a.accion }}" aria-haspopup="dialog" title="{{ a.nombre }}" aria-label="{{ a.nombre }} (se abre en una ventana)"
+                class="grid size-9 place-items-center rounded-xl {{ a.clases }} opacity-80 transition hover:opacity-100">{% include "components/icon.html" with name=a.icono cls="size-5" %}</button>
+        {% elif a.disponible %}
+        <a href="{{ a.url }}" title="{{ a.nombre }}{% if a.beta %} (Beta){% endif %}" aria-label="{{ a.nombre }}{% if a.beta %} (Beta){% endif %}" {% if a.activa %}aria-current="page"{% endif %}
+           class="grid size-9 place-items-center rounded-xl {{ a.clases }} transition {% if a.activa %}ring-2 ring-offset-1 ring-offset-base-200 ring-current{% else %}opacity-70 hover:opacity-100{% endif %}">{% include "components/icon.html" with name=a.icono cls="size-5" %}</a>
+        {% else %}
+        <span title="{{ a.nombre }}: próximamente" aria-label="{{ a.nombre }}: próximamente" class="grid size-9 cursor-not-allowed place-items-center rounded-xl {{ a.clases }} opacity-30">{% include "components/icon.html" with name=a.icono cls="size-5" %}</span>
+        {% endif %}
+      {% endfor %}
+    </nav>
+    {% endif %}
 
     {% if app_activa %}
     <div class="mx-3 mb-3 flex items-center gap-3 superficie px-3 py-2">
@@ -28,7 +47,7 @@ y rellenan `page_title` y `content_main`. El menú viene de panel.menu (context 
 
     <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-1" aria-label="{{ app_activa.nombre|default:'Principal' }}">
       {% for item in menu_lateral %}
-        {% ifchanged item.grupo item.seccion %}{% if item.grupo == "superusuario" %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">Administración</div>{% elif item.seccion %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">{{ item.seccion }}</div>{% endif %}{% endifchanged %}
+        {% ifchanged item.grupo item.seccion %}{% if item.grupo == "superusuario" %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">Administración</div>{% elif item.seccion %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">{{ item.seccion }}</div>{% elif not forloop.first %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10"></div>{% endif %}{% endifchanged %}
         <a href="{{ item.url }}" {% if item.activo %}aria-current="page"{% endif %}
            {% if item.nivel %}title="{% if item.nivel == 'superusuario' %}Solo superusuario{% elif item.nivel == 'administrador' %}Solo administradores{% else %}Solo coordinadores{% endif %}"{% endif %}
            class="flex min-h-9 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors{% if item.nivel == 'superusuario' %} nav-nivel badge-plat-super{% elif item.nivel == 'administrador' %} nav-nivel badge-plat-admin{% elif item.nivel == 'coordinador' %} nav-nivel badge-rol-0{% endif %} {% if item.activo %}nav-activo font-medium{% else %}text-base-content/70 hover:bg-base-content/5 hover:text-base-content{% endif %}">
@@ -86,8 +105,14 @@ y rellenan `page_title` y `content_main`. El menú viene de panel.menu (context 
         </ul>
       </details>
       {% endif %}
-      <h1 class="ml-2 hidden truncate text-base font-semibold sm:block">{% block page_title %}{% endblock %}</h1>
+      <h1 class="sr-only ml-2 truncate text-base font-semibold sm:not-sr-only">{% block page_title %}{% endblock %}</h1>
       <div class="ml-auto flex items-center gap-1">
+        {% if paleta_items %}
+        <button type="button" class="btn btn-ghost btn-sm gap-2" data-accion="paleta" aria-haspopup="dialog" aria-label="Buscar una pantalla (Ctrl K)" title="Buscar una pantalla (Ctrl K)">
+          {% include "components/icon.html" with name="search" cls="size-4" %}
+          <span class="hidden lg:inline text-base-content/60">Buscar</span><kbd class="kbd kbd-xs hidden lg:inline">Ctrl K</kbd>
+        </button>
+        {% endif %}
         {% if nav_empresas %}
         <details class="dropdown dropdown-end">
           <summary class="btn btn-ghost btn-sm max-w-40 sm:max-w-56" aria-label="Cambiar de empresa"><span class="truncate">{{ marca }}</span><span aria-hidden="true">▾</span></summary>
@@ -135,12 +160,30 @@ y rellenan `page_title` y `content_main`. El menú viene de panel.menu (context 
       </div>
     </header>
 
+    {% if paleta_items %}
+    <dialog id="paleta" class="modal modal-top" aria-label="Buscar una pantalla">
+      <div class="modal-box mx-auto mt-16 max-w-xl p-0">
+        <div class="flex items-center gap-2 border-b border-base-content/10 px-4 py-3">
+          {% include "components/icon.html" with name="search" cls="size-5 text-base-content/60" %}
+          <input id="paleta-q" type="text" class="w-full bg-transparent text-base outline-none" placeholder="Buscar una pantalla…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="paleta-lista" aria-label="Buscar una pantalla" data-sin-dictado>
+          <kbd class="kbd kbd-sm">Esc</kbd>
+        </div>
+        <ul id="paleta-lista" role="listbox" class="max-h-[60vh] overflow-y-auto p-2" aria-label="Pantallas"></ul>
+        <p id="paleta-vacio" class="hidden px-4 py-6 text-center text-sm text-base-content/60">No hay pantallas que coincidan.</p>
+        <p class="border-t border-base-content/10 px-4 py-2 text-xs text-base-content/50">↑ ↓ para moverte · Enter para abrir · solo ves lo que tu cargo permite</p>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
+    </dialog>
+    {{ paleta_items|json_script:"paleta-datos" }}
+    {% endif %}
+
     {% if messages %}
     <div class="toast toast-top toast-end z-50" role="region" aria-label="Avisos">
       {% for m in messages %}
-        <div class="aviso aviso-{% if m.tags == 'error' %}error{% elif m.tags == 'success' %}success{% elif m.tags == 'warning' %}warning{% else %}info{% endif %}" role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" data-autocerrar>
-          <span class="ficha ficha-{% if m.tags == 'error' %}error{% elif m.tags == 'success' %}ok{% elif m.tags == 'warning' %}aviso{% else %}info{% endif %}">{% if m.tags == 'success' %}{% include "components/icon.html" with name="check" cls="size-5" %}{% elif m.tags == 'error' or m.tags == 'warning' %}{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}{% else %}{% include "components/icon.html" with name="info" cls="size-5" %}{% endif %}</span>
-          <div class="aviso__cuerpo"><span class="aviso__titulo">{% if m.tags == 'error' %}No se pudo completar{% elif m.tags == 'success' %}Listo{% elif m.tags == 'warning' %}Atención{% else %}Información{% endif %}</span><span class="aviso__detalle">{{ m }}</span></div>
+        <div class="aviso aviso-{% if m.level_tag == 'error' %}error{% elif m.level_tag == 'success' %}success{% elif m.level_tag == 'warning' %}warning{% else %}info{% endif %}" role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}" data-autocerrar>
+          <span class="ficha ficha-{% if m.level_tag == 'error' %}error{% elif m.level_tag == 'success' %}ok{% elif m.level_tag == 'warning' %}aviso{% else %}info{% endif %}">{% if m.level_tag == 'success' %}{% include "components/icon.html" with name="check" cls="size-5" %}{% elif m.level_tag == 'error' or m.level_tag == 'warning' %}{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}{% else %}{% include "components/icon.html" with name="info" cls="size-5" %}{% endif %}</span>
+          <div class="aviso__cuerpo"><span class="aviso__titulo">{% if m.level_tag == 'error' %}No se pudo completar{% elif m.level_tag == 'success' %}Listo{% elif m.level_tag == 'warning' %}Atención{% else %}Información{% endif %}</span><span class="aviso__detalle">{{ m }}</span></div>
+          {% if m.extra_tags|slice:":9" == "deshacer:" %}<form method="post" action="{{ m.extra_tags|slice:"9:" }}" class="contents">{% csrf_token %}<button type="submit" class="btn btn-sm aviso__accion btn-success">Deshacer</button></form>{% endif %}
           <button type="button" class="btn-icono" data-accion="cerrar-aviso" aria-label="Cerrar aviso">{% include "components/icon.html" with name="x" cls="size-4" %}</button>
         </div>
       {% endfor %}

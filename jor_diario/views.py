@@ -374,22 +374,35 @@ def _gestiona_ausencias(request):
 
 @acceso_modulo('jor')
 def ausencias(request):
+    """«Ausencias»: las mías (solicitar y ver el estado). Quien solo gestiona, sin jornada propia, va a las del equipo."""
+    if _gestiona_ausencias(request) and _perfil_propio(request) is None:
+        return redirect('jor_diario:ausencias_equipo')
+    return _ausencias(request, equipo=False)
+
+
+@acceso_modulo('jor', 'jor.ausencias.gestionar')
+def ausencias_equipo(request):
+    """«Ausencias del equipo»: solicitudes pendientes, próximas y vigentes, y registrar la ausencia de otra persona."""
+    return _ausencias(request, equipo=True)
+
+
+def _ausencias(request, equipo):
     empresa, user = request.empresa, request.user
     gestiona = _gestiona_ausencias(request)
     puede_solicitar = tiene_capacidad(user, 'jor.ausencias.solicitar', empresa)
     propio = _perfil_propio(request)
     perfiles = None
-    if gestiona:
+    if equipo:
         Perfil.asegurar_de(empresa)
         perfiles = Perfil.objects.filter(membresia__empresa=empresa, membresia__activa=True).select_related('membresia__user')
     form = None
-    if gestiona or (puede_solicitar and propio):
+    if equipo or (puede_solicitar and propio):
         form = AusenciaForm(request.POST or None, perfiles=perfiles)
         if request.method == 'POST' and form.is_valid():
             a = form.save(commit=False)
             a.empresa, a.creada_por = empresa, user
             if gestiona:
-                a.perfil = form.cleaned_data['perfil'] or propio
+                a.perfil = (form.cleaned_data.get('perfil') if equipo else None) or propio
                 a.estado = Ausencia.Estado.APROBADA
             else:
                 a.perfil, a.estado = propio, Ausencia.Estado.PENDIENTE
@@ -406,13 +419,13 @@ def ausencias(request):
                           f'del {a.desde:%d/%m} al {a.hasta:%d/%m}.',
                           url='/jornadas/ausencias/', actor=user)
             messages.success(request, 'Solicitud enviada.' if a.estado == Ausencia.Estado.PENDIENTE else 'Ausencia registrada.')
-            return redirect('jor_diario:ausencias')
+            return redirect('jor_diario:ausencias_equipo' if equipo else 'jor_diario:ausencias')
     qs = Ausencia.objects.filter(empresa=empresa).select_related('perfil__membresia__user')
     mias = qs.filter(perfil=propio) if propio else qs.none()
     return render(request, 'jor_diario/ausencias.html', {
-        'form': form, 'gestiona': gestiona, 'mias': mias,
-        'pendientes': qs.filter(estado=Ausencia.Estado.PENDIENTE) if gestiona else [],
-        'proximas': qs.filter(estado=Ausencia.Estado.APROBADA, hasta__gte=timezone.localdate()).order_by('desde') if gestiona else []})
+        'form': form, 'gestiona': gestiona, 'equipo': equipo, 'mias': mias,
+        'pendientes': qs.filter(estado=Ausencia.Estado.PENDIENTE) if equipo else [],
+        'proximas': qs.filter(estado=Ausencia.Estado.APROBADA, hasta__gte=timezone.localdate()).order_by('desde') if equipo else []})
 
 
 @acceso_modulo('jor', 'jor.ausencias.gestionar')

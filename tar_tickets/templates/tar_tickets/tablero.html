@@ -1,12 +1,12 @@
 {% extends "shell.html" %}
-{% load static %}
+{% load static interfaz %}
 {% block title %}Tablero{% endblock %}
 {% block page_title %}Tablero{% endblock %}
 
 {% block content_main %}
-<div class="mb-3 flex justify-end">
+{% encabezado titulo="Tablero" descripcion="Los tickets de la empresa agrupados por estado." %}
   {% if can_create %}<a href="{% url 'tar_tickets:nuevo' %}" class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo ticket</a>{% endif %}
-</div>
+{% endencabezado %}
 {% include "tar_tickets/parciales/_filtros.html" %}
 
 {% if show_status_legend %}

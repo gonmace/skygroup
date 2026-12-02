@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}{% if obj %}Editar sede «{{ obj.nombre }}»{% else %}Nueva sede{% endif %}{% endblock %}
 {% block content_main %}
+{% encabezado titulo=obj|yesno:"Editar sede,Nueva sede" descripcion=obj.nombre|default:"" %}{% endencabezado %}
 <form method="post" class="card max-w-2xl bg-base-100">
   <div class="card-body gap-4">
     {% csrf_token %}

@@ -1,9 +1,10 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Empresas{% endblock %}
 {% block content_main %}
-<div class="mb-4 flex justify-end">
+{% encabezado titulo="Empresas" descripcion="Las empresas que usan la plataforma, con los módulos que tiene habilitados cada una." %}
   <a href="{% url 'panel:empresa_nueva' %}" class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Nueva empresa</a>
-</div>
+{% endencabezado %}
 <div class="table-card">
   <table class="table">
     <thead><tr><th>Empresa</th><th>Identificador</th><th>Módulos</th><th>Proyecto =</th><th>Estado</th><th></th></tr></thead>

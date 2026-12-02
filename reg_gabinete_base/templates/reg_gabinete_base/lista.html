@@ -1,13 +1,15 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Supervisión Gabinete{% endblock %}
 {% block wrap_max %}max-w-6xl{% endblock %}
 {% block content_main %}
+{% migas titulo="Supervisión Gabinete" %}
+{% pestanas pestanas %}
 <div class="mb-4 flex flex-wrap items-start gap-3">
   <div class="min-w-0 flex-1">
-    <h1 class="text-2xl font-semibold">Supervisión Gabinete</h1>
+    <h2 class="text-2xl font-semibold">Supervisión Gabinete</h2>
     <p class="text-sm text-base-content/70">Informe semanal: avance programado frente a real, hitos, avance financiero, cambios y calidad.</p>
   </div>
-  {% if puede_gestionar %}<a href="{% url 'reg_gabinete_base:proyectos' %}" class="btn gap-1">{% include "components/icon.html" with name="calendar" cls="size-4" %} Línea base</a>{% endif %}
   {% if puede_nuevo and habilitados %}<a href="{% url 'reg_gabinete_base:nuevo' %}{% if sel %}?proyecto={{ sel }}{% endif %}" class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo informe</a>{% endif %}
 </div>
 {% if not habilitados %}

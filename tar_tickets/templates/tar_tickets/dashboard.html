@@ -1,7 +1,9 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Resumen{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Resumen" %}
 <div class="flex flex-wrap items-end justify-between gap-3">
   <div>
     <h2 class="text-2xl font-semibold tracking-tight">Hola, {{ request.user.first_name|default:request.user.email }}</h2>

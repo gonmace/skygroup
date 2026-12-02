@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Tipos de registro{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Configuración de Registros" pestanas=pestanas %}{% endencabezado %}
 <div class="max-w-3xl space-y-4">
   <section class="card bg-base-100"><div class="card-body gap-3">
     <h2 class="card-title text-base">Tipos de registro</h2>
@@ -26,6 +28,5 @@
       {% endfor %}
     </ul>
   </div></section>
-  <p class="text-sm"><a class="link" href="{% url 'reg_base:config' %}">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Configuración de Registros</a></p>
 </div>
 {% endblock %}

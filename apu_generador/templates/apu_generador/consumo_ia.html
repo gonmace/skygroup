@@ -1,11 +1,12 @@
 {% extends "shell.html" %}
-{% load static %}
+{% load static interfaz %}
 {% block page_title %}Consumo IA · APU{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Consumo de IA" %}
 <div class="flex flex-wrap items-start justify-between gap-4">
   <div>
-    <h1 class="text-2xl font-semibold">Consumo de IA</h1>
+    <h2 class="text-2xl font-semibold">Consumo de IA</h2>
     <p class="mt-1 max-w-3xl text-sm text-base-content/60">Tokens y costo de cada llamada a la API de OpenAI que hacen los workflows de APU {% if dia %}del <strong>{{ dia|date:'d/m/Y' }}</strong>{% else %}(últimas 1000 llamadas){% endif %}.{% if not medicion_activa %} <strong>La medición está desactivada</strong>: carga la URL y la API key de n8n en empresa → Credenciales para leer los tokens.{% endif %}</p>
   </div>
   <button class="btn btn-ghost btn-sm gap-1" data-verificar-tarifas data-url="{% url 'apu_generador:tarifas_verificar' %}">{% include "components/icon.html" with name="search" cls="size-4" %} Verificar tarifas</button>
@@ -21,7 +22,7 @@
 <div class="flex flex-wrap items-center gap-2">
   <form method="get" class="flex items-center gap-2">
     <label class="text-sm text-base-content/70" for="consumo-dia">Día</label>
-    <input id="consumo-dia" type="date" name="dia" value="{{ dia|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}" class="input input-bordered input-sm" onchange="this.form.submit()">
+    <input id="consumo-dia" type="date" name="dia" value="{{ dia|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}" class="input input-bordered input-sm" data-autoenviar-select>
   </form>
   <a href="?dia={{ hoy|date:'Y-m-d' }}" class="btn btn-sm {% if dia == hoy %}btn-primary{% else %}btn-ghost{% endif %}">Hoy</a>
   <a href="{% url 'apu_generador:consumo_ia' %}" class="btn btn-sm {% if not dia %}btn-primary{% else %}btn-ghost{% endif %}">Todo</a>

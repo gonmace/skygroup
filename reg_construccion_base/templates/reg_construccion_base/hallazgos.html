@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Hallazgos{% endblock %}
 {% block content_main %}
+{% migas titulo="Hallazgos" %}
 {% with q="proyecto="|add:proyecto_txt|add:"&severidad="|add:severidad %}
 <div class="segmentado mb-3 sm:hidden" role="group" aria-label="Estado del hallazgo">
   <a href="?{{ q }}{% if vencidos %}&vencidos=1{% endif %}" {% if not estado %}aria-current="true"{% endif %}>Pendientes</a>

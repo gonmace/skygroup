@@ -24,9 +24,32 @@ def _id(get, clave):
     return int(v) if v.isdigit() else None
 
 
+PESTANAS_REPORTES = (
+    ('asistencia', 'Reporte de asistencia', 'jor_reportes:asistencia', 'jor.reportes.ver'),
+    ('estadisticas', 'Estadísticas', 'jor_reportes:estadisticas', 'jor.stats.view'),
+    ('certificado', None, 'jor_reportes:certificado', 'jor.certificado.generar'),   # nombre propio de la empresa
+)
+
+
+def pestanas_reportes(request, activa):
+    """Pestañas de Reportes: solo las que el permiso de la persona deja ver (la entrada del menú es una sola)."""
+    from django.urls import reverse
+    return [{'nombre': nombre or request.empresa.nombre_certificado, 'url': reverse(url), 'activa': clave == activa}
+            for clave, nombre, url, cap in PESTANAS_REPORTES if tiene_capacidad(request.user, cap, request.empresa)]
+
+
+@acceso_modulo('jor')
+def inicio(request):
+    """Entrada del menú «Reportes»: abre la primera pestaña que la persona puede ver."""
+    for clave, _nombre, url, cap in PESTANAS_REPORTES:
+        if tiene_capacidad(request.user, cap, request.empresa):
+            return redirect(url)
+    raise Http404
+
+
 def _contexto_periodo(request, periodo, **extra):
     hoy = timezone.localdate()
-    return {'periodo': periodo, 'meses': list(enumerate((m.capitalize() for m in per.MESES), 1)),
+    return {'pestanas': pestanas_reportes(request, extra.pop('pestana', '')), 'periodo': periodo, 'meses': list(enumerate((m.capitalize() for m in per.MESES), 1)),
             'anios': list(range(hoy.year - 3, hoy.year + 1)), 'get': request.GET,
             'anio_sel': periodo.desde.year if periodo.desde else hoy.year,
             'mes_sel': periodo.desde.month if periodo.desde else hoy.month,
@@ -85,7 +108,7 @@ def asistencia(request):
         'ausencias': sum(p['ausencias'] for p in personas),
     }
     return render(request, 'jor_reportes/asistencia.html', _contexto_periodo(
-        request, periodo, personas=personas, persona=persona, resumen=resumen,
+        request, periodo, pestana='asistencia', personas=personas, persona=persona, resumen=resumen,
         **_navegacion_periodo(request, periodo)))
 
 
@@ -271,6 +294,12 @@ def _etiquetas_segmentadas(lista, cats_por_codigo, color_fijo=None):
 def estadisticas(request):
     periodo, datos = _estadisticas(request)
     persona_id = _id(request.GET, 'persona')
+    nombres = (('equipo', 'Equipo y cargos'), ('persona', 'Persona'), ('proyectos', 'Proyectos y actividades'))
+    sec = request.GET.get('sec')
+    if sec not in dict(nombres):
+        sec = 'persona' if persona_id else 'equipo'
+    secciones = [{'nombre': n, 'activa': c == sec, 'url': _url_con_filtros(request, quitar=('sec', 'page'), sec=c)}
+                 for c, n in nombres]
     cats = datos['categorias'][:len(datos['codigos'])]
     por_codigo = {c['codigo']: c for c in datos['categorias']}
     principal = max(datos['categorias'], key=lambda c: c['n'], default=None)
@@ -319,7 +348,7 @@ def estadisticas(request):
             'user__first_name', 'user__email')
     vista = 'lineas' if request.GET.get('evo') == 'lineas' else 'barras'
     return render(request, 'jor_reportes/estadisticas.html', _contexto_periodo(
-        request, periodo, d=datos, persona=persona_id, cargos=request.empresa.roles.filter(activo=True), roles_res=roles, comparacion=comparacion,
+        request, periodo, pestana='estadisticas', sec=sec, secciones=secciones, d=datos, persona=persona_id, cargos=request.empresa.roles.filter(activo=True), roles_res=roles, comparacion=comparacion,
         cmp_categorias=cmp_categorias, persona_color=PERSONA_COLOR, matriz=matriz, cargos_cmp=cargos_cmp, por_cargo=por_cargo,
         donut=_donut(datos['categorias'], datos['total'] or 1), vista=vista,
         url_vista_barras=_url_con_filtros(request, quitar=('evo',)), url_vista_lineas=_url_con_filtros(request, quitar=('evo',), evo='lineas'),
@@ -349,6 +378,7 @@ def certificado_pago(request):
     if 'descargar' not in request.GET:
         hoy = timezone.localdate()
         return render(request, 'jor_reportes/certificado.html', {
+            'pestanas': pestanas_reportes(request, 'certificado'),
             'meses': list(enumerate((m.capitalize() for m in per.MESES), 1)), 'anios': list(range(hoy.year - 3, hoy.year + 1)),
             'anio_sel': hoy.year, 'mes_sel': hoy.month, 'max_dias': certificado.MAX_DAYS,
             'plantilla_propia': bool(ConfigJornadas.de(request.empresa).plantilla_certificado),

@@ -35,17 +35,26 @@ class JorDiarioConfig(AppConfig):
             from .servicios import lleva_jornada
             return lleva_jornada(request.user, request.empresa)
 
-        registrar_item('jor', 'Resumen', 'jor_diario:resumen', 'chart', capacidad='jor.dashboard.view', orden=5)
-        registrar_item('jor', 'Mi jornada', 'jor_diario:inicio', 'clock', capacidad='jor.fichar', orden=10, exacto=True, seccion='Mi trabajo', condicion=lleva)
-        registrar_item('jor', 'Mis reportes', 'jor_diario:historial', 'file-text', capacidad='jor.fichar', orden=20, seccion='Mi trabajo', condicion=lleva)
-        registrar_item('jor', 'Ausencias', 'jor_diario:ausencias', 'calendar-off', capacidad='jor.fichar', orden=30, seccion='Mi trabajo', condicion=lleva)
-        # El calendario es del equipo (feriados y eventos de la empresa): lo ve todo miembro, en la sección Equipo.
-        registrar_item('jor', 'Calendario', 'jor_diario:calendario', 'calendar', orden=45, seccion='Equipo')
+        # Trabajo diario (sin título de sección): lo mío y el calendario; el Resumen queda debajo para quien lo ve.
+        registrar_item('jor', 'Mi jornada', 'jor_diario:inicio', 'clock', capacidad='jor.fichar', orden=10, exacto=True, condicion=lleva)
+        registrar_item('jor', 'Mis reportes', 'jor_diario:historial', 'file-text', capacidad='jor.fichar', orden=20, condicion=lleva)
+        registrar_item('jor', 'Ausencias', 'jor_diario:ausencias', 'calendar-off', capacidad='jor.fichar', orden=30, exacto=True, condicion=lleva)
+        # El calendario es del equipo (feriados y eventos de la empresa) pero es consulta personal: lo ve todo miembro.
+        registrar_item('jor', 'Calendario', 'jor_diario:calendario', 'calendar', orden=35)
+        # Quien no lleva jornada propia (administradores) abre el módulo en Resumen; el resto ve antes lo suyo.
+        registrar_item('jor', 'Resumen', 'jor_diario:resumen', 'chart', capacidad='jor.dashboard.view', orden=5,
+                       condicion=lambda request: not lleva(request))
+        registrar_item('jor', 'Resumen', 'jor_diario:resumen', 'chart', capacidad='jor.dashboard.view', orden=38,
+                       condicion=lleva)
         registrar_item('jor', 'Equipo', 'jor_diario:equipo', 'users', capacidad='jor.equipo.ver', orden=40, seccion='Equipo')
-        registrar_item('jor', 'Reporte de asistencia', 'jor_reportes:asistencia', 'user-check', capacidad='jor.reportes.ver', orden=60, seccion='Equipo')
-        registrar_item('jor', 'Excepciones', 'jor_diario:excepciones', 'user-check', capacidad='jor.excepciones.gestionar', orden=50, seccion='Equipo')
-        registrar_item('jor', 'Estadísticas', 'jor_reportes:estadisticas', 'chart', capacidad='jor.stats.view', orden=65, seccion='Equipo')
-        registrar_item('jor', '{certificado}', 'jor_reportes:certificado', 'file-text', capacidad='jor.certificado.generar', orden=70, seccion='Reportes')
+        # Ausencias del equipo (gestión): misma pantalla de ausencias, vista del equipo; la de siempre queda para las propias.
+        registrar_item('jor', 'Ausencias del equipo', 'jor_diario:ausencias_equipo', 'user-switch', capacidad='jor.ausencias.gestionar', orden=45, seccion='Equipo')
+        registrar_item('jor', 'Excepciones', 'jor_diario:excepciones', 'alert-triangle', capacidad='jor.excepciones.gestionar', orden=50, seccion='Equipo')
+        # Una sola entrada «Reportes» con pestañas (Asistencia · Estadísticas · Certificado); cada pestaña exige su permiso
+        # (`jor_reportes.views.pestanas_reportes`) y la entrada abre la primera que la persona puede ver.
+        registrar_item('jor', 'Reportes', 'jor_reportes:inicio', 'user-check',
+                       capacidad=('jor.reportes.ver', 'jor.stats.view', 'jor.certificado.generar'), orden=60, seccion='Reportes',
+                       activo_en=('jor_reportes:asistencia', 'jor_reportes:estadisticas', 'jor_reportes:certificado'))
         # Categorías y Etiquetas son pestañas de Configuración (jor_empleados.views.pestanas_config).
         registrar_item('jor', 'Configuración', 'jor_empleados:config', 'settings',
                        capacidad=('jor.config.manage', 'jor.etiquetas.manage'), orden=90, seccion='Ajustes',

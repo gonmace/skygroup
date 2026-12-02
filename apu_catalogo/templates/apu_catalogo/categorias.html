@@ -1,9 +1,12 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Categorías · APU{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Catálogo" %}
+{% pestanas pestanas %}
 <div>
-  <h1 class="text-2xl font-semibold">Categorías de APU</h1>
+  <h2 class="text-2xl font-semibold">Categorías de APU</h2>
   <p class="mt-1 max-w-2xl text-sm text-base-content/60">Agrupan los APU de la empresa («Obra gruesa», «Acabados»…). El orden de esta lista es el que se usa en los filtros. La IA reutiliza estos nombres exactos al clasificar una actividad nueva.</p>
 </div>
 

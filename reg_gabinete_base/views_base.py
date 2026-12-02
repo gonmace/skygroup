@@ -13,6 +13,7 @@ from reg_base.acceso import acceso_tipo
 
 from . import calculo, grafico, planilla, servicios
 from .forms import DIAS, ValoresForm
+from .views import pestanas
 from .models import CLAVE, Hito, ItemContrato, ProyectoGabinete
 
 PASOS_BASE = (('valores', 'Valores del contrato'), ('items', 'Ítems'), ('cronograma', 'Cronograma'),
@@ -54,7 +55,7 @@ def proyectos(request):
         pg.n_versiones = len(pg.versiones.all())
         pg.por_aplicar = sum(1 for c in pg.cambios.all() if c.estado == 'aprobada' and c.linea_base_id is None)
     return render(request, 'reg_gabinete_base/base/proyectos.html', {
-        'lista': lista, 'puede_gestionar': puede, 'dias': DIAS, 'dia_corte': empresa.dia_corte_gabinete})
+        'pestanas': pestanas('linea_base', puede), 'lista': lista, 'puede_gestionar': puede, 'dias': DIAS, 'dia_corte': empresa.dia_corte_gabinete})
 
 
 @require_POST

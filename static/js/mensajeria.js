@@ -85,7 +85,10 @@ document.addEventListener('DOMContentLoaded', function () {
       cont.innerHTML = t;
       pintarContadores();
       var b = el('[data-msj-buscar]'); if (b) b.focus({ preventScroll: true });
-    }).catch(function () { cont.textContent = 'No se pudo cargar la mensajería.'; });
+    }).catch(function () {
+      cont.textContent = 'No se pudo cargar la mensajería.';
+      if (window.avisar) window.avisar('No se pudo cargar la mensajería. Revisa tu conexión e inténtalo de nuevo.', 'error', { titulo: 'Mensajería' });
+    });
   }
   function refrescarLista() {
     if (!listaVisible()) return;
@@ -130,6 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }).catch(function () {
       convActual = null; guardar();
       cont.textContent = 'No se pudo abrir la conversación.';
+      if (window.avisar) window.avisar('No se pudo abrir la conversación. Revisa tu conexión e inténtalo de nuevo.', 'error', { titulo: 'Mensajería' });
     });
   }
   function marcarLeido() {
@@ -189,8 +193,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ── Redacción: adjuntos y envío ─────────────────────────────────────────────────────────────────
   function mostrarError(txt) {
-    var e = el('[data-msj-error]'); if (!e) return;
-    e.textContent = txt || ''; e.classList.toggle('hidden', !txt);
+    // Los errores salen como toast estándar; la línea [data-msj-error] queda oculta (se vacía al reintentar).
+    var e = el('[data-msj-error]'); if (e) { e.textContent = ''; e.classList.add('hidden'); }
+    if (txt && window.avisar) window.avisar(txt, 'error', { titulo: 'Mensajería' });
   }
   function pintarPrevias() {
     var ul = el('[data-msj-previas]'); if (!ul) return;
@@ -259,7 +264,7 @@ document.addEventListener('DOMContentLoaded', function () {
       pedir('m/' + id + '/editar/', { method: 'POST', body: fd }).then(function (r) { return r.json(); }).then(function (d) {
         if (!d.ok) { burbuja.innerHTML = previo; mostrarError(d.error || 'No se pudo editar.'); return; }
         reemplazar(id, d.html);
-      }).catch(function () { burbuja.innerHTML = previo; });
+      }).catch(function () { burbuja.innerHTML = previo; mostrarError('Sin conexión: el mensaje no se editó.'); });
     });
   }
   function reemplazar(id, htmlTxt) {
@@ -272,6 +277,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!ok) return;
       pedir('m/' + id + '/borrar/', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.ok) { var n = el('[data-msj-id="' + id + '"]'); if (n) n.remove(); limpiarDias(); actualizarVacio(); }
+        else mostrarError(d.error || 'No se pudo borrar el mensaje.');
       }).catch(function () { mostrarError('No se pudo borrar el mensaje.'); });
     });
   }

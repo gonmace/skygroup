@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}{% if obj %}Editar {{ obj.codigo|default:obj.nombre }}{% else %}Nuevo: {{ termino_proyecto }}{% endif %}{% endblock %}
 {% block content_main %}
+{% with t=termino_proyecto|lower %}{% if obj %}{% encabezado titulo="Editar "|add:t descripcion=obj.nombre %}{% endencabezado %}{% else %}{% encabezado titulo="Nuevo "|add:t %}{% endencabezado %}{% endif %}{% endwith %}
 <form method="post" class="space-y-4">
   {% csrf_token %}
   <div class="card bg-base-100"><div class="card-body gap-4">

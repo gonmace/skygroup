@@ -1,11 +1,13 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}{% if perfil %}Editar {{ perfil.nombre }}{% else %}Nuevo perfil{% endif %}{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
-{% url 'apu_catalogo:inicio' as url_inicio %}
+{% migas titulo=perfil|yesno:"Editar perfil,Nuevo perfil" %}
+{% url 'apu_catalogo:perfiles' as url_inicio %}
 <div>
   <a href="{% if perfil %}{% url 'apu_catalogo:perfil_detalle' perfil.pk %}{% else %}{{ url_inicio }}{% endif %}" class="inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-base-content">{% include "components/icon.html" with name="chevron-left" cls="size-4" %} {% if perfil %}{{ perfil.nombre }}{% else %}Perfiles de cálculo{% endif %}</a>
-  <h1 class="mt-1 text-2xl font-semibold">{% if perfil %}Editar perfil{% else %}Nuevo perfil{% endif %}</h1>
+  <h2 class="mt-1 text-2xl font-semibold">{% if perfil %}Editar perfil{% else %}Nuevo perfil{% endif %}</h2>
   <p class="mt-1 max-w-3xl text-sm text-base-content/60">Cada tarjeta es un concepto del APU. Elige sobre qué líneas se aplica y prueba el resultado con montos de ejemplo antes de guardar. Los presupuestos ya hechos conservan su propia copia.</p>
 </div>
 

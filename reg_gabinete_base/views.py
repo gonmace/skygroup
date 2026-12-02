@@ -21,6 +21,16 @@ from reg_base.estado import color_estado
 from reg_base.tipos import tipo
 
 from . import servicios
+
+
+def pestanas(activa, puede_gestionar):
+    """Pestañas de Supervisión Gabinete: Informes y, para quien gestiona, Línea base (antes dos entradas del menú)."""
+    from django.urls import reverse
+    if not puede_gestionar:
+        return []
+    return [{'nombre': 'Informes', 'url': reverse('reg_gabinete_base:lista'), 'activa': activa == 'informes'},
+            {'nombre': 'Línea base', 'url': reverse('reg_gabinete_base:proyectos'), 'activa': activa == 'linea_base'}]
+
 from .forms import NuevoInformeForm
 from .models import CLAVE, ProyectoGabinete, RegGabineteBase
 
@@ -55,10 +65,11 @@ def lista(request):
                        POR_PAGINA).get_page(request.GET.get('page'))
     for r in pagina:
         r.color = color_estado(r)
+    puede_gestionar = tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa)
     return render(request, 'reg_gabinete_base/lista.html', {
-        'pagina': pagina, 'habilitados': habilitados, 'sel': sel,
+        'pestanas': pestanas('informes', puede_gestionar), 'pagina': pagina, 'habilitados': habilitados, 'sel': sel,
         'puede_nuevo': tiene_capacidad(user, 'reg.cargar_datos', empresa),
-        'puede_gestionar': tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa)})
+        'puede_gestionar': puede_gestionar})
 
 
 @_acceso('reg.cargar_datos')

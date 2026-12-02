@@ -1,11 +1,13 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}{{ perfil.nombre }}{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo=perfil.nombre %}
 <div class="flex flex-wrap items-start justify-between gap-4">
   <div class="min-w-0">
-    <a href="{% url 'apu_catalogo:inicio' %}" class="inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-base-content">{% include "components/icon.html" with name="chevron-left" cls="size-4" %} Perfiles de cálculo</a>
-    <h1 class="mt-1 flex flex-wrap items-center gap-2 text-2xl font-semibold">{{ perfil.nombre }}{% if perfil.es_plantilla %}<span class="badge badge-ghost">Plantilla</span>{% endif %}</h1>
+    <a href="{% url 'apu_catalogo:perfiles' %}" class="inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-base-content">{% include "components/icon.html" with name="chevron-left" cls="size-4" %} Perfiles de cálculo</a>
+    <h2 class="mt-1 flex flex-wrap items-center gap-2 text-2xl font-semibold">{{ perfil.nombre }}{% if perfil.es_plantilla %}<span class="badge badge-ghost">Plantilla</span>{% endif %}</h2>
     <div class="mt-2 flex flex-wrap gap-2 text-sm">
       {% if perfil.pais %}<span class="badge badge-outline font-mono">{{ perfil.pais }}</span>{% endif %}
       <span class="badge badge-outline font-mono">{{ perfil.moneda }}</span>

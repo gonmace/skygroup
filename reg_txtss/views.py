@@ -33,6 +33,21 @@ def _tabs(empresa):
     return list(empresa.tipos_proyecto.all())
 
 
+def _pestanas(request, tipos, elegido, borrados=None, ver_borrados=False):
+    """Pestañas de la lista: «Todos» y un tipo de proyecto por pestaña, y «Borrados» al final (solo el superusuario,
+    `borrados` es None para el resto). Sin tipos ni papelera no se pinta ninguna."""
+    base = request.path
+    pestanas = []
+    if tipos:
+        pestanas = [{'nombre': 'Todos', 'url': base, 'activa': not elegido.isdigit() and not ver_borrados}] + [
+            {'nombre': t.nombre, 'url': f'{base}?tipo={t.pk}', 'activa': elegido == str(t.pk) and not ver_borrados} for t in tipos]
+    elif borrados is not None:
+        pestanas = [{'nombre': 'Registros', 'url': base, 'activa': not ver_borrados}]
+    if borrados is not None:
+        pestanas.append({'nombre': f'Borrados ({borrados.paginator.count})', 'url': f'{base}?ver=borrados', 'activa': ver_borrados})
+    return pestanas
+
+
 def _volver(request, por_defecto, **kwargs):
     """Redirige a `next` (POST) si es una ruta propia; si no, al destino por defecto."""
     destino = request.POST.get('next', '')
@@ -107,6 +122,9 @@ def lista(request):
         borrados, contexto['orden_b'] = ordenar(request, borrados, {**COLUMNAS, 'borrado': 'updated_at'}, defecto=('-updated_at', '-id'),
                                                 param='ordb', param_dir='dirb', param_pagina='pb')
         contexto['borrados'] = Paginator(borrados, POR_PAGINA).get_page(request.GET.get('pb'))
+    ver_borrados = es_super and request.GET.get('ver') == 'borrados'
+    contexto['ver_borrados'] = ver_borrados
+    contexto['pestanas'] = _pestanas(request, tabs, tipo, contexto.get('borrados'), ver_borrados)
     return render(request, 'reg_txtss/lista.html', contexto)
 
 

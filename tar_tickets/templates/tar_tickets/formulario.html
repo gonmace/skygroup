@@ -1,10 +1,11 @@
 {% extends "shell.html" %}
-{% load static tareas_extras %}
+{% load static tareas_extras interfaz %}
 {% block title %}{% if creando %}Nuevo ticket{% else %}Editar {{ t.clave }}{% endif %}{% endblock %}
 {% block page_title %}{% if creando %}Nuevo ticket{% else %}Editar {{ t.clave }}{% endif %}{% endblock %}
 
 {% block content_main %}
 <div class="mx-auto max-w-3xl">
+  {% encabezado titulo=creando|yesno:"Nuevo ticket,Editar ticket" descripcion=t.clave|default:"" %}{% endencabezado %}
   <form method="post" class="space-y-5">
     {% csrf_token %}
     {% if form.non_field_errors %}<div role="alert" class="flex items-center gap-2 rounded-xl border border-error/40 bg-error/10 px-3 py-2 text-sm text-error">{% include "components/icon.html" with name="alert-triangle" cls="size-4 shrink-0" %}<span>{{ form.non_field_errors.0 }}</span></div>{% endif %}

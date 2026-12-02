@@ -1,10 +1,12 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Contratistas{% endblock %}
 {% block content_main %}
-<p class="mb-3 shrink-0 max-w-3xl text-sm text-base-content/70">Los contratistas son las organizaciones externas que trabajan para <strong>{{ empresa.nombre }}</strong>. Cada persona puede pertenecer a uno, y quien administra un contratista ve solo lo de su contratista.</p>
-<div class="mb-3 flex shrink-0 items-center justify-end gap-2">
+{% encabezado titulo="Contratistas" descripcion="Los contratistas son las organizaciones externas que trabajan para la empresa. Cada persona puede pertenecer a uno, y quien administra un contratista ve solo lo de su contratista." %}
   <a href="{% url 'panel:contratista_nuevo' %}" class="btn btn-primary btn-md px-3 sm:btn-sm" title="Nuevo contratista" aria-label="Nuevo contratista">{% include "components/icon.html" with name="plus" cls="size-5 sm:size-4" %}<span class="hidden sm:inline">Nuevo contratista</span></a>
-</div>
+{% endencabezado %}
+{% pestanas pestanas %}
+{% if not ver_elim %}
 <div class="table-card min-h-[22rem] max-h-[70vh] overflow-auto">
   <table class="table tabla-fija">
     <thead><tr><th>Contratista</th><th class="text-center">Código</th><th class="text-center">Miembros</th><th class="text-center">Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
@@ -34,8 +36,9 @@
     </tbody>
   </table>
 </div>
-{% if eliminados is not None %}
-<section class="mt-6" aria-labelledby="papelera">
+{% endif %}
+{% if ver_elim %}
+<section class="mt-2" aria-labelledby="papelera">
   <h2 id="papelera" class="mb-2 text-sm font-semibold text-base-content/70">Eliminados <span class="font-normal">(solo visible para el superusuario)</span></h2>
   <div class="table-card min-h-[14rem] max-h-[50vh] overflow-auto">
     <table class="table tabla-fija">

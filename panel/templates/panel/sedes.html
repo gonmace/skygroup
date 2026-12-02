@@ -1,10 +1,10 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Sedes{% endblock %}
 {% block content_main %}
-<p class="mb-3 max-w-3xl text-sm text-base-content/70">Las sedes son las oficinas, bases o ciudades de <strong>{{ empresa.nombre }}</strong>. Asignar una sede a cada usuario es opcional.</p>
-<div class="mb-3 flex items-center justify-end gap-2">
+{% encabezado titulo="Sedes" descripcion="Las sedes son las oficinas, bases o ciudades de la empresa. Asignar una sede a cada usuario es opcional." %}
   <a href="{% url 'panel:sede_nueva' %}" class="btn btn-primary btn-sm btn-compacto px-2" title="Nueva sede" aria-label="Nueva sede">{% include "components/icon.html" with name="plus" cls="size-4" %}<span class="hidden sm:inline">Nueva sede</span></a>
-</div>
+{% endencabezado %}
 <div class="table-card max-h-[70vh] overflow-auto">
   <table class="table tabla-fija">
     <thead><tr><th>Sede</th><th class="text-center">Miembros</th><th class="text-center">Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>

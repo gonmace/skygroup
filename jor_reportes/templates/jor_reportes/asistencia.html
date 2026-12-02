@@ -1,7 +1,10 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Reporte de asistencia{% endblock %}
 {% block wrap_class %}space-y-4{% endblock %}
 {% block content_main %}
+{% migas titulo="Reporte de asistencia" %}
+{% pestanas pestanas %}
 {% url 'jor_reportes:asistencia_excel' as url_excel %}
 <div>
   <p class="mb-3 text-sm text-base-content/60">{{ periodo.etiqueta }}</p>

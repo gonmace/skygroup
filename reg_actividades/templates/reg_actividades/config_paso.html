@@ -18,7 +18,7 @@
         {% include "reg_actividades/_selector_icono.html" with actual=pw.config.icono %}
         <div class="flex justify-end gap-2">
           <button class="btn btn-sm">Guardar</button>
-          <button type="submit" formaction="{% url 'reg_actividades:widget_eliminar' paso.pk pw.pk %}" class="btn btn-ghost btn-sm text-error" formnovalidate>Quitar</button>
+          <button type="submit" formaction="{% url 'reg_actividades:widget_eliminar' paso.pk pw.pk %}" class="btn-icono icono-peligro" formnovalidate title="Quitar elemento" aria-label="Quitar elemento {{ pw.widget_slug }}" data-confirmar-click="¿Quitar el elemento «{{ pw.widget_slug }}» de este paso? Se pierde su configuración.">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
         </div>
       </div></form>
     {% empty %}<p class="text-sm text-base-content/60">Este paso aún no tiene elementos.</p>{% endfor %}

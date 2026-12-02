@@ -24,7 +24,6 @@ class RegGabineteBaseConfig(AppConfig):
         def activo(request):
             return esta_habilitado(getattr(request, 'empresa', None), 'gabinete-base')
 
-        registrar_item('reg', 'Supervisión Gabinete', 'reg_gabinete_base:lista', 'chart',
+        registrar_item('reg', 'Supervisión Gabinete', 'reg_gabinete_base:lista', 'monitor',
                        capacidad='reg.gabinete_base.ver', orden=17, condicion=activo, seccion='Supervisión')
-        registrar_item('reg', 'Línea base', 'reg_gabinete_base:proyectos', 'calendar',
-                       capacidad='reg.gabinete_base.linea_base', orden=18, condicion=activo, seccion='Supervisión')
+

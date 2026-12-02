@@ -1,7 +1,8 @@
 from django.contrib import messages
 from django.http import Http404
 from django.db.models import Count, OuterRef, Subquery
-from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.safestring import mark_safe
@@ -10,8 +11,6 @@ from django.views.decorators.http import require_POST
 from cuentas.capacidades import tiene_capacidad
 from empresas.acceso import acceso_modulo
 from proyectos.estados import criterio_obra, estados_de
-from proyectos.forms import TipoProyectoForm
-from proyectos.models import TipoProyecto
 
 from . import tipos
 from .alcance import registros_visibles
@@ -89,8 +88,19 @@ def inicio(request):
             hay_mapa = True
         acciones += ctx.get('acciones', [])
         paneles.append({'tipo': t, 'html': mark_safe(render_to_string(t.plantilla_panel, ctx, request=request))})
+    # Con 3 o más paneles el Resumen se divide: tarjetas cortas en «General» y un panel por pestaña (`?panel=<clave>`).
+    pestanas = []
+    if len(paneles) >= 3:
+        elegido = request.GET.get('panel', '')
+        base = reverse('reg_base:inicio')
+        pestanas = [{'nombre': 'General', 'url': base, 'activa': elegido not in {p['tipo'].clave for p in paneles}}] + [
+            {'nombre': p['tipo'].nombre, 'url': f"{base}?panel={p['tipo'].clave}", 'activa': elegido == p['tipo'].clave}
+            for p in paneles]
+        paneles = [p for p in paneles if p['tipo'].clave == elegido]
+        if paneles:
+            tarjetas = []
     return render(request, 'reg_base/inicio.html', {
-        'tarjetas': [t for t in tarjetas if t],
+        'pestanas': pestanas, 'tarjetas': [t for t in tarjetas if t],
         'paneles': paneles, 'acciones': acciones, 'hay_mapa': hay_mapa,
         'puede_configurar': tiene_capacidad(user, 'reg.config.manage', empresa),
         'hoy': timezone.localdate(),
@@ -98,29 +108,19 @@ def inicio(request):
     })
 
 
+def pestanas_config(activa):
+    """Pestañas de la configuración de Registros (una sola entrada del menú, `Configuración`)."""
+    from django.urls import reverse
+    return [{'nombre': n, 'url': reverse(u), 'activa': c == activa} for c, n, u in (
+        ('tipos_registro', 'Tipos de registro', 'reg_base:tipos'),
+        ('pasos', 'Pasos', 'reg_actividades:pasos_config'), ('plantillas', 'Plantillas', 'reg_actividades:plantillas'),
+        ('tipos_proyecto', 'Tipos de proyecto', 'proyectos:tipos'))]    # se gestionan en Proyectos (una sola pantalla)
+
+
 @acceso_modulo('reg', 'reg.config.manage')
 def config(request):
-    """Configuración de Registros: los tipos de proyecto (opcionales; sin tipos, todos son del tipo por defecto)."""
-    empresa = request.empresa
-    form = TipoProyectoForm(request.POST or None, empresa=empresa)
-    if request.method == 'POST' and form.is_valid():
-        form.save()
-        messages.success(request, 'Tipo creado.')
-        return redirect('reg_base:config')
-    tipos = [(t, t.proyectos.filter(is_deleted=False).count()) for t in empresa.tipos_proyecto.all()]
-    return render(request, 'reg_base/config.html', {'form': form, 'tipos': tipos})
-
-
-@acceso_modulo('reg', 'reg.config.manage')
-@require_POST
-def tipo_eliminar(request, pk):
-    tipo = get_object_or_404(TipoProyecto, pk=pk, empresa=request.empresa)
-    if tipo.proyectos.exists():
-        messages.error(request, f'«{tipo.nombre}» tiene {request.empresa.termino_proyecto_plural.lower()} asociados.')
-    else:
-        tipo.delete()
-        messages.success(request, 'Tipo eliminado.')
-    return redirect('reg_base:config')
+    """URL de siempre de la configuración: los tipos de proyecto se gestionan solo en Proyectos → Tipos."""
+    return redirect('proyectos:tipos')
 
 
 @acceso_modulo('reg', 'reg.config.manage')
@@ -130,7 +130,7 @@ def tipos_registro(request):
     activos = {t.clave for t in tipos.habilitados(empresa)}
     filas = [{'tipo': t, 'activo': t.clave in activos,
               'registros': t.modelo.objects.filter(empresa=empresa, is_deleted=False).count()} for t in tipos.todos()]
-    return render(request, 'reg_base/tipos.html', {'filas': filas})
+    return render(request, 'reg_base/tipos.html', {'filas': filas, 'pestanas': pestanas_config('tipos_registro')})
 
 
 @acceso_modulo('reg', 'reg.config.manage')

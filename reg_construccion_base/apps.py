@@ -28,7 +28,7 @@ class RegConstruccionBaseConfig(AppConfig):
             return esta_habilitado(getattr(request, 'empresa', None), 'construccion-base')
 
         # Grupo «Supervisión» de la barra lateral (las entradas sin sección, como TX/TSS, van antes, sin encabezado).
-        registrar_item('reg', 'Supervisión Campo', 'reg_construccion_base:lista', 'building',
+        registrar_item('reg', 'Supervisión Campo', 'reg_construccion_base:lista', 'ruler',
                        capacidad='reg.construccion_base.ver', orden=15, condicion=activo, seccion='Supervisión')
         registrar_item('reg', 'Hallazgos', 'reg_construccion_base:hallazgos', 'eye',
                        capacidad='reg.construccion_base.ver', orden=16, condicion=activo, seccion='Supervisión')

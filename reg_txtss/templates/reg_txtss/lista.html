@@ -1,6 +1,10 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}TX/TSS{% endblock %}
 {% block content_main %}
+{% migas titulo="TX/TSS" %}
+{% pestanas pestanas %}
+{% if not ver_borrados %}
 <div class="mb-4 flex flex-wrap items-end gap-2">
   <form method="get" class="flex flex-1 flex-wrap items-end gap-2">
     {% if tipo %}<input type="hidden" name="tipo" value="{{ tipo }}">{% endif %}
@@ -50,8 +54,10 @@
 </dialog>
 {% endif %}
 
-{% if es_super and borrados %}
-<section class="mt-10">
+{% endif %}
+
+{% if ver_borrados %}
+<section>
   <h2 class="mb-1 text-lg font-semibold">Borrados</h2>
   <p class="mb-3 text-sm text-base-content/60">Solo tú, como superusuario, ves y puedes restaurar estos registros.</p>
   <div class="table-card">
@@ -74,6 +80,7 @@
             </form>
           </td>
         </tr>
+      {% empty %}<tr><td colspan="7" class="py-6 text-center text-base-content/60">No hay registros borrados.</td></tr>
       {% endfor %}
       </tbody>
     </table>

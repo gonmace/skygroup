@@ -1,11 +1,12 @@
 {% extends "shell.html" %}
-{% load apu_tags %}
+{% load apu_tags interfaz %}
 {% block page_title %}Proyectos · APU{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Proyectos con APU" %}
 <header class="flex flex-wrap items-start justify-between gap-4">
   <div>
-    <h1 class="text-2xl font-semibold">Proyectos con APU</h1>
+    <h2 class="text-2xl font-semibold">Proyectos con APU</h2>
     <p class="mt-1 max-w-2xl text-sm text-base-content/60">Resumen de cada proyecto. Entra a uno para ver el listado de todos sus APU. Cada proyecto tiene su propio perfil de cálculo e incidencias, y al cambiarlas se actualiza el precio de todos sus APU.</p>
   </div>
   {% if puede_incidencias and hay_sin_habilitar %}<a href="{% url 'apu_catalogo:habilitar' %}" class="btn btn-primary btn-sm gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Habilitar proyecto</a>{% endif %}

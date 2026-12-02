@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Nuevo informe semanal{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Nuevo informe semanal" %}{% endencabezado %}
 <form method="post" class="card max-w-2xl bg-base-100"><div class="card-body gap-4">
   {% csrf_token %}
   <p class="text-sm text-base-content/70">Solo aparecen los habilitados (con línea base confirmada).</p>

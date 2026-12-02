@@ -1,12 +1,13 @@
 {% extends "shell.html" %}
-{% load static %}
+{% load static interfaz %}
 {% block page_title %}{{ plantilla.nombre }} · Plantillas APU{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo=plantilla.nombre %}
 <div class="flex flex-wrap items-start justify-between gap-4">
   <div class="min-w-0">
     <a href="{% url 'apu_generador:plantillas' %}" class="inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-base-content">{% include "components/icon.html" with name="chevron-left" cls="size-4" %} Plantillas</a>
-    <h1 class="mt-1 text-2xl font-semibold">{{ plantilla.nombre }}</h1>
+    <h2 class="mt-1 text-2xl font-semibold">{{ plantilla.nombre }}</h2>
     <p class="mt-0.5 max-w-3xl text-sm text-base-content/60">{{ plantilla.descripcion|default:"Sin descripción." }}</p>
   </div>
 </div>

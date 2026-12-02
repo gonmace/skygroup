@@ -423,6 +423,7 @@ def miembros(request):
     if request.user.is_superuser:  # papelera: solo la ve el superusuario
         eliminados = (Membresia.objects.filter(empresa=empresa, user__is_deleted=True)
                       .select_related('user', 'rol').order_by('-user__eliminado_en'))
+    ver_elim, pestanas = pestanas_eliminados(request, eliminados)
     # Administradores de ESTA empresa que no son miembros. Un superusuario sin cargo ni asignación como administrador
     # no se lista: no recibe mensajes ni tareas de la empresa.
     administradores = (User.objects.filter(is_deleted=False, empresas_administradas=empresa)
@@ -433,7 +434,7 @@ def miembros(request):
         u.admin_aqui = u.pk in ids_admin
     return render(request, 'panel/miembros.html', {
         'administradores': administradores,
-        'resumen': resumen, 'con_puesto': con_puesto, 'puestos': puestos, 'eliminados': eliminados, 'lista': lista, 'columnas': columnas, 'roles': empresa.roles.filter(activo=True),
+        'resumen': resumen, 'con_puesto': con_puesto, 'puestos': puestos, 'eliminados': eliminados, 'ver_elim': ver_elim, 'pestanas': pestanas, 'lista': lista, 'columnas': columnas, 'roles': empresa.roles.filter(activo=True),
         'contratistas': empresa.contratistas.filter(is_deleted=False, activo=True),
         'sedes': empresa.sedes.filter(activo=True),
     })
@@ -736,8 +737,6 @@ def acceso(request):
                 messages.success(request, f'{form_correo.instance.email} bloqueado para el alta automática.')
                 return redirect('panel:acceso')
     return render(request, 'panel/acceso.html', {
-        # Se envía a `miembro_nuevo` (el mismo alta de Usuarios); `auto_id` evita repetir el id del correo bloqueado.
-        'form_invitar': MiembroForm(empresa=empresa, auto_id='invitar_%s'),
         'form_dominio': form_dominio, 'form_correo': form_correo,
         'dominios': empresa.dominios_permitidos.select_related('rol'),
         'bloqueados': empresa.correos_bloqueados.all(),
@@ -895,6 +894,16 @@ def rol_matriz(request, pk):
 # ── Contratistas (organizaciones dentro de la empresa) ────────────────────────
 
 @empresa_requerida
+def pestanas_eliminados(request, eliminados, nombre='Activos'):
+    """Pestañas «Activos / Eliminados» (solo el superusuario ve las eliminadas: `eliminados` es None para el resto).
+    Devuelve (viendo_eliminados, pestanas). La lista de siempre y la papelera son dos pestañas de la misma pantalla."""
+    if eliminados is None:
+        return False, []
+    ver = request.GET.get('ver') == 'eliminados'
+    return ver, [{'nombre': nombre, 'url': request.path, 'activa': not ver},
+                 {'nombre': f'Eliminados ({eliminados.count()})', 'url': f'{request.path}?ver=eliminados', 'activa': ver}]
+
+
 @requiere_capacidad('empresas.contratistas.manage')
 def contratistas(request):
     lista = (Contratista.objects.filter(empresa=request.empresa, is_deleted=False)
@@ -902,7 +911,8 @@ def contratistas(request):
     eliminados = None
     if request.user.is_superuser:  # papelera: solo la ve el superusuario
         eliminados = Contratista.objects.filter(empresa=request.empresa, is_deleted=True).order_by('-actualizado')
-    return render(request, 'panel/contratistas.html', {'lista': lista, 'eliminados': eliminados})
+    ver_elim, pestanas = pestanas_eliminados(request, eliminados)
+    return render(request, 'panel/contratistas.html', {'lista': lista, 'eliminados': eliminados, 'ver_elim': ver_elim, 'pestanas': pestanas})
 
 
 @empresa_requerida

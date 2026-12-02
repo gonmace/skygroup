@@ -2,7 +2,7 @@
 
 **Vocabulario de la interfaz:** *Cargo* = `RolEmpresa` (nombre propio que pone cada empresa: ITO, Supervisor…). *Nivel de acceso* = `RolBase` (los cuatro roles base RACI fijos, que definen los permisos por defecto). En el código se conservan los nombres `RolEmpresa`/`rol_base`.
 
-La plataforma tiene **cuatro roles base de empresa**, alineados a la matriz RACI de PMBOK. **Ser superusuario o administrador de sistema no es un nivel de la RACI**; un administrador que además tiene un cargo está en ella por ese cargo (ver [más abajo](#superusuario-y-administradores-de-sistema)). Cada empresa pone sus propios nombres visibles encima de los roles base (`RolEmpresa`) y ajusta la matriz de permisos en *Inicio → Roles y permisos*.
+La plataforma tiene **cuatro roles base de empresa**, alineados a la matriz RACI de PMBOK. **Ser superusuario o administrador de sistema no es un nivel de la RACI**; un administrador que además tiene un cargo está en ella por ese cargo (ver [más abajo](#superusuario-y-administradores-de-sistema)). Cada empresa pone sus propios nombres visibles encima de los roles base (`RolEmpresa`) y ajusta la matriz de permisos en *Inicio → Cargos y permisos*.
 
 | Rol base | RACI | Quién es | Ejemplos de nombre por módulo |
 |---|---|---|---|

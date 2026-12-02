@@ -18,8 +18,11 @@ class ApuCatalogoConfig(AppConfig):
         })
 
         from panel.menu import registrar_item
-        registrar_item('apu', 'Inicio', 'apu_catalogo:inicio', 'calculator', capacidad='apu.ver', orden=10, exacto=True)
-        registrar_item('apu', 'APU', 'apu_catalogo:items', 'list', capacidad='apu.ver', orden=30)
-        registrar_item('apu', 'Proyectos', 'apu_catalogo:proyectos', 'folder', capacidad='apu.ver', orden=40)
-        registrar_item('apu', 'Insumos', 'apu_catalogo:insumos', 'tag', capacidad='apu.ver', orden=50)
-        registrar_item('apu', 'Categorías', 'apu_catalogo:categorias', 'tag', capacidad='apu.ver', orden=45)
+        # Trabajo primero (Nuevo APU y Pendientes, en apu_generador); el Resumen va debajo. Sin título de sección.
+        registrar_item('apu', 'Resumen', 'apu_catalogo:inicio', 'calculator', capacidad='apu.ver', orden=18, exacto=True)
+        registrar_item('apu', 'APU', 'apu_catalogo:items', 'list', capacidad='apu.ver', orden=30, seccion='Base')
+        registrar_item('apu', 'Proyectos', 'apu_catalogo:proyectos', 'folder', capacidad='apu.ver', orden=40, seccion='Base')
+        # Catálogo: Insumos y Categorías son pestañas de una sola entrada (`apu_catalogo.views.pestanas_catalogo`).
+        registrar_item('apu', 'Catálogo', 'apu_catalogo:insumos', 'tag', capacidad='apu.ver', orden=45, seccion='Catálogo',
+                       activo_en=('apu_catalogo:categorias',))
+        registrar_item('apu', 'Perfiles de cálculo', 'apu_catalogo:perfiles', 'settings', capacidad='apu.ver', orden=50, seccion='Catálogo')

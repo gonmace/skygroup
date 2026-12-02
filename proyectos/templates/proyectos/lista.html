@@ -1,5 +1,5 @@
 {% extends "shell.html" %}
-{% load static %}
+{% load static interfaz %}
 {% block extra_head %}{% if vista == 'mapa' and puntos %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endif %}{% endblock %}
 {% block extra_scripts %}{% if vista == 'mapa' and puntos %}<script src="{% static 'vendor/leaflet/leaflet.js' %}" defer></script>
 <script src="{% static 'js/proyectos-mapa.js' %}" defer></script>{% endif %}{% endblock %}
@@ -8,6 +8,7 @@
 {% block main_class %}flex flex-col overflow-hidden{% endblock %}
 {% block wrap_class %}flex min-h-0 w-full flex-1 flex-col{% endblock %}
 {% block content_main %}
+{% migas titulo=termino_proyectos %}
 {# Barra: en móvil solo vista + Tipos + Nuevo (sin buscar ni filtrar); desde `sm` una sola línea con buscador y filtro. Los grupos se aplanan con `contents`. #}
 <form method="get" class="mb-3 flex shrink-0 flex-wrap items-center gap-2">
   <div class="contents">

@@ -1,12 +1,13 @@
 {% extends "shell.html" %}
-{% load static reg_ui gabinete %}
+{% load static reg_ui gabinete interfaz %}
 {% block page_title %}Gabinete · {{ r.proyecto.codigo|default:"—" }} · semana {{ r.numero }}{% endblock %}
 {% block wrap_max %}max-w-[96rem]{% endblock %}
 {% block content_main %}
+{% migas titulo="Informe semanal" %}
 <div class="mb-4 flex flex-wrap items-start gap-3">
   <div class="min-w-0 flex-1">
     <a href="{% url 'reg_gabinete_base:lista' %}?proyecto={{ r.proyecto_id }}" class="btn btn-ghost btn-sm -ml-3 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Informes</a>
-    <h1 class="mt-1 text-2xl font-semibold">Informe semanal {{ r.numero }} · {{ r.proyecto.nombre|default:"Sin proyecto" }}</h1>
+    <h2 class="mt-1 text-2xl font-semibold">Informe semanal {{ r.numero }} · {{ r.proyecto.nombre|default:"Sin proyecto" }}</h2>
     <p class="text-sm text-base-content/70">Período {{ r.periodo_desde|date:"d/m/Y" }} – {{ r.fecha|date:"d/m/Y" }} · {{ r.responsable_nombre }}{% if med %} · línea base versión {{ med.version.version }}{% endif %}</p>
   </div>
   <div class="flex flex-wrap gap-2">

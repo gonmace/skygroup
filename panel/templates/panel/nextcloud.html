@@ -1,7 +1,9 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% load static %}
 {% block page_title %}Nextcloud{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Nextcloud" descripcion="Inicio de sesión con el Nextcloud de la empresa." %}{% endencabezado %}
 <div class="grid gap-6 lg:grid-cols-3">
   <form method="post" class="card bg-base-100 lg:col-span-2"><div class="card-body gap-4">
     {% csrf_token %}
@@ -68,7 +70,10 @@
     <h2 class="card-title text-base">Registrar en Nextcloud</h2>
     <p>En Nextcloud: Ajustes → Seguridad → Cliente OAuth 2.0. Crea un cliente con esta URI de redirección:</p>
     <code class="break-all rounded bg-base-200 p-2" id="nc-uri">{{ redirect_uri }}</code>
-    <button type="button" class="btn btn-sm btn-ghost self-start" onclick="navigator.clipboard.writeText(document.getElementById('nc-uri').textContent)">Copiar</button>
+    <button type="button" class="btn-icono self-start" data-copiar="nc-uri" title="Copiar la URI" aria-label="Copiar la URI de redirección">
+      <span data-copiar-icono>{% include "components/icon.html" with name="copy" cls="size-5" %}</span>
+      <span data-copiar-hecho class="hidden text-success">{% include "components/icon.html" with name="check" cls="size-5" %}</span>
+    </button>
     <p class="text-base-content/70">Copia aquí el Client ID y el Client secret que te muestre Nextcloud.</p>
   </div></aside>
 </div>

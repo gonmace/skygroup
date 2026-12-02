@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}{{ termino_certificado }}{% endblock %}
 {% block content_main %}
+{% encabezado titulo=termino_certificado pestanas=pestanas %}{% endencabezado %}
 <form method="get" class="card max-w-xl bg-base-100"><div class="card-body gap-4">
   <input type="hidden" name="descargar" value="1">
   <p class="text-sm text-base-content/70">Rellena la plantilla de la empresa con las jornadas, ausencias y notas del calendario del período.

@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Pasos de Registros{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Configuración de Registros" pestanas=pestanas %}{% endencabezado %}
 <div class="mb-4 flex flex-wrap items-center gap-2">
   <p class="max-w-2xl text-sm text-base-content/70">Un <strong>paso</strong> agrupa los elementos (formularios, fotos, ubicación…) que se llenan en una visita. Los pasos se ordenan dentro de una <a class="link" href="{% url 'reg_actividades:plantillas' %}">plantilla</a>.</p>
   <form method="post" action="{% url 'reg_actividades:sembrar' %}" class="ml-auto" data-confirmar="¿Crear pasos y plantillas de ejemplo?">{% csrf_token %}<button class="btn btn-ghost btn-sm">Crear configuración de ejemplo</button></form>

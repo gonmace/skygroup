@@ -1,7 +1,9 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Resumen{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Resumen" %}
 <div class="flex flex-wrap items-end justify-between gap-3">
   <div>
     <h2 class="text-2xl font-semibold tracking-tight">Hola, {{ request.user.first_name|default:request.user.email }}</h2>
@@ -9,7 +11,7 @@
   </div>
   <div class="flex flex-wrap gap-2">
     {% if puede_ver_equipo %}<a href="{% url 'jor_diario:equipo' %}" class="btn btn-sm btn-primary">{% include "components/icon.html" with name="users" cls="size-4" %} Ver equipo</a>{% endif %}
-    {% if puede_aprobar %}<a href="{% url 'jor_diario:ausencias' %}" class="btn btn-sm">{% include "components/icon.html" with name="calendar-off" cls="size-4" %} Ausencias</a>{% endif %}
+    {% if puede_aprobar %}<a href="{% url 'jor_diario:ausencias_equipo' %}" class="btn btn-sm">{% include "components/icon.html" with name="calendar-off" cls="size-4" %} Ausencias</a>{% endif %}
   </div>
 </div>
 

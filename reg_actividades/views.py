@@ -8,6 +8,7 @@ from cuentas.capacidades import tiene_capacidad
 from empresas.acceso import acceso_modulo
 from reg_base import acciones, tipos
 from reg_base.alcance import puede_escribir
+from reg_base.views import pestanas_config
 
 from . import servicios
 from .iconos import ICONOS_ELEGIBLES
@@ -145,7 +146,7 @@ def pasos_config(request):
         return redirect('reg_actividades:paso_editar', pk=paso.pk)
     lista = Paso.objects.filter(empresa=empresa).annotate(n_widgets=Count('widgets', distinct=True),
                                                            n_plantillas=Count('asignaciones', distinct=True))
-    return render(request, 'reg_actividades/config_pasos.html', {'lista': lista, 'form': form})
+    return render(request, 'reg_actividades/config_pasos.html', {'lista': lista, 'form': form, 'pestanas': pestanas_config('pasos')})
 
 
 @_config
@@ -222,7 +223,7 @@ def plantillas(request):
         messages.success(request, f'Plantilla «{p.nombre}» creada.')
         return redirect('reg_actividades:plantilla_editar', pk=p.pk)
     lista = Plantilla.objects.filter(empresa=empresa).select_related('tipo_proyecto').annotate(n=Count('asignados'))
-    return render(request, 'reg_actividades/config_plantillas.html', {'lista': lista, 'form': form})
+    return render(request, 'reg_actividades/config_plantillas.html', {'lista': lista, 'form': form, 'pestanas': pestanas_config('plantillas')})
 
 
 @_config

@@ -1,10 +1,12 @@
 {% extends "shell.html" %}
-{% load apu_tags static %}
+{% load apu_tags static interfaz %}
 {% block page_title %}Insumos · APU{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Catálogo" %}
+{% pestanas pestanas %}
 <header>
-  <h1 class="text-2xl font-semibold">Insumos</h1>
+  <h2 class="text-2xl font-semibold">Insumos</h2>
   <p class="mt-1 max-w-2xl text-sm text-base-content/60">El vocabulario de tu empresa: materiales, mano de obra y equipos. Se completa solo a medida que confirmas pasos en el generador, y la IA reutiliza siempre estos términos.</p>
 </header>
 

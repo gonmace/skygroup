@@ -1,10 +1,12 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}APU{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Base de APU" %}
 <div class="flex flex-wrap items-start justify-between gap-4">
   <div>
-    <h1 class="text-2xl font-semibold">Base de APU</h1>
+    <h2 class="text-2xl font-semibold">Base de APU</h2>
     <p class="mt-1 max-w-2xl text-sm text-base-content/60">Todos los APU de la empresa. El precio unitario se calcula con las incidencias de su proyecto. Reutilízalos en otros proyectos desde su ficha.</p>
   </div>
   {% if puede_generar %}<a href="{% url 'apu_generador:nuevo' %}" class="btn btn-primary btn-sm gap-1">{% include "components/icon.html" with name="sparkles" cls="size-4" %} Nuevo APU</a>{% endif %}

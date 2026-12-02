@@ -1,7 +1,8 @@
 {% extends "shell.html" %}
-{% load static %}
+{% load static interfaz %}
 {% block page_title %}Imágenes{% endblock %}
 {% block content_main %}
+{% migas titulo="Imágenes" %}
 <div id="imagenes" data-url-descargar="{% url 'reg_fotos:imagenes_descargar' %}" data-url-comprimir="{% url 'reg_fotos:imagenes_comprimir' %}"
      data-url-eliminar="{% url 'reg_fotos:imagenes_eliminar' %}" data-max-eliminar="{{ limites.eliminar }}"
      data-max-comprimir="{{ limites.comprimir }}" data-max-zip="{{ limites.zip }}">

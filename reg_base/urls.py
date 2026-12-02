@@ -17,5 +17,4 @@ urlpatterns = [
     path('registros/config/tipos-de-registro/<slug:clave>/restaurar/', views.tipo_restaurar, name='tipo_restaurar'),
     path('registros/<slug:clave>/<int:pk>/revisiones/nueva/', views.revision_nueva, name='revision_nueva'),
     path('registros/<slug:clave>/<int:pk>/revisiones/vigente/', views.revision_vigente, name='revision_vigente'),
-    path('registros/config/tipos/<int:pk>/eliminar/', views.tipo_eliminar, name='tipo_eliminar'),
 ]

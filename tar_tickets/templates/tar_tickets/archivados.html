@@ -1,7 +1,8 @@
 {% extends "shell.html" %}
-{% block page_title %}Archivados{% endblock %}
+{% load interfaz %}
+{% block page_title %}Tickets{% endblock %}
 {% block content_main %}
-<p class="mb-4 text-sm text-base-content/50">Tickets Concluidos o Suspendidos/Cancelados que fueron archivados.</p>
+{% encabezado titulo="Tickets" descripcion="Archivados: tickets Concluidos o Suspendidos/Cancelados que fueron archivados." pestanas=pestanas %}{% endencabezado %}
 <div class="overflow-hidden superficie">
   <div class="divide-y divide-base-200">
     {% for t in pagina %}

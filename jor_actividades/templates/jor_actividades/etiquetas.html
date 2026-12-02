@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Etiquetas de actividad{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Etiquetas de actividad" %}{% endencabezado %}
 {% include "jor_empleados/_pestanas_config.html" %}
 <p class="mb-4 text-sm text-base-content/60">Proyectos, sedes y entregables que aparecen en los reportes. Fusiona las variantes de un mismo nombre para que las estadísticas las cuenten juntas.</p>
 <div class="grid gap-4 lg:grid-cols-3">

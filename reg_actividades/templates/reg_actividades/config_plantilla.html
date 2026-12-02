@@ -14,7 +14,7 @@
       {% for a in asignados %}<tr>
         <td><form method="post" action="{% url 'reg_actividades:plantilla_paso_orden' p.pk a.pk %}" class="flex gap-1">{% csrf_token %}<input type="number" name="orden" value="{{ a.orden }}" min="0" class="input input-bordered input-xs w-16"><button class="btn-icono icono-ok" title="Guardar orden" aria-label="Guardar orden">{% include "components/icon.html" with name="check" cls="size-4" %}</button></form></td>
         <td><a class="link" href="{% url 'reg_actividades:paso_editar' a.paso.pk %}">{{ a.paso.titulo }}</a></td>
-        <td class="text-right"><form method="post" action="{% url 'reg_actividades:plantilla_paso_quitar' p.pk a.pk %}">{% csrf_token %}<button type="submit" class="btn-icono icono-peligro" title="Quitar" aria-label="Quitar">{% include "components/icon.html" with name="trash" cls="size-5" %}</button></form></td></tr>
+        <td class="text-right"><form method="post" action="{% url 'reg_actividades:plantilla_paso_quitar' p.pk a.pk %}" data-confirmar="¿Quitar el paso «{{ a.paso.titulo }}» de esta plantilla? El paso no se borra, solo deja de formar parte de ella.">{% csrf_token %}<button type="submit" class="btn-icono icono-peligro" title="Quitar" aria-label="Quitar">{% include "components/icon.html" with name="trash" cls="size-5" %}</button></form></td></tr>
       {% empty %}<tr><td colspan="3" class="py-6 text-center text-base-content/60">Sin pasos asignados.</td></tr>{% endfor %}
       </tbody></table>
     </div>

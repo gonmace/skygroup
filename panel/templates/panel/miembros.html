@@ -1,9 +1,13 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Usuarios{% endblock %}
 {# Cada tabla crece con sus filas y se desplaza la página entera: ninguna le quita altura a la otra. #}
 {% block wrap_max %}max-w-none{% endblock %}
 {% block wrap_class %}flex w-full flex-col{% endblock %}
 {% block content_main %}
+{% migas titulo="Usuarios" %}
+{% pestanas pestanas %}
+{% if not ver_elim %}
 {# Resumen y botones comparten fila; si no entra, solo el resumen se parte y los botones quedan a la derecha #}
 <div class="mb-3 flex shrink-0 items-center gap-3">
   <div id="miembros-resumen" data-refrescar="miembros-resumen" class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -225,7 +229,8 @@
     </tbody>
   </table>
 </div>
-{% if eliminados is not None %}
+{% endif %}
+{% if ver_elim %}
 <section class="mt-4 shrink-0 pb-4" aria-labelledby="papelera">
   <h2 id="papelera" class="mb-2 text-sm font-semibold text-base-content/70">Eliminados <span class="font-normal">(solo visible para el superusuario)</span></h2>
   <div class="table-card overflow-x-auto">

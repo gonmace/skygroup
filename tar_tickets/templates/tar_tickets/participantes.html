@@ -1,7 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Participantes en Tareas{% endblock %}
 {% block content_main %}
-<p class="mb-3 text-sm text-base-content/70">Elige quién participa en Tareas en <strong>{{ request.empresa }}</strong>. Quien no participa no ve el módulo ni se le pueden asignar tickets; sus tickets anteriores se conservan. El cargo marca la regla y puedes hacer excepciones por persona.</p>
+{% encabezado titulo="Participantes en Tareas" descripcion="Elige quién participa en Tareas en la empresa. Quien no participa no ve el módulo ni se le pueden asignar tickets; sus tickets anteriores se conservan. El cargo marca la regla y puedes hacer excepciones por persona." %}{% endencabezado %}
 <p class="mb-3 text-sm text-base-content/70"><strong>Asigna</strong> permite elegir quién trabaja en un ticket. Si hace falta, concede también crear tickets; no permite editar los de otros ni aprobarlos.</p>
 <div id="participantes" data-refrescar="participantes">
   <p class="mb-3 text-sm"><strong class="text-lg">{{ dentro }}</strong> de {{ total }} persona{{ total|pluralize }} participa{{ dentro|pluralize:"n" }}</p>

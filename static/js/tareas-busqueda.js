@@ -31,7 +31,9 @@
         // reflejar el filtro en la URL sin recargar
         try { history.replaceState(null, '', qs ? '?' + qs : location.pathname); } catch (e) {}
       })
-      .catch(function () {});
+      .catch(function () {
+        if (window.avisar) window.avisar('No se pudo actualizar el tablero. Revisa tu conexión e inténtalo de nuevo.', 'error');
+      });
   }
 
   window.refreshBoard = refresh;

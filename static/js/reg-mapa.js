@@ -95,7 +95,11 @@
       }).then(function (r) {
         return r.json().catch(function () { return { success: false, error: 'Respuesta inesperada del servidor.' }; });
       }).then(function (d) {
-        if (!d.success) { estado.textContent = d.error || 'No se pudo guardar la imagen.'; return; }
+        if (!d.success) {
+          estado.textContent = '';
+          window.avisar(d.error || 'No se pudo guardar la imagen del mapa.', 'error');
+          return;
+        }
         var img = w.querySelector('[data-mapa-imagen]');
         if (img) { img.src = d.image_url; img.classList.remove('hidden'); }
         var dist = w.querySelector('[data-mapa-distancia]');
@@ -104,9 +108,11 @@
           dist.classList.remove('hidden');
         }
         boton.textContent = 'Actualizar imagen';
-        estado.textContent = 'Imagen guardada.';
+        estado.textContent = '';
+        window.avisar('La imagen del mapa quedó guardada.', 'success');
       }).catch(function () {
-        estado.textContent = 'Error de conexión. Inténtalo de nuevo.';
+        estado.textContent = '';
+        window.avisar('No se pudo guardar la imagen del mapa: error de conexión. Inténtalo de nuevo.', 'error');
       }).then(function () { boton.disabled = false; });
     });
   }

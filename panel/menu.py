@@ -127,6 +127,19 @@ def _permitido(user, capacidad, empresa):
     return tiene_capacidad(user, capacidad, empresa)
 
 
+def _sin_secciones_solas(items):
+    """Una sección con una sola entrada no lleva encabezado (se funde con lo anterior): un título para un único enlace
+    solo añade ruido, y el mismo menú cambia de forma según el rol. «Administración» (superusuario) se conserva siempre."""
+    cuenta = {}
+    for i in items:
+        if i.get('grupo') != 'superusuario' and i.get('seccion'):
+            cuenta[i['seccion']] = cuenta.get(i['seccion'], 0) + 1
+    for i in items:
+        if i.get('grupo') != 'superusuario' and i.get('seccion') and cuenta[i['seccion']] == 1:
+            i['seccion'] = ''
+    return items
+
+
 def _items_modulo(request, codigo):
     user, empresa = request.user, request.empresa
     visibles = [i for i in _ITEMS if i['modulo'] == codigo
@@ -156,7 +169,7 @@ def _items_modulo(request, codigo):
             salida.append({'nombre': f"{i['nombre']} {t.nombre}", 'url': f'{base}?tipo={t.pk}', 'icono': i['icono'],
                            'activo': request.path.startswith(base) and elegido == str(t.pk), 'grupo': 'general',
                            'seccion': i.get('seccion') or '', 'nivel': _nivel_item(i['capacidad'], i.get('solo_superusuario'), i.get('solo_admin'))})
-    return salida
+    return _sin_secciones_solas(salida)
 
 
 def _items_config(request):
@@ -164,19 +177,20 @@ def _items_config(request):
     user, empresa = request.user, request.empresa
     candidatos = []
     cap = lambda c: _nivel_item(c)   # noqa: E731 — nivel por capacidad (coordinador si el Ejecutor no la tiene)
+    # Sedes es estructura de la organización: va con las pantallas de trabajo (sin título), antes de las secciones.
     if tiene_capacidad(user, 'cuentas.usuarios.manage', empresa):
+        candidatos.append(('Sedes', 'panel:sedes', 'map-pin', False, 'general', '', (), cap('cuentas.usuarios.manage')))
         n = cap('cuentas.usuarios.manage')
-        candidatos.append(('Usuarios', 'panel:miembros', 'users', False, 'general', 'Usuarios y accesos', (), n))
-        candidatos.append(('Sedes', 'panel:sedes', 'map-pin', False, 'general', 'Usuarios y accesos', (), n))
-        candidatos.append(('Alta por dominio', 'panel:acceso', 'lock', False, 'general', 'Usuarios y accesos', (), n))
-        if user.is_superuser:    # el servidor y el cliente OAuth deciden quién entra: solo el superusuario
-            candidatos.append(('Nextcloud', 'panel:nextcloud', 'cloud', False, 'general', 'Usuarios y accesos', (), 'superusuario'))
-    if user.is_superuser:        # claves de servicios externos (Google Maps, n8n…): propias de cada empresa, solo el superusuario
-        candidatos.append(('Credenciales', 'panel:credenciales', 'lock', False, 'general', 'Empresa', (), 'superusuario'))
+        candidatos.append(('Usuarios', 'panel:miembros', 'users', False, 'general', 'Personas y accesos', (), n))
     if tiene_capacidad(user, 'cuentas.roles.manage', empresa):
-        candidatos.append(('Cargos y permisos', 'panel:roles', 'shield', False, 'general', 'Usuarios y accesos', (), cap('cuentas.roles.manage')))
+        candidatos.append(('Cargos y permisos', 'panel:roles', 'shield', False, 'general', 'Personas y accesos', (), cap('cuentas.roles.manage')))
+    if tiene_capacidad(user, 'cuentas.usuarios.manage', empresa):
+        candidatos.append(('Alta por dominio', 'panel:acceso', 'lock', False, 'general', 'Personas y accesos', (), n))
     if tiene_capacidad(user, 'empresas.marca.manage', empresa):
         candidatos.append(('Marca', 'panel:marca', 'palette', False, 'general', 'Empresa', (), cap('empresas.marca.manage')))
+    if user.is_superuser:        # servicios externos (claves de Google Maps y n8n, Nextcloud): propios de cada empresa, solo el superusuario
+        candidatos.append(('Credenciales', 'panel:credenciales', 'lock', False, 'general', 'Empresa', (), 'superusuario'))
+        candidatos.append(('Nextcloud', 'panel:nextcloud', 'cloud', False, 'general', 'Empresa', (), 'superusuario'))
     return [x for x in (_item(request, *c) for c in candidatos) if x]
 
 
@@ -208,7 +222,7 @@ def construir_menu(request):
         })
 
     if empresa is not None:
-        inicio = _item(request, 'Módulos', 'home', 'home', exacto=True)
+        inicio = _item(request, 'Inicio', 'home', 'home', exacto=True)
         items_inicio = [inicio] if inicio else []
         if tiene_capacidad(user, 'proyectos.view', empresa):
             proyectos = _item(request, empresa.termino_proyecto_plural, 'proyectos:lista', 'folder', nivel=_nivel_item('proyectos.view'))
@@ -218,7 +232,7 @@ def construir_menu(request):
             contratistas = _item(request, 'Contratistas', 'panel:contratistas', 'hardhat', nivel=_nivel_item('empresas.contratistas.manage'))
             if contratistas:
                 items_inicio.append(contratistas)
-        items_inicio += _items_config(request)
+        items_inicio = _sin_secciones_solas(items_inicio + _items_config(request))
         agregar('inicio', SISTEMA['inicio'], items_inicio, inicio['url'] if inicio else '#')
         for codigo, meta in MODULOS.items():
             if meta.get('flotante'):
@@ -241,10 +255,22 @@ def construir_menu(request):
             agregar('plataforma', SISTEMA['plataforma'], plataforma, plataforma[0]['url'], nivel='superusuario')
 
     activa_app = next((a for a in apps if a['activa']), None)
+    # Todo lo que la persona puede abrir (módulos y sus entradas), para el buscador Ctrl/⌘ K. No es una lista aparte:
+    # sale de las mismas entradas del menú, así que respeta permisos, módulos habilitados y términos de la empresa.
+    paleta = []
+    for a in apps:
+        if a['accion'] or a['url'] in ('#', ''):
+            continue
+        propios = items_por_app.get(a['codigo'], [])
+        if not any(i['url'] == a['url'] for i in propios):   # la entrada del módulo, salvo que ya sea su primera pantalla
+            paleta.append({'nombre': a['nombre'], 'url': a['url'], 'icono': a['icono'], 'app': 'Módulos', 'seccion': ''})
+        for i in propios:
+            paleta.append({'nombre': i['nombre'], 'url': i['url'], 'icono': i['icono'], 'app': a['nombre'], 'seccion': i['seccion']})
     return {
         'apps': apps,
         'app_activa': activa_app,
         'items': items_por_app.get(activa_app['codigo'], []) if activa_app else [],
+        'paleta': paleta,
     }
 
 
@@ -284,5 +310,6 @@ def menu_lateral(request):
     menu = construir_menu(request)
     return {
         'apps_menu': menu['apps'], 'app_activa': menu['app_activa'], 'menu_lateral': menu['items'],
+        'paleta_items': menu['paleta'],
         'lanzador_modulos': construir_lanzador(request, menu['apps']),
     }

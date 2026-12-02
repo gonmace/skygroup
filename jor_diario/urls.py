@@ -19,6 +19,7 @@ urlpatterns = [
     path('jornadas/<int:pk>/cambiar-inicio/', views.jornada_cambiar_inicio, name='jornada_cambiar_inicio'),
     path('jornadas/equipo/<int:membresia_id>/', views.persona, name='persona'),
     path('jornadas/ausencias/', views.ausencias, name='ausencias'),
+    path('jornadas/ausencias/equipo/', views.ausencias_equipo, name='ausencias_equipo'),
     path('jornadas/ausencias/<int:pk>/decidir/', views.ausencia_decidir, name='ausencia_decidir'),
     path('jornadas/ausencias/<int:pk>/eliminar/', views.ausencia_eliminar, name='ausencia_eliminar'),
     path('jornadas/calendario/', views.calendario, name='calendario'),

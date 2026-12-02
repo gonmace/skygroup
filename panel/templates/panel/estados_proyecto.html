@@ -1,7 +1,7 @@
 {% extends "shell.html" %}
 {% block page_title %}{% if es_fases %}Fases{% else %}Estados{% endif %} de {{ obj.termino_proyecto_plural|lower }}{% endblock %}
 {% block content_main %}
-<a href="{% url 'panel:campos_proyecto' obj.pk %}" class="link text-sm">← Campos</a>
+<a href="{% url 'panel:campos_proyecto' obj.pk %}" class="link link-hover inline-flex items-center gap-1 text-sm">{% include "components/icon.html" with name="arrow-left" cls="size-4" %}Campos</a>
 <p class="mb-4 mt-2 text-sm text-base-content/70">
   Las opciones del campo {% if es_fases %}Fase (en qué etapa está){% else %}Estado (cómo marcha){% endif %} en <strong>{{ obj.nombre }}</strong>.
   Para agregar, llena una de las filas vacías. Una opción en uso no se puede quitar.

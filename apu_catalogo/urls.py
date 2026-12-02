@@ -24,6 +24,7 @@ urlpatterns = [
     path('apu/categorias/<int:pk>/mover/', views.categoria_mover, name='categoria_mover'),
     path('apu/categorias/<int:pk>/fusionar/', views.categoria_fusionar, name='categoria_fusionar'),
     path('apu/categorias/<int:pk>/eliminar/', views.categoria_eliminar, name='categoria_eliminar'),
+    path('apu/perfiles/', views.perfiles, name='perfiles'),
     path('apu/perfiles/nuevo/', views.perfil_nuevo, name='perfil_nuevo'),
     path('apu/perfiles/<int:pk>/', views.perfil_detalle, name='perfil_detalle'),
     path('apu/perfiles/<int:pk>/editar/', views.perfil_editar, name='perfil_editar'),

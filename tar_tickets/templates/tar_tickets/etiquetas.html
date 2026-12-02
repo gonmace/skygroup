@@ -1,8 +1,9 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Tipos de actividad{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Tipos de actividad" descripcion="Clasifica los tickets por tipo de actividad." %}{% endencabezado %}
 <div class="max-w-2xl space-y-5">
-  <p class="text-sm text-base-content/50">Clasifica los tickets por tipo de actividad.</p>
   <section class="superficie p-5">
     <h2 class="mb-3 text-sm font-bold">Nuevo tipo de actividad</h2>
     <form method="post" class="flex flex-col gap-2 sm:flex-row">{% csrf_token %}

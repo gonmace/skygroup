@@ -1,7 +1,9 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Credenciales{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Credenciales" descripcion="Claves de servicios externos, propias de esta empresa." %}{% endencabezado %}
 <div class="grid gap-6 lg:grid-cols-3">
   <form method="post" class="card bg-base-100 lg:col-span-2"><div class="card-body gap-4">
     {% csrf_token %}

@@ -1,10 +1,12 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% comment %}
 Lista «sitios arriba, reportes del sitio elegido abajo»: la usan Construcción y Supervisión Campo. Lo que cambia entre
 ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantilla por pantalla.
 {% endcomment %}
 {% block page_title %}{{ cfg.titulo }}{% endblock %}
 {% block content_main %}
+{% migas titulo=cfg.titulo %}
 <div class="mb-3 flex items-center gap-2 sm:mb-4">
   <form method="get" class="flex min-w-0 flex-1 items-center gap-2">
     <input type="search" name="q" value="{{ q }}" placeholder="Nombre o código…" aria-label="Buscar {{ termino_proyecto|lower }} por nombre o código" enterkeyhint="search" data-autobuscar="3" autocomplete="off" class="input input-bordered input-sm min-w-0 flex-1 sm:max-w-xs">

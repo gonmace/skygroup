@@ -1,7 +1,10 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Estadísticas{% endblock %}
 {% block wrap_class %}space-y-4{% endblock %}
 {% block content_main %}
+{% migas titulo="Estadísticas" %}
+{% pestanas pestanas %}
 {% url 'jor_reportes:estadisticas_excel' as url_excel %}
 <div>
   {# Cabecera de impresión (solo al imprimir / guardar como PDF) #}
@@ -16,6 +19,7 @@
     </p>
     <button type="button" data-imprimir class="btn btn-sm ml-auto print:hidden">{% include "components/icon.html" with name="pdf" cls="size-4" %} Imprimir / PDF</button>
   </div>
+  <nav class="segmentado mb-4 print:hidden" aria-label="Sección de las estadísticas">{% for s in secciones %}<a href="{{ s.url }}"{% if s.activa %} aria-current="page"{% endif %}>{{ s.nombre }}</a>{% endfor %}</nav>
   <div class="print:hidden">{% include "jor_reportes/_periodo.html" with filtros_extra="jor_reportes/_filtros_estadisticas.html" %}</div>
 </div>
 
@@ -48,7 +52,7 @@
   </div></div>
 </div>
 
-{% if comparacion %}
+{% if comparacion and sec == 'persona' %}
 <div class="card bg-base-100"><div class="card-body flex-row flex-wrap items-center gap-x-6 gap-y-1 p-4 text-sm">
   <span><strong>{{ comparacion.persona.nombre }}</strong> · {{ comparacion.persona.total }} actividades</span>
   <span class="text-base-content/60">Promedio de «{{ comparacion.grupo.rol }}»: <strong>{{ comparacion.grupo.promedio }}</strong>
@@ -56,6 +60,8 @@
 </div></div>
 {% endif %}
 
+{# Secciones (?sec=): equipo y cargos · persona · proyectos y actividades #}
+{% if sec == 'equipo' %}
 <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
   <section class="card bg-base-100"><div class="card-body p-5">
     <h3 class="mb-2 text-sm font-semibold">Distribución por categoría</h3>
@@ -119,6 +125,7 @@
   {% endif %}
 </div></section>
 
+{% endif %}{% if sec == 'proyectos' %}
 <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
   <section class="card bg-base-100"><div class="card-body p-5">
     <h3 class="mb-2 text-sm font-semibold">Actividades por categoría{% if cmp_categorias %} <span class="font-normal text-base-content/50">· % del total del período</span>{% endif %}</h3>
@@ -148,6 +155,7 @@
   </div></section>
 </div>
 
+{% endif %}{% if sec == 'persona' %}
 <section>
   <h3 class="mb-2 text-sm font-semibold">Métricas por persona</h3>
   <div class="table-card">
@@ -203,6 +211,7 @@
   </div>
 </section>
 
+{% endif %}{% if sec == 'proyectos' %}
 <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
   {% for titulo, filas in tops %}
   <section class="card bg-base-100"><div class="card-body p-5">
@@ -213,7 +222,7 @@
 </div>
 <p class="px-1 text-xs text-base-content/50">Cada barra cuenta <strong>actividades</strong> (no reportes): un reporte diario se divide en varias. Una actividad puede pertenecer a varios proyectos o entregables, por lo que la suma de las barras puede superar el total. En proyectos y entregables, los colores de cada barra son sus categorías (ver leyenda de la evolución); en sedes, cada sede tiene su propio color.</p>
 
-{% if roles_res %}
+{% endif %}{% if sec == 'equipo' and roles_res %}
 <section>
   <h3 class="mb-2 text-sm font-semibold">Promedio por cargo</h3>
   <div class="table-card">
@@ -227,6 +236,7 @@
     </table>
   </div>
 </section>
+{% endif %}
 {% endif %}
 {% endif %}
 {% endblock %}

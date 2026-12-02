@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Plantillas de pasos{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Configuración de Registros" pestanas=pestanas %}{% endencabezado %}
 <p class="mb-4 max-w-3xl text-sm text-base-content/70">Una plantilla define qué pasos, y en qué orden, se llenan en cada tipo de registro. Puede aplicar a un tipo de {{ termino_proyecto|lower }} concreto o a todos. Hay una sola plantilla activa por combinación.</p>
 <div class="grid gap-4 lg:grid-cols-3">
   <div class="table-card lg:col-span-2">

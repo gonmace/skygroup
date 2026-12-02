@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Categorías de actividad{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Categorías de actividad" %}{% endencabezado %}
 {% include "jor_empleados/_pestanas_config.html" %}
 <p class="mb-4 text-sm text-base-content/60">Las actividades de los reportes se clasifican por palabras clave en las categorías base. Las que crees tú no tienen palabras clave: se asignan a mano o con el clasificador automático.</p>
 <div class="grid gap-4 lg:grid-cols-3">

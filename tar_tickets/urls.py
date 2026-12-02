@@ -43,5 +43,6 @@ urlpatterns = [
     path('tareas/<int:pk>/dividir/', views.dividir, name='dividir'),
     path('tareas/<int:pk>/archivar/', views.archivar, name='archivar'),
     path('tareas/<int:pk>/desarchivar/', views.desarchivar, name='desarchivar'),
+    path('tareas/<int:pk>/deshacer-archivar/', views.deshacer_archivar, name='deshacer_archivar'),
     path('tareas/<int:pk>/eliminar/', views.eliminar, name='eliminar'),
 ]

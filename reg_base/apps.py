@@ -37,12 +37,12 @@ class RegBaseConfig(AppConfig):
             'reg.config.manage': ('Configurar el módulo Registros (solo superusuario)', set(), {'empresa': True}),
         })
         registrar_item('reg', 'Resumen', 'reg_base:inicio', 'chart', orden=5, exacto=True)
-        registrar_item('reg', 'TX/TSS', 'reg_txtss:lista', 'clipboard', capacidad='reg.txtss.ver', orden=10, por_tipo=True,
+        # TX/TSS es una sola entrada: los tipos de proyecto son pestañas de su pantalla (`?tipo=`).
+        registrar_item('reg', 'TX/TSS', 'reg_txtss:lista', 'clipboard', capacidad='reg.txtss.ver', orden=10,
                        condicion=activo('txtss'))
         registrar_item('reg', 'Construcción', 'reg_construccion:lista', 'building',
                        capacidad='reg.construccion.ver', orden=12, condicion=activo('construccion'))
-        registrar_item('reg', 'Participantes', 'reg_base:participantes', 'users', orden=80, solo_admin=True)
-        registrar_item('reg', 'Configuración', 'reg_base:config', 'settings', capacidad='reg.config.manage', orden=90,
-                       solo_superusuario=True, exacto=True)
-        registrar_item('reg', 'Tipos de registro', 'reg_base:tipos', 'layers', capacidad='reg.config.manage', orden=89,
-                       solo_superusuario=True)
+        registrar_item('reg', 'Participantes', 'reg_base:participantes', 'users', orden=80, solo_admin=True, seccion='Gestión')
+        # Una sola entrada con pestañas (Tipos de registro · Pasos · Plantillas · Tipos de proyecto, que enlaza a Proyectos); todas bajo /registros/config/.
+        registrar_item('reg', 'Configuración', 'reg_base:tipos', 'settings', capacidad='reg.config.manage', orden=90,
+                       solo_superusuario=True, activo_en=('reg_base:config', 'reg_actividades:pasos_config', 'reg_actividades:plantillas'))

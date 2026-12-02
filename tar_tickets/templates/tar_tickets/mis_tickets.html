@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
-{% block page_title %}Mis tickets{% endblock %}
+{% load interfaz %}
+{% block page_title %}Tickets{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Tickets" descripcion="Los tickets en los que tienes trabajo asignado." pestanas=pestanas %}{% endencabezado %}
 {% if pagina.object_list %}
   <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-wrap items-center gap-3 text-xs text-base-content/50">

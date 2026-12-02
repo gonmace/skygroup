@@ -38,12 +38,12 @@ class TarTicketsConfig(AppConfig):
 
         from panel.menu import registrar_item
         registrar_item('tar', 'Tablero', 'tar_tickets:tablero', 'kanban', orden=10, exacto=True)
-        registrar_item('tar', 'Mis tickets', 'tar_tickets:mis_tickets', 'check', orden=20)
-        registrar_item('tar', 'Seguimiento', 'tar_tickets:seguimiento', 'clipboard',
-                       capacidad='tar.chat.view_all', orden=30)
-        registrar_item('tar', 'Resumen', 'tar_tickets:dashboard', 'chart', capacidad='tar.dashboard.view', orden=5)
-        registrar_item('tar', 'Archivados', 'tar_tickets:archivados', 'archive', orden=50)
+        # «Tickets» reúne tres listas del mismo ticket como pestañas (Míos · Seguimiento · Archivados); las tres URLs siguen
+        # existiendo y mantienen la entrada marcada.
+        registrar_item('tar', 'Tickets', 'tar_tickets:mis_tickets', 'check', orden=20,
+                       activo_en=('tar_tickets:seguimiento', 'tar_tickets:archivados'))
+        registrar_item('tar', 'Resumen', 'tar_tickets:dashboard', 'chart', capacidad='tar.dashboard.view', orden=30)
         registrar_item('tar', 'Tipos de actividad', 'tar_tickets:etiquetas', 'palette',
-                       capacidad='tar.etiquetas.manage', orden=60)
-        registrar_item('tar', 'Ayuda', 'tar_tickets:ayuda', 'help', orden=90)
-        registrar_item('tar', 'Participantes', 'tar_tickets:participantes', 'users', orden=91, solo_admin=True)
+                       capacidad='tar.etiquetas.manage', orden=60, seccion='Gestión')
+        registrar_item('tar', 'Participantes', 'tar_tickets:participantes', 'users', orden=70, solo_admin=True, seccion='Gestión')
+        registrar_item('tar', 'Ayuda', 'tar_tickets:ayuda', 'help', orden=90, seccion='Gestión')

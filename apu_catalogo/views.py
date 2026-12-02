@@ -28,7 +28,6 @@ def inicio(request):
     from apu_generador import creditos
     from apu_generador.models import APUBorrador
     empresa = request.empresa
-    perfiles = PerfilCalculo.objects.filter(Q(empresa=empresa) | Q(empresa__isnull=True), activo=True)
     puede_generar = tiene_capacidad(request.user, 'apu.catalogo.manage', empresa)
     pendientes = APUBorrador.objects.filter(empresa=empresa, eliminado=False, guardado=False, creado_por=request.user)
     return render(request, 'apu_catalogo/inicio.html', {
@@ -37,10 +36,26 @@ def inicio(request):
                     ('clock', 'Pendientes tuyos', pendientes.count())],
         'creditos': creditos.resumen(request.user, empresa),
         'recientes': ItemModelo.objects.filter(empresa=empresa).select_related('proyecto').order_by('-creado', '-pk')[:5],
-        'perfiles': perfiles, 'puede_generar': puede_generar,
+        'puede_generar': puede_generar,
         'puede_perfiles': tiene_capacidad(request.user, 'apu.perfiles.manage', empresa),
         'sin_habilitados': not ProyectoAPU.objects.filter(proyecto__empresa=empresa, proyecto__is_deleted=False).exists(),
     })
+
+
+def pestanas_catalogo(activa):
+    """Pestañas del Catálogo (una sola entrada del menú): Insumos y Categorías."""
+    from django.urls import reverse
+    return [{'nombre': n, 'url': reverse(u), 'activa': c == activa}
+            for c, n, u in (('insumos', 'Insumos', 'apu_catalogo:insumos'), ('categorias', 'Categorías', 'apu_catalogo:categorias'))]
+
+
+@acceso_apu('apu.ver')
+def perfiles(request):
+    """Perfiles de cálculo: los recargos de cada país o entidad contratante (antes dentro de Resumen)."""
+    empresa = request.empresa
+    return render(request, 'apu_catalogo/perfiles.html', {
+        'perfiles': PerfilCalculo.objects.filter(Q(empresa=empresa) | Q(empresa__isnull=True), activo=True),
+        'puede_perfiles': tiene_capacidad(request.user, 'apu.perfiles.manage', empresa)})
 
 
 @acceso_apu('apu.ver')
@@ -147,7 +162,7 @@ def perfil_eliminar(request, pk):
     nombre = perfil.nombre
     perfil.delete()
     messages.success(request, f'Se eliminó el perfil «{nombre}».')
-    return redirect('apu_catalogo:inicio')
+    return redirect('apu_catalogo:perfiles')
 
 
 # ── Base de APU ───────────────────────────────────────────────────────────────
@@ -308,7 +323,7 @@ def incidencias(request, pk):
         perfil = pa.perfil if pa else perfiles.first()
     if perfil is None:
         messages.error(request, 'No hay perfiles de cálculo. Crea uno primero.')
-        return redirect('apu_catalogo:inicio')
+        return redirect('apu_catalogo:perfiles')
     base = perfil.validado()
     ajustes_actuales = pa.ajustes if pa and pa.perfil_id == perfil.pk else {}
     errores, valores = {}, {}
@@ -394,6 +409,7 @@ def insumos(request):
     # Se separan por tipo (material, mano de obra, equipo) conservando el orden de la página.
     grupos = [{'tipo': v, 'nombre': l, 'insumos': [i for i in pagina if i.tipo == v]} for v, l in Tipo.choices]
     return render(request, 'apu_catalogo/insumos.html', {
+        'pestanas': pestanas_catalogo('insumos'),
         'grupos': [g for g in grupos if g['insumos']],
         'puede_editar': tiene_capacidad(request.user, 'apu.catalogo.manage', empresa), 'es_super': request.user.is_superuser,
         'n_filtrados': pagina.paginator.count, 'pagina': pagina, 'q': q, 'tipo_sel': tipo, 'tipos': Tipo.choices, 'qs_filtros': params.urlencode(),
@@ -493,6 +509,7 @@ def categorias(request):
     empresa = request.empresa
     lista = list(CategoriaAPU.objects.filter(empresa=empresa).annotate(n_apu=Count('items')))
     return render(request, 'apu_catalogo/categorias.html', {
+        'pestanas': pestanas_catalogo('categorias'),
         'categorias': lista, 'puede_editar': tiene_capacidad(request.user, 'apu.catalogo.manage', empresa),
         'sin_categoria': ItemModelo.objects.filter(empresa=empresa, categoria__isnull=True).count()})
 

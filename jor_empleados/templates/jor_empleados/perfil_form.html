@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Perfil de jornadas · {{ persona.user }}{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Perfil de jornadas" descripcion=persona.user %}{% endencabezado %}
 <form method="post" class="card max-w-2xl bg-base-100"><div class="card-body gap-4">
   {% csrf_token %}
   {% include "components/campos.html" %}

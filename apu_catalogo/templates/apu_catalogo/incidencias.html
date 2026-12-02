@@ -1,11 +1,12 @@
 {% extends "shell.html" %}
-{% load static %}
+{% load static interfaz %}
 {% block page_title %}Incidencias · {{ proyecto.nombre }}{% endblock %}
 {% block wrap_class %}space-y-6{% endblock %}
 {% block content_main %}
+{% migas titulo="Incidencias" %}
 <div>
   <a href="{% url 'apu_catalogo:proyectos' %}" class="inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-base-content">{% include "components/icon.html" with name="chevron-left" cls="size-4" %} Proyectos con APU</a>
-  <h1 class="mt-1 text-2xl font-semibold">Incidencias de «{{ proyecto.nombre }}»</h1>
+  <h2 class="mt-1 text-2xl font-semibold">Incidencias de «{{ proyecto.nombre }}»</h2>
   <p class="mt-1 max-w-3xl text-sm text-base-content/60">Ajusta los porcentajes y factores del perfil <strong>solo para este proyecto</strong>. Los demás proyectos y el perfil base no cambian. El precio de los {{ n_apu }} APU del proyecto se recalcula al guardar; no se descuentan créditos.</p>
 </div>
 

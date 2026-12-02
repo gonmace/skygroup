@@ -1,6 +1,8 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% block page_title %}Nueva visita{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Nueva visita" %}{% endencabezado %}
 <form method="post" class="card max-w-2xl bg-base-100"><div class="card-body gap-4">
   {% csrf_token %}
   <p class="text-sm text-base-content/70">Crea el reporte de una visita de supervisión a un {{ termino_proyecto|lower }}. Después se completan sus pasos: actividades, recursos, hallazgos, seguridad y cierre.</p>

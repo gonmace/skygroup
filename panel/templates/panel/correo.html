@@ -1,7 +1,9 @@
 {% extends "shell.html" %}
+{% load interfaz %}
 {% load static %}
 {% block page_title %}Correo{% endblock %}
 {% block content_main %}
+{% encabezado titulo="Correo" descripcion="Servidor con el que la plataforma envía los correos." %}{% endencabezado %}
 <div class="grid gap-6 lg:grid-cols-3">
   <form method="post" class="card bg-base-100 lg:col-span-2" id="correo-form"><div class="card-body gap-4">
     {% csrf_token %}

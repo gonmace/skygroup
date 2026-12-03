@@ -3,7 +3,9 @@
 {% block page_title %}Sedes{% endblock %}
 {% block content_main %}
 {% encabezado titulo="Sedes" descripcion="Las sedes son las oficinas, bases o ciudades de la empresa. Asignar una sede a cada usuario es opcional." %}
+  {% if puede_editar %}
   <a href="{% url 'panel:sede_nueva' %}" class="btn btn-primary btn-sm btn-compacto px-2" title="Nueva sede" aria-label="Nueva sede">{% include "components/icon.html" with name="plus" cls="size-4" %}<span class="hidden sm:inline">Nueva sede</span></a>
+  {% endif %}
 {% endencabezado %}
 <div class="table-card max-h-[70vh] overflow-auto">
   <table class="table tabla-fija">
@@ -14,17 +16,21 @@
         <td class="font-medium">{{ s.nombre }}{% if not s.tiene_geocerca %} <span class="badge badge-warning badge-sm align-middle font-normal" title="Sin ubicación no se puede verificar la presencia al marcar jornada">sin ubicación</span>{% endif %}</td>
         <td class="text-center">{{ s.num_miembros }}</td>
         <td class="text-center">
+          {% if puede_editar %}
           <form method="post" action="{% url 'panel:sede_alternar' s.pk %}">{% csrf_token %}
             <input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" {% if s.activo %}checked{% endif %}
                    title="{% if s.activo %}Desactivar{% else %}Activar{% endif %}" aria-label="{% if s.activo %}Desactivar{% else %}Activar{% endif %} la sede {{ s.nombre }}"
                    data-autoenviar="{% if s.activo %}¿Desactivar la sede «{{ s.nombre }}»?{% endif %}">
           </form>
+          {% else %}<span class="badge badge-outline badge-sm {% if s.activo %}badge-success{% endif %}">{% if s.activo %}Activa{% else %}Inactiva{% endif %}</span>{% endif %}
         </td>
         <td class="whitespace-nowrap text-right">
+          {% if puede_editar %}
           <a class="btn-icono icono-editar" title="Editar" aria-label="Editar" href="{% url 'panel:sede_editar' s.pk %}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
           <form method="post" action="{% url 'panel:sede_eliminar' s.pk %}" class="inline" data-confirmar="¿Eliminar la sede «{{ s.nombre }}»?">{% csrf_token %}
             <button type="submit" class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
           </form>
+          {% endif %}
         </td>
       </tr>
     {% empty %}

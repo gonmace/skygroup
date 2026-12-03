@@ -1,4 +1,5 @@
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
 
 
 from empresas.models import REPORTE_CONTROL_PERSONAL, Empresa
@@ -91,7 +92,7 @@ class ConfigJornadasForm(forms.ModelForm):
 
     def clean_plantilla_certificado(self):
         f = self.cleaned_data.get('plantilla_certificado')
-        if f and hasattr(f, 'read'):
+        if isinstance(f, UploadedFile):     # solo lo recién subido; el ya guardado no se vuelve a leer
             import openpyxl
 
             from jor_reportes import plantilla_motor

@@ -45,8 +45,8 @@
     <tbody>
     {% for f in miembros %}
       <tr>
-        <td><div class="flex items-center gap-3"><span class="avatar-iniciales {{ f.m.clase_avatar }}" aria-hidden="true">{{ f.m.user.iniciales }}</span><div class="min-w-0"><span class="block truncate font-medium">{{ f.m.user }}</span><span class="block truncate text-xs text-base-content/60">{{ f.m.user.email }}</span></div></div></td>
-        <td><span class="badge badge-outline badge-sm {{ f.m.clase_color }}">{{ f.m.cargo_visible }}</span></td>
+        <td><div class="flex items-center gap-3"><span class="avatar-iniciales {{ f.m|avatar_rol:'apu' }}" aria-hidden="true">{{ f.m.user.iniciales }}</span><div class="min-w-0"><span class="block truncate font-medium">{{ f.m.user }}</span><span class="block truncate text-xs text-base-content/60">{{ f.m.user.email }}</span></div></div></td>
+        <td><span class="badge badge-outline badge-sm {{ f.m|color_rol:'apu' }}">{{ f.m.cargo_visible }}</span></td>
         <td class="text-right tabular-nums">{{ f.dia }}{% if not f.exento and f.max_dia %}<span class="text-base-content/40"> / {{ f.max_dia }}</span>{% endif %}{% if not f.exento and f.max_dia and f.dia >= f.max_dia %} <span class="badge badge-error badge-soft badge-xs">Al límite</span>{% endif %}</td>
         <td class="text-right tabular-nums">{{ f.mes }}{% if not f.exento and f.max_mes %}<span class="text-base-content/40"> / {{ f.max_mes }}</span>{% endif %}{% if not f.exento and f.max_mes and f.mes >= f.max_mes %} <span class="badge badge-error badge-soft badge-xs">Al límite</span>{% endif %}</td>
         {% if f.exento %}

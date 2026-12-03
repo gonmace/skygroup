@@ -22,7 +22,7 @@
   {% for t in tarjetas %}
     <a href="{% url t.url %}{{ t.url_query }}" class="card bg-base-100 transition hover:ring-2 hover:ring-primary-text">
       <div class="card-body gap-3">
-        <div class="flex items-baseline justify-between"><h2 class="card-title">{{ t.nombre }}</h2><span class="text-right"><span class="text-3xl font-black tabular-nums">{{ t.sitios }}</span> <span class="text-sm text-base-content/60">{{ termino_proyectos|lower }}</span></span></div>
+        <div class="flex items-baseline justify-between"><h2 class="card-title">{{ t.nombre }}</h2><span class="text-right"><span class="text-3xl font-black tabular-nums">{{ t.sitios }}</span> <span class="text-sm text-base-content/60">{% if t.sitios == 1 %}{{ termino_proyecto|lower }}{% else %}{{ termino_proyectos|lower }}{% endif %}</span></span></div>
         {% if t.por_obra %}<div class="flex flex-wrap gap-2">
           {% for info, etiqueta in t.por_obra %}{% include "reg_construccion/_badge_obra.html" with info=info texto=etiqueta %}{% endfor %}
         </div>{% endif %}

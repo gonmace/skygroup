@@ -21,5 +21,5 @@ class RegFotosConfig(AppConfig):
         from panel.menu import registrar_item
 
         from .imagenes import puede_gestionar_imagenes
-        registrar_item('reg', 'Imágenes', 'reg_fotos:imagenes', 'camera', orden=80, seccion='Gestión',
+        registrar_item('reg', 'Imágenes', 'reg_fotos:imagenes', 'camera', orden=80, seccion='Gestión', solo_admin=True,
                        condicion=lambda request: puede_gestionar_imagenes(request.user, getattr(request, 'empresa', None)))

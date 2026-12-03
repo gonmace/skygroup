@@ -171,6 +171,8 @@ def _ids(request, maximo):
     try:
         datos = json.loads(request.body or b'{}')
     except ValueError:
+        datos = None
+    if not isinstance(datos, dict) or not isinstance(datos.get('ids', []), list):
         return None, JsonResponse({'success': False, 'message': 'Petición inválida.'}, status=400)
     ids = list(dict.fromkeys(int(i) for i in datos.get('ids', []) if str(i).isdigit()))
     if not ids:

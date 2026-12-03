@@ -24,8 +24,8 @@ from cuentas.models import Membresia, RolEmpresa
 from empresas.acceso import acceso_modulo
 from proyectos.models import Proyecto
 
+from panel import roles_modulo as pantalla_roles
 from . import asignacion
-from . import ayuda as ayuda_tareas
 from . import servicios as sv
 from tar_adjuntos import servicios as adj
 from tar_adjuntos.models import Adjunto
@@ -77,8 +77,8 @@ def tablero(request):
         'can_create': tiene_capacidad(request.user, 'tar.tickets.create', empresa),
         'status_legend': sv.leyenda_visibilidad(empresa),
         'asignan': asignacion.quienes_asignan(empresa),
-        'show_status_legend': (tiene_capacidad(request.user, 'tar.tickets.assign', empresa)
-                               or tiene_capacidad(request.user, 'tar.tickets.view_waiting', empresa)),
+        'cierran': asignacion.quienes_cierran(empresa),
+        'show_status_legend': True,     # la única ayuda de Tareas: la ve todo el que entra
     })
     return render(request, 'tar_tickets/tablero.html', ctx)
 
@@ -717,15 +717,6 @@ def archivados(request):
     })
 
 
-@acceso_tareas()
-def ayuda(request):
-    empresa = _empresa(request)
-    return render(request, 'tar_tickets/ayuda.html', {
-        'secciones': ayuda_tareas.secciones(request.user, empresa),
-        'define_participantes': _define_participantes(request.user, empresa),
-    })
-
-
 # ── Participantes del módulo (superusuario y administradores de sistema) ──────
 
 def _define_participantes(user, empresa):
@@ -739,58 +730,61 @@ def _exigir_participantes(request):
     return empresa
 
 
+ROLES_DESCRIPCION = ('Elige quién participa en Tareas en la empresa. Quien no participa no ve el módulo ni se le pueden asignar tickets; sus tickets anteriores se conservan. El cargo marca la regla y puedes hacer excepciones por persona.')
+ROLES_AYUDA = ('Fija lo que se puede hacer por defecto y quién aparece como ejecutor o especialista al asignar. Una persona puede tener uno propio solo aquí. «Asigna» permite elegir quién trabaja en un ticket: si hace falta, concede también crear tickets; no permite editar los de otros ni aprobarlos.')
+
+
 @acceso_tareas()
 def participantes(request):
-    empresa = _exigir_participantes(request)
-    miembros = list(Membresia.objects.filter(empresa=empresa, activa=True, user__is_active=True, user__is_deleted=False)
-                    .select_related('user', 'rol').prefetch_related('accesos', 'user__empresas_administradas')
-                    .order_by('user__first_name', 'user__last_name', 'user__email'))
-    for m in miembros:
-        m.participa = participacion.participa(m, 'tar')
-        m.asigna = asignacion.puede(capacidades_de(m.user, empresa))
-    grupos = []
-    for rol in empresa.roles.order_by('orden', 'nombre'):
-        personas = [m for m in miembros if m.rol_id == rol.pk]
-        if not rol.activo and not personas:
-            continue
-        activo = participacion.cargo_participa(rol, 'tar')
-        asigna = activo and asignacion.cargo_asigna(rol)
-        for m in personas:
-            m.es_excepcion = m.participa != activo
-            m.asigna_excepcion = m.participa and not m.user.is_superuser and m.asigna != asignacion.cargo_asigna(rol)
-        grupos.append({'rol': rol, 'participa': activo, 'asigna': asigna, 'personas': personas})
-    from panel.permisos import pestanas_permisos
-    return render(request, 'tar_tickets/participantes.html', {
-        'pestanas': pestanas_permisos(request, 'tar', 'principal'), 'grupos': grupos, 'total': len(miembros), 'dentro': sum(m.participa for m in miembros),
-    })
-
-
-def _fin_participantes(request, mensaje):
-    """Con AJAX responde JSON (la pantalla refresca sus zonas sin recargar); sin él, vuelve a la lista."""
-    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        return JsonResponse({'ok': True, 'mensajes': [{'texto': mensaje, 'tipo': 'success'}]})
-    messages.success(request, mensaje)
-    return redirect('tar_tickets:participantes')
+    return pantalla_roles.pantalla(request, 'tar', ROLES_DESCRIPCION, ROLES_AYUDA, asignacion=asignacion)
 
 
 @require_POST
 @acceso_tareas()
 def participantes_cargo(request, pk):
-    rol = get_object_or_404(RolEmpresa, pk=pk, empresa=_exigir_participantes(request))
-    habilitar = request.POST.get('participa') == '1'
-    participacion.definir_cargo(rol, 'tar', habilitar)
-    return _fin_participantes(request, f'El cargo «{rol.nombre}» {"ahora participa" if habilitar else "ya no participa"} en Tareas.')
+    return pantalla_roles.cargo(request, 'tar', pk)
 
 
 @require_POST
 @acceso_tareas()
 def participantes_persona(request, pk):
-    membresia = get_object_or_404(Membresia.objects.select_related('user', 'rol'), pk=pk,
-                                  empresa=_exigir_participantes(request))
-    habilitar = request.POST.get('participa') == '1'
-    participacion.definir_persona(membresia, 'tar', habilitar)
-    nombre = sv.nombre_usuario(membresia.user)
-    return _fin_participantes(request, f'{nombre} {"ahora participa" if habilitar else "ya no participa"} en Tareas.')
+    return pantalla_roles.persona(request, 'tar', pk)
+
+
+@require_POST
+@acceso_tareas()
+def participantes_cargo_rol(request, pk):
+    return pantalla_roles.cargo_rol(request, 'tar', pk)
+
+
+@require_POST
+@acceso_tareas()
+def participantes_persona_rol(request, pk):
+    return pantalla_roles.persona_rol(request, 'tar', pk)
+
+
+@require_POST
+@acceso_tareas()
+def participantes_administrador(request, pk):
+    return pantalla_roles.administrador(request, 'tar', pk)
+
+
+@require_POST
+@acceso_tareas()
+def participantes_administradores(request):
+    return pantalla_roles.administradores(request, 'tar')
+
+
+@require_POST
+@acceso_tareas()
+def participantes_administradores_rol(request):
+    return pantalla_roles.administradores_rol(request, 'tar')
+
+
+@require_POST
+@acceso_tareas()
+def participantes_administradores_asigna(request):
+    return pantalla_roles.administradores_asigna(request, asignacion)
 
 
 @require_POST
@@ -799,7 +793,7 @@ def participantes_cargo_asigna(request, pk):
     rol = get_object_or_404(RolEmpresa, pk=pk, empresa=_exigir_participantes(request))
     habilitar = request.POST.get('asigna') == '1'
     asignacion.definir_cargo(rol, habilitar)
-    return _fin_participantes(request, f'El cargo «{rol.nombre}» {"ahora puede" if habilitar else "ya no puede"} asignar tickets.')
+    return pantalla_roles.fin(request, 'tar', f'El cargo «{rol.nombre}» {"ahora puede" if habilitar else "ya no puede"} asignar tickets.')
 
 
 @require_POST
@@ -807,10 +801,12 @@ def participantes_cargo_asigna(request, pk):
 def participantes_persona_asigna(request, pk):
     membresia = get_object_or_404(Membresia.objects.select_related('user', 'rol'), pk=pk,
                                   empresa=_exigir_participantes(request))
+    if not participacion.puede_cambiar_rol(request.user, membresia):
+        raise PermissionDenied
     habilitar = request.POST.get('asigna') == '1'
     asignacion.definir_persona(membresia, habilitar)
     nombre = sv.nombre_usuario(membresia.user)
-    return _fin_participantes(request, f'{nombre} {"ahora puede" if habilitar else "ya no puede"} asignar tickets.')
+    return pantalla_roles.fin(request, 'tar', f'{nombre} {"ahora puede" if habilitar else "ya no puede"} asignar tickets.')
 
 
 _ORDEN_MIS_TICKETS = {
@@ -896,7 +892,7 @@ def dashboard(request):
     from . import dashboard as datos
     empresa = _empresa(request)
     return render(request, 'tar_tickets/dashboard.html', {
-        **datos.calcular(empresa), 'puede_crear': tiene_capacidad(request.user, 'tar.tickets.create', empresa),
+        **datos.calcular(empresa, request.user), 'puede_crear': tiene_capacidad(request.user, 'tar.tickets.create', empresa),
     })
 
 

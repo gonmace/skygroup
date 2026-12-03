@@ -1,6 +1,6 @@
-{# Pestañas de una pantalla (varias entradas del menú fusionadas en una). `pestanas`: [{nombre, url, activa}]. Con una sola, no se pinta. #}
+{# Pestañas de una pantalla (varias entradas del menú fusionadas en una). `pestanas`: [{nombre, url, activa[, cuenta]}] (`cuenta` > 0 pinta los pendientes). Con una sola, no se pinta. #}
 {% if pestanas|length > 1 %}
 <div role="tablist" aria-label="Secciones de esta pantalla" class="tabs tabs-box w-fit max-w-full overflow-x-auto{% if margen %} mb-4{% endif %}">
-  {% for p in pestanas %}<a role="tab" class="tab whitespace-nowrap {% if p.activa %}tab-active{% endif %}" {% if p.activa %}aria-selected="true" aria-current="page"{% else %}aria-selected="false"{% endif %} href="{{ p.url }}">{{ p.nombre }}</a>{% endfor %}
+  {% for p in pestanas %}<a role="tab" class="tab whitespace-nowrap {% if p.activa %}tab-active{% endif %}" {% if p.activa %}aria-selected="true" aria-current="page"{% else %}aria-selected="false"{% endif %} href="{{ p.url }}">{{ p.nombre }}{% if p.cuenta %} <span class="badge badge-warning badge-xs ml-1 font-semibold" title="{{ p.cuenta }} pendiente{{ p.cuenta|pluralize }}">{{ p.cuenta }}</span>{% endif %}</a>{% endfor %}
 </div>
 {% endif %}

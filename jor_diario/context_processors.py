@@ -3,7 +3,7 @@ from datetime import datetime
 from django.utils import timezone
 
 from cuentas.capacidades import membresia_activa, tiene_capacidad
-from cuentas.roles import RolBase
+from cuentas.roles import RolBase, rol_en
 
 from .estado import estado_del_dia
 from .models import Jornada
@@ -12,7 +12,7 @@ from .servicios import lleva_jornada
 
 def jornada_hoy(request):
     """Indicador de la tarjeta del módulo en el inicio: estado de la jornada de hoy de quien navega. Solo para
-    Ejecutores (nivel de acceso base) de una empresa con Jornadas, que fichan (capacidad `jor.fichar` y perfil
+    Ejecutores (Rol en Asistencia) de una empresa con Jornadas, que fichan (capacidad `jor.fichar` y perfil
     activo). Una consulta cuando ya fichó hoy."""
     user = getattr(request, 'user', None)
     empresa = getattr(request, 'empresa', None)
@@ -21,7 +21,7 @@ def jornada_hoy(request):
     if not tiene_capacidad(user, 'jor.fichar', empresa) or not lleva_jornada(user, empresa):
         return {}
     m = membresia_activa(user, empresa)
-    if m is None or m.rol.rol_base != RolBase.MIEMBRO:
+    if m is None or rol_en(m, 'jor') != str(RolBase.MIEMBRO):
         return {}
     ini = timezone.make_aware(datetime.combine(timezone.localdate(), datetime.min.time()))
     hoy = Jornada.objects.filter(empresa=empresa, perfil__membresia__user=user, perfil__activo=True, inicio__gte=ini)

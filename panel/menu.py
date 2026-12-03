@@ -19,6 +19,8 @@ usuario; si la empresa tiene el módulo pero aún no hay entradas, se muestra «
 """
 from django.urls import NoReverseMatch, reverse
 
+from cuentas import capacidades
+from cuentas.roles import ROLES_FUERA, RolBase
 from cuentas.capacidades import administra, fuera_del_modulo, solo_coordinador, tiene_capacidad
 
 # El color de cada módulo (pastel fijo) vive en theme/static_src/src/styles.css: `.mod-chip` + `.mod-<código>`.
@@ -159,6 +161,7 @@ def _items_modulo(request, codigo):
                          activo_en=i.get('activo_en', ()),
                          nivel=_nivel_item(i['capacidad'], i.get('solo_superusuario'), i.get('solo_admin')))
             if item:
+                item['capacidad'] = i['capacidad']
                 salida.append(item)
             continue
         base = _url(i['url_name'])
@@ -178,12 +181,17 @@ def _items_config(request):
     candidatos = []
     cap = lambda c: _nivel_item(c)   # noqa: E731 — nivel por capacidad (coordinador si el Ejecutor no la tiene)
     # Sedes es estructura de la organización: va con las pantallas de trabajo (sin título), antes de las secciones.
+    if tiene_capacidad(user, 'empresas.sedes.view', empresa):
+        candidatos.append(('Sedes', 'panel:sedes', 'map-pin', False, 'general', '', (), cap('empresas.sedes.view')))
     if tiene_capacidad(user, 'cuentas.usuarios.manage', empresa):
-        candidatos.append(('Sedes', 'panel:sedes', 'map-pin', False, 'general', '', (), cap('cuentas.usuarios.manage')))
         n = cap('cuentas.usuarios.manage')
         candidatos.append(('Usuarios', 'panel:miembros', 'users', False, 'general', 'Personas y accesos', (), n))
     if tiene_capacidad(user, 'cuentas.roles.manage', empresa):
-        candidatos.append(('Cargos y permisos', 'panel:roles', 'shield', False, 'general', 'Personas y accesos', ('panel:permisos_general',), cap('cuentas.roles.manage')))
+        candidatos.append(('Cargos', 'panel:cargos', 'shield', False, 'general', 'Personas y accesos', (), cap('cuentas.roles.manage')))
+        if not (user.is_superuser or administra(user, empresa.pk)):     # sin «Roles», su pestaña Permisos va suelta
+            candidatos.append(('Permisos', 'panel:permisos_general', 'lock', False, 'general', 'Personas y accesos', (), cap('cuentas.roles.manage')))
+    if user.is_superuser or administra(user, empresa.pk):
+        candidatos.append(('Roles-Inicio', 'panel:roles', 'users', False, 'general', 'Personas y accesos', ('panel:permisos_general',), 'administrador'))
     if tiene_capacidad(user, 'cuentas.usuarios.manage', empresa):
         candidatos.append(('Alta por dominio', 'panel:acceso', 'lock', False, 'general', 'Personas y accesos', (), n))
     if tiene_capacidad(user, 'empresas.marca.manage', empresa):
@@ -203,6 +211,56 @@ def _items_plataforma(request):
     candidatos = [('Administradores', 'panel:administradores', 'shield'), ('Almacenamiento', 'panel:almacenamiento', 'database'),
                   ('Correo', 'panel:correo', 'mail')]
     return [x for x in [empresas, *(_item(request, *c, nivel='superusuario') for c in candidatos)] if x]
+
+
+MARCAS = {'coordinador': 'Coordinador', 'ejecutor': 'Ejecutor', 'especialista': 'Especialista', 'observador': 'Observador',
+          'admin': 'Administrador', 'super': 'Superusuario'}
+PROPIAS_JORNADA = ('Mi jornada', 'Mis reportes', 'Mis ausencias')
+ROLES_MARCA = (('coordinador', RolBase.COORDINADOR), ('ejecutor', RolBase.MIEMBRO), ('especialista', RolBase.ESPECIALISTA),
+               ('observador', RolBase.OBSERVADOR))
+# Entradas de Inicio y configuración (se crean a mano, sin `capacidad`): la que exige cada una.
+CAPACIDAD_DE = {'Contratistas': 'empresas.contratistas.view', 'Sedes': 'empresas.sedes.view', 'Usuarios': 'cuentas.usuarios.manage',
+                'Cargos': 'cuentas.roles.manage', 'Alta por dominio': 'cuentas.usuarios.manage', 'Marca': 'empresas.marca.manage'}
+
+
+def _marcar_accesos(empresa, items_por_app):
+    """Puntos de color que SOLO ve el superusuario: quién puede abrir cada entrada (los cuatro Roles por sus permisos de
+    partida y el administrador de sistema). El ámbar del superusuario va solo en lo exclusivo suyo.
+    """
+    todas = capacidades.todas()
+    base = {c.clave for c in todas.values() if c.de_admin}
+    caps_admin = capacidades._ajustar_admin(base, empresa.pk)
+    for app, items in items_por_app.items():
+        fuera = {str(r) for r in ROLES_FUERA.get(app, {})}
+        for i in items:
+            claves = i.get('capacidad')
+            claves = [c for c in (claves if isinstance(claves, (tuple, list)) else (claves,)) if c in todas]
+            if not claves and i['nombre'] in CAPACIDAD_DE:
+                claves = [CAPACIDAD_DE[i['nombre']]]
+            if i['nivel'] == 'superusuario':
+                quienes = []
+            elif i['nivel'] == 'administrador' and i['nombre'] in PROPIAS_JORNADA:
+                # El superusuario ve la versión «sin jornada»; en la práctica la entrada es de quien ficha.
+                quienes = [n for n, rol in ROLES_MARCA if str(rol) in todas['jor.fichar'].roles_default] + ['admin']
+            elif i['nivel'] == 'administrador':
+                quienes = ['admin']
+            else:
+                quienes = [nombre for nombre, rol in ROLES_MARCA
+                           if not claves or any(str(rol) in todas[c].roles_default for c in claves)]
+                if not claves or any(c in caps_admin for c in claves):
+                    quienes.append('admin')
+            i['marcas'] = [{'clave': q, 'nombre': MARCAS[q]} for q in (quienes or ['super'])
+                           if not (q == 'especialista' and str(RolBase.ESPECIALISTA) in fuera)]    # ámbar solo en lo exclusivo del superusuario
+
+
+def _roles_al_pie(items):
+    """La entrada «Roles» va siempre alineada abajo de la barra lateral, en todos los módulos."""
+    pie = [i for i in items if i['nombre'].split('-')[0] == 'Roles']
+    if not pie:
+        return items
+    for i in pie:
+        i['grupo'], i['seccion'] = 'pie', ''
+    return _sin_secciones_solas([i for i in items if i['nombre'].split('-')[0] != 'Roles']) + pie
 
 
 def construir_menu(request):
@@ -228,8 +286,8 @@ def construir_menu(request):
             proyectos = _item(request, empresa.termino_proyecto_plural, 'proyectos:lista', 'folder', nivel=_nivel_item('proyectos.view'))
             if proyectos:
                 items_inicio.append(proyectos)
-        if tiene_capacidad(user, 'empresas.contratistas.manage', empresa):
-            contratistas = _item(request, 'Contratistas', 'panel:contratistas', 'hardhat', nivel=_nivel_item('empresas.contratistas.manage'))
+        if tiene_capacidad(user, 'empresas.contratistas.view', empresa):
+            contratistas = _item(request, 'Contratistas', 'panel:contratistas', 'hardhat', nivel=_nivel_item('empresas.contratistas.view'))
             if contratistas:
                 items_inicio.append(contratistas)
         items_inicio = _sin_secciones_solas(items_inicio + _items_config(request))
@@ -254,6 +312,13 @@ def construir_menu(request):
         if plataforma:
             agregar('plataforma', SISTEMA['plataforma'], plataforma, plataforma[0]['url'], nivel='superusuario')
 
+    # Puntos y resumen de Roles: superusuario y administradores de sistema de la empresa.
+    ver_accesos = empresa is not None and (user.is_superuser or administra(user, empresa.pk))
+    if ver_accesos:
+        _marcar_accesos(empresa, items_por_app)
+
+    items_por_app = {codigo: _roles_al_pie(items) for codigo, items in items_por_app.items()}
+
     activa_app = next((a for a in apps if a['activa']), None)
     # Todo lo que la persona puede abrir (módulos y sus entradas), para el buscador Ctrl/⌘ K. No es una lista aparte:
     # sale de las mismas entradas del menú, así que respeta permisos, módulos habilitados y términos de la empresa.
@@ -271,6 +336,7 @@ def construir_menu(request):
         'app_activa': activa_app,
         'items': items_por_app.get(activa_app['codigo'], []) if activa_app else [],
         'paleta': paleta,
+        'ver_accesos': ver_accesos,
     }
 
 
@@ -311,5 +377,6 @@ def menu_lateral(request):
     return {
         'apps_menu': menu['apps'], 'app_activa': menu['app_activa'], 'menu_lateral': menu['items'],
         'paleta_items': menu['paleta'],
+        'ver_accesos': menu['ver_accesos'],
         'lanzador_modulos': construir_lanzador(request, menu['apps']),
     }

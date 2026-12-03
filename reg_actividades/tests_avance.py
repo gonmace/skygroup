@@ -1,7 +1,9 @@
 from datetime import date
 from decimal import Decimal
 
+from cuentas.capacidades import tiene_capacidad
 from cuentas.models import RolEmpresa, RolPermiso, User
+from cuentas.participacion import definir_rol_administradores
 from cuentas.roles import RolBase
 from cuentas.services import agregar_miembro
 from reg_construccion.models import RegConstruccion
@@ -147,7 +149,12 @@ class ReglasPorRolTests(AvanceBase):
         u = User.objects.create_user('plan@x.cl', 'x')
         agregar_miembro(u, self.a, rol)
         u.empresas_administradas.add(self.a)
-        c = Contexto(registro=v, paso=self.avance, clave='construccion', user=User.objects.get(pk=u.pk), puede_escribir=True,
+        # Un administrador toma en Registros el Rol de su grupo (de partida Coordinador, que carga datos): para que solo
+        # defina la estructura, el grupo pasa a Observador.
+        definir_rol_administradores(self.a, 'reg', RolBase.OBSERVADOR)
+        u = User.objects.get(pk=u.pk)
+        self.assertFalse(tiene_capacidad(u, 'reg.cargar_datos', self.a))
+        c = Contexto(registro=v, paso=self.avance, clave='construccion', user=u, puede_escribir=True,
                      extra={'previos': self.tabla(v)})
         datos, errs = w.leer(self.filas(ids, ['Civil+', 'Montaje'], ['45', '55'], ['99', '99']) | {f'{SLUG}__plantilla': 'Torre'}, {}, {}, c)
         self.assertEqual(errs, [])

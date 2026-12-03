@@ -39,7 +39,8 @@ document.addEventListener('DOMContentLoaded', function () {
       b.classList.toggle('hidden', !(total > 0));
     });
     document.querySelectorAll('[data-msj-conv-badge]').forEach(function (b) {
-      var n = porConv[b.dataset.msjConvBadge] || 0;
+      // Una fila puede reunir varios hilos (persona o grupo): «12,15».
+      var n = b.dataset.msjConvBadge.split(',').reduce(function (a, k) { return a + (porConv[k] || 0); }, 0);
       b.textContent = n > 99 ? '99+' : n;
       b.classList.toggle('hidden', !(n > 0));
     });
@@ -56,6 +57,13 @@ document.addEventListener('DOMContentLoaded', function () {
     pintarContadores();
   }
   function ponerCero(conv) { porConv[conv] = 0; sumar(conv, 0); }
+
+  // Ventana ampliada (solo en escritorio; en el móvil ya ocupa la pantalla). Se recuerda en este navegador.
+  function ampliar(si) {
+    raiz.classList.toggle('msj-grande', si);
+    try { localStorage.setItem('msj-grande', si ? '1' : ''); } catch (e) { /* sin almacenamiento */ }
+  }
+  try { if (localStorage.getItem('msj-grande')) raiz.classList.add('msj-grande'); } catch (e) { /* sin almacenamiento */ }
 
   // ── Abrir y cerrar ──────────────────────────────────────────────────────────────────────────────
   function mostrar(si) {
@@ -304,7 +312,8 @@ document.addEventListener('DOMContentLoaded', function () {
   function elegirMencion(i) {
     var ta = el('[data-msj-texto]'), p = menciones.items[i]; if (!ta || !p) return;
     var pos = ta.selectionStart, antes = ta.value.slice(0, pos), despues = ta.value.slice(pos);
-    var m = /(^|\s)@([\w.\-]*)$/.exec(antes); if (!m) return;
+    // Admite tildes y ñ, y hasta nombre y dos apellidos («@Manuel Luján»); un espacio al final cierra la lista.
+    var m = /(^|\s)@([\p{L}\p{N}_.\-]*(?: [\p{L}]+){0,2})$/u.exec(antes); if (!m) return;
     var inicio = antes.length - m[2].length - 1;
     ta.value = antes.slice(0, inicio) + '@' + p.handle + ' ' + despues;
     var nuevaPos = inicio + p.handle.length + 2;
@@ -335,11 +344,19 @@ document.addEventListener('DOMContentLoaded', function () {
           var li = document.createElement('li'); li.setAttribute('role', 'option');
           var b = document.createElement('button'); b.type = 'button'; b.dataset.msjDm = p.id;
           b.className = 'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-base-200';
-          var av = document.createElement('span'); av.className = 'msj-avatar'; av.textContent = p.iniciales;
+          var av = document.createElement('span'); av.className = 'msj-avatar ' + (p.color || ''); av.textContent = p.iniciales;
           var n = document.createElement('span'); n.className = 'truncate'; n.textContent = p.nombre;
           b.append(av, n); li.appendChild(b); ul.appendChild(li);
         });
-        if (!d.personas.length) { var v = document.createElement('li'); v.className = 'px-2 py-1.5 text-sm text-base-content/50'; v.textContent = 'Sin resultados'; ul.appendChild(v); }
+        (d.grupos || []).forEach(function (g) {
+          var li = document.createElement('li'); li.setAttribute('role', 'option');
+          var b = document.createElement('button'); b.type = 'button'; b.dataset.msjAbrir = g.id;
+          b.className = 'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-base-200';
+          var av = document.createElement('span'); av.className = 'msj-avatar ' + (g.color || 'msj-avatar-general'); av.textContent = g.integrantes;
+          var n = document.createElement('span'); n.className = 'truncate'; n.textContent = 'Grupo: ' + g.nombre;
+          b.append(av, n); li.appendChild(b); ul.appendChild(li);
+        });
+        if (!d.personas.length && !(d.grupos || []).length) { var v = document.createElement('li'); v.className = 'px-2 py-1.5 text-sm text-base-content/50'; v.textContent = 'Sin resultados'; ul.appendChild(v); }
         ul.classList.remove('hidden');
       }).catch(function () {});
     }, 200);
@@ -348,6 +365,11 @@ document.addEventListener('DOMContentLoaded', function () {
     return pedir('directo/' + userId + '/', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.ok) { if (!abierto) { disparador = document.activeElement; mostrar(true); } verConv(d.id); }
     });
+  }
+  function abrirHilo(conv, proyecto) {
+    pedir('c/' + conv + '/hilo/' + proyecto + '/', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.ok) verConv(d.id); else mostrarError(d.error || 'No se pudo abrir el hilo.');
+    }).catch(function () { mostrarError('No se pudo abrir el hilo.'); });
   }
   function abrirProyecto(proyectoId) {
     return pedir('proyecto/' + proyectoId + '/', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
@@ -371,6 +393,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var a = e.target.closest('[data-msj], [data-msj-abrir], [data-msj-dm], [data-msj-editar], [data-msj-borrar], [data-msj-quitar], [data-msj-mencion]');
     if (!a) return;
     if (a.dataset.msj === 'cerrar') cerrar();
+    else if (a.dataset.msj === 'ampliar') ampliar(!raiz.classList.contains('msj-grande'));
     else if (a.dataset.msj === 'volver') verLista();
     else if (a.dataset.msj === 'mas') masAntiguos();
     else if (a.dataset.msjAbrir) verConv(a.dataset.msjAbrir);
@@ -402,6 +425,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   cont.addEventListener('change', function (e) {
     if (e.target.matches('[data-msj-archivos]')) { sumarArchivos(e.target.files); e.target.value = ''; }
+    else if (e.target.matches('[data-msj-hilo]')) abrirHilo(e.target.dataset.msjHilo, e.target.value);
   });
   cont.addEventListener('paste', function (e) {
     if (!e.target.matches('[data-msj-texto]')) return;

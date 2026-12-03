@@ -172,7 +172,7 @@ def alta_automatica(config, uid, datos):
     from django.db import transaction
 
     from .models import Membresia, NextcloudVinculo, RolEmpresa, User
-    from .roles import RolBase
+    from .roles import RolBase, rol_cargo
     from .services import agregar_miembro
 
     empresa = config.empresa
@@ -197,8 +197,8 @@ def alta_automatica(config, uid, datos):
         if not Membresia.objects.filter(user=user, empresa=empresa).exists():
             rol = regla.rol
             if admin:
-                rol = (RolEmpresa.objects.filter(empresa=empresa, rol_base=RolBase.COORDINADOR, activo=True)
-                       .order_by('orden', 'id').first() or rol)
+                rol = next((r for r in RolEmpresa.objects.filter(empresa=empresa, activo=True).order_by('orden', 'id')
+                            if rol_cargo(r, 'general') == str(RolBase.COORDINADOR)), None) or rol
             agregar_miembro(user, empresa, rol)
     return user, None
 

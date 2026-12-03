@@ -137,6 +137,9 @@ class EmpresaMiddleware:
         if user.is_authenticated and not es_super:
             if not es_miembro(user, empresa) and not es_admin_de(user, empresa):
                 raise PermissionDenied('Tu cuenta no pertenece a esta empresa.')
+        limite = getattr(request, 'impersonar_empresa_id', None)  # administrador imitando: solo su empresa
+        if getattr(request, 'impersonador', None) and not request.impersonador.is_superuser and limite != empresa.pk:
+            raise PermissionDenied('Solo puedes ver como esta persona dentro de la empresa donde la imitas.')
         if user.is_authenticated:
             user.__dict__['_empresa_activa_id'] = empresa.pk
         request.empresa = empresa

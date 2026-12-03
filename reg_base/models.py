@@ -96,9 +96,19 @@ class RegistroBase(models.Model):
         super().clean()
         if self.proyecto_id and self.empresa_id and self.proyecto.empresa_id != self.empresa_id:
             raise ValidationError({'proyecto': 'El proyecto pertenece a otra empresa.'})
-        if self.user_id and self.empresa_id and not self.user.is_superuser and not self.user.membresias.filter(
-                empresa_id=self.empresa_id, activa=True).exists():
+        if self.user_id and self.empresa_id and self._asigna_responsable() and not self.puede_ser_responsable(
+                self.user, self.empresa_id):
             raise ValidationError({'user': 'El responsable no pertenece a esta empresa.'})
+
+    @staticmethod
+    def puede_ser_responsable(user, empresa_id):
+        return user.is_superuser or user.membresias.filter(empresa_id=empresa_id, activa=True).exists()
+
+    def _asigna_responsable(self):
+        """¿Se está poniendo o cambiando el responsable? Quien ya lo era sigue siéndolo aunque deje la empresa: su
+        registro se puede concluir, formatear, eliminar o revisar."""
+        origen = getattr(self, 'rev_origen_id', None) if self._state.adding else self.pk
+        return not (origen and type(self)._base_manager.filter(pk=origen, user_id=self.user_id).exists())
 
     def soft_delete(self):
         self.is_deleted = True

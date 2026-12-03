@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
@@ -72,8 +73,10 @@ class CapacidadesTests(TestCase):
         self.assertFalse(tiene_capacidad(u, 'tst.crear', self.a))
 
     def test_acceso_modulo_deshabilitado_y_override(self):
-        director = rol_por_base(self.a, RolBase.COORDINADOR)
-        AccesoModulo.objects.create(membresia=self.membresia, modulo='tst', rol_override=director)
+        # Rol propio de la persona solo en ese ámbito («tst» cae en «general»): reemplaza el de su cargo.
+        self.membresia.roles_modulo = {'general': str(RolBase.COORDINADOR)}
+        self.membresia.save()
+        AccesoModulo.objects.create(membresia=self.membresia, modulo='tst')
         u = User.objects.get(pk=self.user.pk)
         self.assertTrue(tiene_capacidad(u, 'tst.ver', self.a))
         AccesoModulo.objects.filter(membresia=self.membresia).update(habilitado=False)
@@ -140,14 +143,14 @@ class RolesRaciTests(TestCase):
         agregar_miembro(jefe, e, rol_por_base(e, RolBase.COORDINADOR))
         acotado = User.objects.create_user('acotado@example.com', 'x')
         m = agregar_miembro(acotado, e, rol_por_base(e, RolBase.COORDINADOR), c)
-        self.assertTrue(tiene_capacidad(User.objects.get(pk=jefe.pk), 'cuentas.usuarios.manage', e))
-        self.assertFalse(tiene_capacidad(User.objects.get(pk=acotado.pk), 'cuentas.usuarios.manage', e))
+        self.assertTrue(tiene_capacidad(User.objects.get(pk=jefe.pk), 'empresas.sedes.manage', e))
+        self.assertFalse(tiene_capacidad(User.objects.get(pk=acotado.pk), 'empresas.sedes.manage', e))
         self.assertFalse(tiene_capacidad(User.objects.get(pk=acotado.pk), 'proyectos.manage', e))
         self.assertFalse(tiene_capacidad(User.objects.get(pk=acotado.pk), 'jor.reportes.ver', e))
         self.assertFalse(tiene_capacidad(User.objects.get(pk=acotado.pk), 'tar.tickets.view_all', e))
         # Una excepción por persona sí puede devolvérsela.
-        UsuarioPermiso.objects.create(membresia=m, capacidad='cuentas.usuarios.manage', habilitado=True)
-        self.assertTrue(tiene_capacidad(User.objects.get(pk=acotado.pk), 'cuentas.usuarios.manage', e))
+        UsuarioPermiso.objects.create(membresia=m, capacidad='empresas.sedes.manage', habilitado=True)
+        self.assertTrue(tiene_capacidad(User.objects.get(pk=acotado.pk), 'empresas.sedes.manage', e))
 
     @override_settings(CACHES=CACHE_LOCAL)
     def test_solo_el_coordinador_se_acota_por_contratista(self):
@@ -158,6 +161,90 @@ class RolesRaciTests(TestCase):
         agregar_miembro(obs, e, rol_por_base(e, RolBase.OBSERVADOR), c)
         # Un Observador con contratista conserva su alcance normal (ve todo en Registros).
         self.assertTrue(tiene_capacidad(User.objects.get(pk=obs.pk), 'reg.alcance.todo', e))
+
+
+@override_settings(CACHES=CACHE_LOCAL)
+class RolPorAmbitoTests(TestCase):
+    """El cargo no lleva nivel: el Rol (RACI) se fija por ámbito (general, reg, tar, jor, apu), por cargo y por persona."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from . import participacion
+        cls.participacion = participacion
+        cls.a = crear_empresa(nombre='Empresa A', slug='emp-a')
+        cls.cargo = RolEmpresa.objects.create(empresa=cls.a, nombre='Mixto', rol_base=RolBase.MIEMBRO)
+        participacion.definir_rol_cargo(cls.cargo, 'tar', RolBase.COORDINADOR)   # Coordinador en Tareas, Ejecutor en el resto
+        cls.user = User.objects.create_user('mixto@example.com', 'x')
+        cls.m = agregar_miembro(cls.user, cls.a, cls.cargo)
+
+    def setUp(self):
+        capacidades.invalidar_rol(self.cargo.pk)   # la caché sobrevive al rollback entre tests
+
+    def caps(self):
+        return capacidades.capacidades_de(User.objects.get(pk=self.user.pk), self.a)
+
+    def test_un_cargo_tiene_un_rol_distinto_en_cada_modulo(self):
+        from .roles import rol_cargo
+        self.assertEqual(rol_cargo(self.cargo, 'tar'), 'COORDINADOR')
+        self.assertEqual(rol_cargo(self.cargo, 'reg'), 'MIEMBRO')
+        caps = self.caps()
+        self.assertIn('tar.tickets.assign', caps)       # permiso de Coordinador, solo en Tareas
+        self.assertNotIn('reg.activar', caps)           # en Registros sigue siendo Ejecutor
+        self.assertIn('reg.cargar_datos', caps)
+
+    def test_un_cargo_nuevo_arranca_con_su_rol_en_todos_los_ambitos(self):
+        from .roles import AMBITOS, rol_cargo
+        nuevo = RolEmpresa.objects.create(empresa=self.a, nombre='Otro', rol_base=RolBase.ESPECIALISTA)
+        self.assertEqual({rol_cargo(nuevo, a) for a in AMBITOS if a != 'jor'}, {'ESPECIALISTA'})
+        self.assertEqual(rol_cargo(nuevo, 'jor'), 'MIEMBRO')     # Asistencia no usa Especialista
+
+    def test_la_persona_puede_tener_un_rol_propio_solo_en_un_modulo(self):
+        self.participacion.definir_rol_persona(self.m, 'reg', RolBase.COORDINADOR)
+        caps = self.caps()
+        self.assertIn('reg.activar', caps)              # Coordinador en Registros por excepción
+        self.assertIn('tar.tickets.assign', caps)       # y su cargo en Tareas no cambia
+        self.participacion.definir_rol_persona(self.m, 'reg', '')   # vuelve a seguir a su cargo
+        self.assertNotIn('reg.activar', self.caps())
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.roles_modulo, {})
+
+    def test_una_excepcion_igual_al_cargo_no_se_guarda(self):
+        self.participacion.definir_rol_persona(self.m, 'reg', RolBase.MIEMBRO)
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.roles_modulo, {})
+
+    def test_cambiar_el_rol_del_cargo_borra_las_excepciones_que_ya_coinciden(self):
+        self.participacion.definir_rol_persona(self.m, 'reg', RolBase.COORDINADOR)
+        self.participacion.definir_rol_cargo(self.cargo, 'reg', RolBase.COORDINADOR)
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.roles_modulo, {})
+        self.assertIn('reg.activar', self.caps())
+
+    def test_el_coordinador_con_contratista_se_acota_solo_donde_es_coordinador(self):
+        from empresas.models import Contratista
+        self.m.contratista = Contratista.objects.create(empresa=self.a, nombre='C1')
+        self.m.save()
+        caps = self.caps()
+        self.assertIn('tar.tickets.assign', caps)       # Coordinador en Tareas: conserva la gestión...
+        self.assertNotIn('tar.tickets.view_all', caps)  # ...pero no las de ámbito empresa
+        self.assertNotIn('proyectos.manage', caps)
+
+    def test_coordina_es_ser_coordinador_en_el_modulo(self):
+        self.assertTrue(self.participacion.coordina(self.m, 'tar'))
+        self.assertFalse(self.participacion.coordina(self.m, 'reg'))
+
+    def test_ids_con_rol_resuelve_por_ambito(self):
+        self.assertEqual(self.participacion.ids_con_rol(self.a, 'tar', [RolBase.COORDINADOR]), [self.m.pk])
+        self.assertEqual(self.participacion.ids_con_rol(self.a, 'reg', [RolBase.COORDINADOR]), [])
+        self.participacion.definir_rol_persona(self.m, 'reg', RolBase.COORDINADOR)
+        self.m.refresh_from_db()
+        self.assertEqual(self.participacion.ids_con_rol(self.a, 'reg', [RolBase.COORDINADOR]), [self.m.pk])
+
+    def test_el_alta_automatica_no_acepta_un_cargo_coordinador_en_ningun_ambito(self):
+        from django.core.exceptions import ValidationError
+        from .models import DominioPermitido
+        with self.assertRaises(ValidationError):
+            DominioPermitido(empresa=self.a, dominio='tekon.com', rol=self.cargo).full_clean()
 
 
 class MigracionRolesRaciTests(TransactionTestCase):
@@ -258,12 +345,44 @@ class ImpersonacionTests(TestCase):
         admin = get_user_model().objects.create_user(email='admin@x.com', password='x-pass-1234')
         agregar_miembro(admin, e, rol_por_base(e, RolBase.COORDINADOR))
         agregar_miembro(self.normal, e, rol_por_base(e, RolBase.MIEMBRO))
+        from cuentas.test_utils import permitir_gestion
+        permitir_gestion(e)
         self.client.force_login(admin)
         self.assertEqual(self.client.post(self.url(self.normal)).status_code, 404)
         self.assertNotIn('impersonar_id', self.client.session)
         self.assertNotContains(self.client.get('/tekon/config/miembros/'), '/acceso/impersonar/')
         self.client.force_login(self.root)
         self.assertContains(self.client.get('/tekon/config/miembros/'), '/acceso/impersonar/')
+
+    def test_administrador_de_sistema_impersona_solo_en_su_empresa(self):
+        from cuentas.roles import RolBase
+        from cuentas.services import agregar_miembro, crear_empresa, rol_por_base
+        U = get_user_model()
+        e = crear_empresa(nombre='Tekon', slug='tekon', modulos=['tar'])
+        e2 = crear_empresa(nombre='Otra', slug='otra', modulos=['tar'])
+        admin = U.objects.create_user(email='sysadmin@x.com', password='x-pass-1234')
+        e.administradores.add(admin) if hasattr(e, 'administradores') else admin.empresas_administradas.add(e)
+        otro_admin = U.objects.create_user(email='sysadmin2@x.com', password='x-pass-1234')
+        otro_admin.empresas_administradas.add(e)
+        agregar_miembro(otro_admin, e, rol_por_base(e, RolBase.MIEMBRO))
+        ajeno = U.objects.create_user(email='ajeno@x.com', password='x-pass-1234')
+        agregar_miembro(ajeno, e2, rol_por_base(e2, RolBase.MIEMBRO))
+        agregar_miembro(self.normal, e, rol_por_base(e, RolBase.MIEMBRO))
+        self.client.force_login(admin)
+        # sin empresa en la URL, a un admin, a un superusuario o a alguien de otra empresa: no
+        self.assertEqual(self.client.post(self.url(self.normal)).status_code, 404)
+        self.assertEqual(self.client.post('/tekon' + self.url(otro_admin)).status_code, 404)
+        self.assertEqual(self.client.post('/tekon' + self.url(self.root)).status_code, 404)
+        self.assertEqual(self.client.post('/tekon' + self.url(ajeno)).status_code, 404)
+        self.assertNotIn('impersonar_id', self.client.session)
+        # a un miembro de su empresa: sí, y solo puede navegar en ella
+        self.assertEqual(self.client.post('/tekon' + self.url(self.normal)).status_code, 302)
+        self.assertEqual(self.client.session['impersonar_id'], self.normal.pk)
+        self.assertEqual(self.client.get('/tekon/').status_code, 200)
+        agregar_miembro(self.normal, e2, rol_por_base(e2, RolBase.MIEMBRO))
+        self.assertEqual(self.client.get('/otra/').status_code, 403)
+        self.client.post('/tekon/acceso/impersonar/detener/')
+        self.assertNotIn('impersonar_id', self.client.session)
 
     def test_no_se_impersona_superusuario_ni_inactivo(self):
         self.client.force_login(self.root)
@@ -296,7 +415,8 @@ class InicialesTests(TestCase):
         self.assertEqual(u('', '', 'zeta@example.com').iniciales, 'Z')    # sin nombre: el correo
 
     def test_la_jerarquia_sigue_el_orden_raci(self):
-        j = {rb: RolEmpresa(rol_base=rb).jerarquia for rb in RolBase.values}
+        from .roles import jerarquia_de
+        j = {rb: jerarquia_de(rb) for rb in RolBase.values}
         self.assertEqual(sorted(j, key=j.get),
                          [RolBase.COORDINADOR, RolBase.MIEMBRO, RolBase.ESPECIALISTA, RolBase.OBSERVADOR])   # A > R > C > I
         self.assertEqual(sorted(j.values()), [0, 1, 2, 3])
@@ -963,3 +1083,17 @@ class NextcloudPantallaPruebasTests(TestCase):
         self.assertEqual(self.client.post('/emp-pant/config/nextcloud/probar/', {'servidor_url': 'https://nc.example.com'}).status_code, 403)
         self.client.force_login(self.su)
         self.assertEqual(self.client.get('/emp-pant/config/nextcloud/probar/').status_code, 405)
+
+
+class RolPropioIgualAlDelCargoTests(TestCase):
+    def test_no_borra_los_ajustes_de_la_matriz(self):
+        cache.clear()
+        e = crear_empresa(nombre='Matriz', slug='matriz', modulos=['tar'])
+        cargo = rol_por_base(e, RolBase.MIEMBRO)
+        RolPermiso.objects.create(rol_empresa=cargo, capacidad='tar.tickets.assign', habilitado=True)
+        for correo, rol, asigna in (('igual@x.cl', RolBase.MIEMBRO, True), ('otro@x.cl', RolBase.ESPECIALISTA, False)):
+            u = User.objects.create_user(correo, 'x')
+            m = agregar_miembro(u, e, cargo)
+            m.roles_modulo = {'tar': str(rol)}
+            m.save()
+            self.assertEqual(tiene_capacidad(User.objects.get(pk=u.pk), 'tar.tickets.assign', e), asigna, correo)

@@ -7,6 +7,8 @@ from django.db.models.functions import TruncWeek
 from django.urls import reverse
 from django.utils import timezone
 
+from cuentas.capacidades import tiene_capacidad
+
 from .models import Asignacion, Evento, Ticket
 
 E = Ticket.Estado
@@ -46,7 +48,18 @@ def _item(t, hoy):
     }
 
 
-def calcular(empresa):
+def _quitar_enlaces_ajenos(empresa, user, filas):
+    """El resumen cuenta todos los tickets, pero solo enlaza los que la persona puede abrir (`servicios.puede_ver`)."""
+    if tiene_capacidad(user, 'tar.tickets.view_all', empresa) or tiene_capacidad(user, 'tar.chat.view_all', empresa):
+        return
+    propios = {reverse('tar_tickets:detalle', args=[t.pk])
+               for t in Ticket.objects.filter(empresa=empresa).filter(Q(creador=user) | Q(asignaciones__user=user))}
+    for f in filas:
+        if f['url'] not in propios:
+            f['url'] = ''
+
+
+def calcular(empresa, user):
     from .views import _fmt_delta
     hoy = timezone.localdate()
     hace30, hace60 = hoy - timedelta(days=30), hoy - timedelta(days=60)
@@ -147,6 +160,8 @@ def calcular(empresa):
         'actor': (e.actor.get_full_name().strip() or e.actor.email) if e.actor_id else '—', 'creado': e.creado,
         'titulo': e.ticket.titulo,
     } for e in Evento.objects.filter(ticket__empresa=empresa).select_related('ticket', 'actor').order_by('-creado')[:8]]
+
+    _quitar_enlaces_ajenos(empresa, user, vencidos + proximos + por_aprobar + actividad)
 
     return {
         'hoy': hoy, 'kpis': kpis, 'estados': estados, 'prioridades': prioridades, 'por_asignado': por_asignado,

@@ -1,0 +1,26 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}Cargos{% endblock %}
+{% block content_main %}
+{% encabezado titulo="Cargos" descripcion="Cada cargo de la empresa (por ejemplo «ITO» o «Supervisor») es solo un nombre. El Rol de cada cargo lo maneja cada módulo." %}
+  <a href="{% url 'panel:rol_nuevo' %}" class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo cargo</a>
+{% endencabezado %}
+<div class="table-card">
+  <table class="table">
+    <thead><tr><th>Cargo</th><th>Miembros</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for r in lista %}
+      <tr class="fila-tipo badge-cargo{% if not r.activo %} opacity-60{% endif %}">
+        <td><div class="font-medium">{{ r.nombre }}</div>{% if r.descripcion %}<div class="text-xs text-base-content/60">{{ r.descripcion }}</div>{% endif %}</td>
+        <td>{{ r.membresias.all|length }}</td>
+        <td>{% if r.activo %}<span class="badge badge-success badge-sm">Activo</span>{% else %}<span class="badge badge-ghost badge-sm">Inactivo</span>{% endif %}</td>
+        <td class="text-right whitespace-nowrap">
+          <a class="btn-icono icono-editar" title="Editar" aria-label="Editar" href="{% url 'panel:rol_editar' r.pk %}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
+          <a class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar" href="{% url 'panel:rol_eliminar' r.pk %}">{% include "components/icon.html" with name="trash" cls="size-5" %}</a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

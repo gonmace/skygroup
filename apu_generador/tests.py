@@ -1091,10 +1091,10 @@ class MenuYPermisosTests(Base):
         return {i['nombre']: i for i in self.client.get(url).context['menu_lateral']}
 
     def test_usuarios_solo_para_superusuario_y_administradores_con_contorno_rosa(self):
-        self.assertNotIn('Usuarios', self.menu(self.coord))
-        self.assertNotIn('Usuarios', self.menu(self.ejec))
-        self.assertEqual(self.menu(self.adm)['Usuarios']['nivel'], 'administrador')
-        self.assertIn('Usuarios', self.menu(self.su))
+        self.assertNotIn('Créditos', self.menu(self.coord))       # la entrada de límites por persona
+        self.assertNotIn('Créditos', self.menu(self.ejec))
+        self.assertEqual(self.menu(self.adm)['Créditos']['nivel'], 'administrador')
+        self.assertIn('Créditos', self.menu(self.su))
         self.assertEqual(self.client.get('/tekon/apu/').status_code, 200)
 
     def test_consumo_ia_solo_superusuario(self):

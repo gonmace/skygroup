@@ -416,5 +416,10 @@ def descargar_plantilla_actual(request):
     config = ConfigJornadas.de(request.empresa)
     if not config.plantilla_certificado:
         raise Http404
-    with config.plantilla_certificado.open('rb') as f:
-        return _descarga(f.read(), f'plantilla-actual-{slugify(request.empresa.nombre_certificado)}.xlsx')
+    try:
+        with config.plantilla_certificado.open('rb') as f:
+            contenido = f.read()
+    except FileNotFoundError:
+        messages.error(request, 'El archivo de la plantilla ya no está en el almacenamiento: vuelve a subirla.')
+        return redirect('jor_empleados:config')
+    return _descarga(contenido, f'plantilla-actual-{slugify(request.empresa.nombre_certificado)}.xlsx')

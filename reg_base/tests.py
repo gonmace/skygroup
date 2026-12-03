@@ -90,7 +90,7 @@ class AlcanceTests(BaseRegistros):
 
     def test_coordinador_acotado_no_tiene_capacidades_de_empresa(self):
         from cuentas.capacidades import tiene_capacidad
-        for cap in ('reg.alcance.todo', 'cuentas.usuarios.manage'):
+        for cap in ('reg.alcance.todo', 'empresas.sedes.manage'):
             self.assertTrue(tiene_capacidad(self.dir_solo, cap, self.a), cap)
             self.assertFalse(tiene_capacidad(self.dir1, cap, self.a), cap)
         self.assertTrue(tiene_capacidad(self.dir1, 'reg.alcance.contratista', self.a))
@@ -177,39 +177,50 @@ class ConfigYModuloTests(BaseRegistros):
     def test_solo_el_superusuario_configura(self):
         for u in (self.pmo, self.dir1, self.ito1, self.visita):
             self.client.force_login(u)
-            self.assertEqual(self.client.get('/tekon/registros/config/').status_code, 403, u.email)
+            for url in ('/tekon/registros/config/', '/tekon/registros/config/tipos-de-registro/'):
+                self.assertEqual(self.client.get(url).status_code, 403, (u.email, url))
         self.client.force_login(self.root)
-        self.assertEqual(self.client.get('/tekon/registros/config/').status_code, 200)
+        self.assertEqual(self.client.get('/tekon/registros/config/tipos-de-registro/').status_code, 200)
+        # La URL de siempre lleva a los tipos de proyecto, que se gestionan solo en Proyectos.
+        self.assertRedirects(self.client.get('/tekon/registros/config/'), '/tekon/proyectos/tipos/')
 
-    def test_configuracion_titula_por_el_termino_y_muestra_el_tipo_por_defecto(self):
+    def test_el_administrador_no_configura_registros(self):
+        adm = User.objects.create_user('adm@example.com', 'x')
+        adm.empresas_administradas.add(self.a)
+        self.client.force_login(adm)
+        for url in ('/tekon/registros/config/tipos-de-registro/', '/tekon/registros/config/pasos/'):
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+
+    def test_tipos_de_proyecto_titula_por_el_nombre_del_campo_de_la_empresa(self):
         self.client.force_login(self.root)
-        html = self.client.get('/tekon/registros/config/').content.decode()
-        self.assertIn('Tipo de Sitio', html)                    # el término de esta empresa
+        url = '/tekon/proyectos/tipos/'
+        html = self.client.get(url).content.decode()
+        self.assertIn('Agregar tipo de estructura', html)       # nombre de partida del campo
         self.assertNotIn('Tipo con Construcción', html)         # eso no aplica
-        self.assertNotIn('Tipo por defecto', html)              # hay tipos definidos (Poste, Torre)
+        self.assertNotIn('Aún no hay tipos', html)              # hay tipos definidos (Poste, Torre)
         from proyectos.models import Proyecto
         Proyecto.objects.filter(empresa=self.a).update(tipo=None)
         self.a.tipos_proyecto.all().delete()
-        html = self.client.get('/tekon/registros/config/').content.decode()
-        self.assertIn('Tipo por defecto', html)
-        self.a.termino_proyecto_singular = 'Proyecto'
+        self.assertIn('Aún no hay tipos', self.client.get(url).content.decode())
+        self.a.campos_proyecto = {'tipo': {'usar': True, 'nombre': 'Clase de obra'}}
         self.a.save()
-        self.assertIn('Tipo de Proyecto', self.client.get('/tekon/registros/config/').content.decode())
+        self.assertIn('Agregar clase de obra', self.client.get(url).content.decode())
 
     def test_define_y_elimina_tipos_desde_la_configuracion(self):
         self.client.force_login(self.root)
-        r = self.client.post('/tekon/registros/config/', {'accion': 'tipo', 'nombre': 'Rooftop', 'orden': 5})
-        self.assertRedirects(r, '/tekon/registros/config/', fetch_redirect_response=False)
+        r = self.client.post('/tekon/proyectos/tipos/', {'nombre': 'Rooftop', 'orden': 5})
+        self.assertRedirects(r, '/tekon/proyectos/tipos/', fetch_redirect_response=False)
         rooftop = TipoProyecto.objects.get(empresa=self.a, nombre='Rooftop')
-        self.assertEqual(self.client.post('/tekon/registros/config/', {'accion': 'tipo', 'nombre': 'rooftop'}).status_code, 200)  # repetido
-        self.client.post(f'/tekon/registros/config/tipos/{self.torre.pk}/eliminar/')   # tiene proyectos: no se borra
+        self.assertEqual(self.client.post('/tekon/proyectos/tipos/', {'nombre': 'rooftop', 'orden': 0}).status_code, 200)  # repetido
+        self.assertEqual(TipoProyecto.objects.filter(empresa=self.a, nombre__iexact='rooftop').count(), 1)
+        self.client.post(f'/tekon/proyectos/tipos/{self.torre.pk}/eliminar/')   # tiene proyectos: no se borra
         self.assertTrue(TipoProyecto.objects.filter(pk=self.torre.pk).exists())
-        self.client.post(f'/tekon/registros/config/tipos/{rooftop.pk}/eliminar/')
+        self.client.post(f'/tekon/proyectos/tipos/{rooftop.pk}/eliminar/')
         self.assertFalse(TipoProyecto.objects.filter(pk=rooftop.pk).exists())
         ajeno = TipoProyecto.objects.create(empresa=self.b, nombre='Ajeno')
-        self.assertEqual(self.client.post(f'/tekon/registros/config/tipos/{ajeno.pk}/eliminar/').status_code, 404)
+        self.assertEqual(self.client.post(f'/tekon/proyectos/tipos/{ajeno.pk}/eliminar/').status_code, 404)
         self.client.force_login(self.ito1)
-        self.assertEqual(self.client.post(f'/tekon/registros/config/tipos/{self.poste.pk}/eliminar/').status_code, 403)
+        self.assertEqual(self.client.post(f'/tekon/proyectos/tipos/{self.poste.pk}/eliminar/').status_code, 403)
 
     def test_modulo_no_habilitado_es_404(self):
         sin = crear_empresa(nombre='Sin', slug='sinreg', modulos=['tar'])
@@ -237,9 +248,13 @@ class ConfigYModuloTests(BaseRegistros):
         for u in (self.pmo, self.ito1):   # Configuración, Pasos y Plantillas son solo del superusuario
             for admin in ('Configuración', 'Tipos de registro', 'Pasos', 'Plantillas'):
                 self.assertNotIn(admin, nombres(u), (u.email, admin))
-        self.assertEqual(nombres(self.root)[-3:], ['Configuración', 'Pasos', 'Plantillas'])
-        self.assertEqual(nombres(self.ito1), ['Resumen', 'TX/TSS Poste', 'TX/TSS Torre', 'Construcción',
-                                              'Supervisión Campo', 'Hallazgos'])   # una entrada por tipo de proyecto; solo los tipos activos
+        root = nombres(self.root)
+        self.assertIn('Configuración', root)          # una sola entrada: Pasos y Plantillas son sus pestañas
+        self.assertNotIn('Pasos', root)
+        self.assertNotIn('Plantillas', root)
+        self.assertEqual(root[-1], 'Roles-Registros')                                # «Roles» va siempre al pie
+        self.assertEqual(nombres(self.ito1), ['Resumen', 'TX/TSS', 'Construcción',
+                                              'Supervisión Campo', 'Hallazgos'])   # los tipos de proyecto son pestañas; solo los tipos activos
 
     def test_registros_aparece_como_aplicacion_disponible(self):
         self.client.force_login(self.ito1)
@@ -340,8 +355,10 @@ class AdministradorSoloLecturaTests(BaseRegistros):
     def test_ve_resumen_listas_detalle_y_pdf_de_toda_la_empresa(self):
         for ruta in ('', 'txtss/', 'construccion/', f'txtss/{self.tx.pk}/', f'construccion/{self.co.pk}/',
                      f'txtss/{self.tx.pk}/pdf/', f'construccion/{self.co.pk}/pdf/', f'txtss/{self.tx.pk}/fotos/general/',
-                     'imagenes/', 'config/'):
+                     'imagenes/'):
             self.assertEqual(self.get(ruta).status_code, 200, ruta)
+        for ruta in ('config/', 'config/tipos-de-registro/'):      # la configuración es solo del superusuario
+            self.assertEqual(self.get(ruta).status_code, 403, ruta)
 
     def test_no_ve_registros_de_otra_empresa(self):
         from reg_txtss.models import RegTxtss

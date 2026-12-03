@@ -1,0 +1,9 @@
+{% comment %}Selector del Rol (RACI) de un cargo o de una persona en un módulo; envía por AJAX al cambiar.
+Parámetros: action, valor (Rol actual), opciones, aria, clase (badge-rol-N) y, solo para personas, `como_cargo` (texto de «sigue a su cargo»).{% endcomment %}
+<form method="post" data-ajax action="{{ action }}" class="flex w-36 flex-col items-center gap-1">{% csrf_token %}
+  <select name="rol" class="select select-sm {{ clase }} w-full font-medium" data-autoenviar-select aria-label="{{ aria }}"{% if sin_permiso %} disabled title="{{ sin_permiso }}"{% endif %}>
+    {% if como_cargo %}<option value="" {% if not valor %}selected{% endif %}>{{ como_cargo }}</option>{% endif %}
+    {% for v, etiqueta in opciones %}<option value="{{ v }}" {% if v == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+  </select>
+  <span class="text-xs text-base-content/60">Rol</span>
+</form>

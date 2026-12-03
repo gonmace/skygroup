@@ -1,0 +1,13 @@
+{% comment %}Recordatorio de roles bajo la barra lateral; shell.html lo incluye para superusuario y administradores; la línea del
+superusuario solo la ve un superusuario (para los demás no existe).{% endcomment %}
+<div class="mx-3 mb-3 mt-2 rounded-xl border border-base-content/10 p-3 text-xs" aria-label="Resumen de roles">
+  <p class="mb-1 font-semibold">Roles</p>
+  <ul class="space-y-1 text-base-content/70">
+    <li class="flex gap-2"><span class="punto-acceso punto-coordinador mt-1"></span><span><b>Coordinador</b>: aprueba y responde (A).</span></li>
+    <li class="flex gap-2"><span class="punto-acceso punto-ejecutor mt-1"></span><span><b>Ejecutor</b>: hace el trabajo (R).</span></li>
+    {% if app_activa.codigo != "jor" %}<li class="flex gap-2"><span class="punto-acceso punto-especialista mt-1"></span><span><b>Especialista</b>: se le consulta (C).</span></li>{% endif %}
+    <li class="flex gap-2"><span class="punto-acceso punto-observador mt-1"></span><span><b>Observador</b>: se le informa (I).</span></li>
+    <li class="mt-2 flex gap-2 border-t border-base-content/10 pt-2"><span class="punto-acceso punto-admin mt-1"></span><span><b>Administrador</b>: gestiona la empresa.</span></li>
+    {% if request.user.is_superuser %}<li class="flex gap-2"><span class="punto-acceso punto-super mt-1"></span><span><b>Superusuario</b>: toda la plataforma.</span></li>{% endif %}
+  </ul>
+</div>

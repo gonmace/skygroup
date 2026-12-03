@@ -1,4 +1,5 @@
 from django.core.management import call_command
+from cuentas.test_utils import permitir_config_jornadas
 from django.test import SimpleTestCase
 
 from jor_diario.models import ReporteDiario
@@ -140,6 +141,10 @@ class EtiquetaTests(ReporteBase):
 
 
 class VistasTests(ReporteBase):
+    def setUp(self):
+        super().setUp()
+        permitir_config_jornadas(self.a)
+
     def test_gestion_de_etiquetas(self):
         e = servicios.resolver_etiqueta(self.a, 'proyecto', 'Torre A')
         o = servicios.resolver_etiqueta(self.a, 'proyecto', 'Torre Alfa')
@@ -168,6 +173,8 @@ class VistasTests(ReporteBase):
         self.assertEqual(self.ir(self.dir, f'etiquetas/{propia.pk}/', {'accion': 'fusionar', 'destino': 'abc'}).status_code, 404)
 
     def test_categorias_crud_solo_pmo(self):
+        from cuentas.models import UsuarioPermiso
+        UsuarioPermiso.objects.create(membresia=self.dir.membresias.get(empresa=self.a), capacidad='jor.config.manage', habilitado=False)
         self.assertEqual(self.ir(self.dir, 'categorias/').status_code, 403)
         self.assertContains(self.ir(self.pmo, 'categorias/'), 'Análisis de riesgos')
         r = self.ir(self.pmo, 'categorias/', {'etiqueta': 'Calidad', 'codigo': 'calidad', 'color': '#00ff00', 'orden': '20', 'activa': 'on'})
@@ -192,6 +199,10 @@ class VistasTests(ReporteBase):
 
 
 class ConfigPestanasTests(JornadasBase):
+    def setUp(self):
+        super().setUp()
+        permitir_config_jornadas(self.a)
+
     def test_coordinador_ve_las_tres_pestanas_en_cada_pagina(self):
         for ruta in ('config/', 'categorias/', 'etiquetas/'):
             r = self.ir(self.pmo, ruta)
@@ -200,7 +211,9 @@ class ConfigPestanasTests(JornadasBase):
         self.assertEqual([p['nombre'] for p in self.ir(self.pmo, 'categorias/').context['pestanas'] if p['activa']], ['Categorías'])
 
     def test_quien_solo_gestiona_etiquetas_va_directo_a_su_pestana(self):
-        r = self.ir(self.dir, 'config/')                    # coordinador acotado: sin jor.config.manage, con etiquetas.manage
+        from cuentas.models import UsuarioPermiso
+        UsuarioPermiso.objects.create(membresia=self.dir.membresias.get(empresa=self.a), capacidad='jor.config.manage', habilitado=False)
+        r = self.ir(self.dir, 'config/')                    # sin jor.config.manage, con etiquetas.manage
         self.assertRedirects(r, '/tekon/jornadas/etiquetas/', fetch_redirect_response=False)
         self.assertEqual([p['nombre'] for p in self.ir(self.dir, 'etiquetas/').context['pestanas']], ['Etiquetas'])
 
@@ -209,6 +222,10 @@ class ConfigPestanasTests(JornadasBase):
 
 
 class EtiquetasAProyectosTests(JornadasBase):
+    def setUp(self):
+        super().setUp()
+        permitir_config_jornadas(self.a)
+
     def etiqueta(self, nombre, empresa=None, tipo='proyecto', **kw):
         from .servicios import resolver_etiqueta
         e = resolver_etiqueta(empresa or self.a, tipo, nombre)
@@ -294,13 +311,18 @@ class MenuProyectosTests(JornadasBase):
         r = self.client.get('/tekon/jornadas/equipo/')
         return [(i['seccion'], i['nombre']) for i in r.context['menu_lateral']]
 
-    def test_el_reporte_tiene_su_seccion_y_proyectos_no_se_repite_en_jornadas(self):
-        m = self.menu(self.pmo)
-        secciones = list(dict.fromkeys(s for s, _ in m))
-        self.assertEqual(secciones[secciones.index('Equipo') + 1:], ['Reportes', 'Ajustes'])
-        self.assertNotIn('Proyectos', [n for _, n in m])                       # su entrada está en el menú de Inicio
-        self.assertNotIn('Reporte de personal', [n for s, n in m if s == 'Equipo'])   # el reporte va en su propia sección
-        self.assertEqual([n for s, n in m if s == 'Reportes'], ['Reporte de personal'])
+    def test_el_reporte_tiene_su_entrada_y_proyectos_no_se_repite_en_jornadas(self):
+        from cuentas.models import User
+        todo = User.objects.create_superuser('root@x.cl', 'x')       # ve todas las entradas del módulo
+        m = self.menu(todo)
+        nombres = [n for _, n in m]
+        self.assertEqual([n for n in nombres if n in ('Jornadas', 'Reportes', 'Configuración')],
+                         ['Jornadas', 'Reportes', 'Configuración'])          # trabajo del personal → reportes → ajustes
+        self.assertNotIn('Proyectos', nombres)                               # su entrada está en el menú de Inicio
+        self.assertNotIn('Reporte de personal', nombres)                     # es una pestaña de «Reportes»
+        self.assertEqual([s for s, n in m if n in ('Jornadas', 'Reportes', 'Configuración')], ['', '', ''])  # sin títulos de una sola entrada
+        pestanas = self.client.get('/tekon/jornadas/certificado/').context['pestanas']
+        self.assertEqual([p['nombre'] for p in pestanas], ['Reporte de asistencia', 'Estadísticas', 'Reporte de personal'])
 
     def test_usa_el_termino_de_la_empresa(self):
         self.a.termino_proyecto_plural = 'Sitios'

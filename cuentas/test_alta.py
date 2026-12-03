@@ -6,6 +6,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
+from cuentas.test_utils import permitir_gestion
 from cuentas import registro as reg
 from cuentas.models import CorreoBloqueado, DominioPermitido, Membresia, User
 from cuentas.roles import RolBase
@@ -21,6 +22,7 @@ class AltaTests(TestCase):
         cls.a = crear_empresa(nombre='Tekon', slug='tekon', modulos=['tar'])
         cls.coord = User.objects.create_user('coord@tekon.com', 'x')
         agregar_miembro(cls.coord, cls.a, rol_por_base(cls.a, RolBase.COORDINADOR))
+        permitir_gestion(cls.a)
         cls.root = User.objects.create_superuser('root@example.com', 'x')
         cls.rol_obs = rol_por_base(cls.a, RolBase.OBSERVADOR)
         DominioPermitido.objects.create(empresa=cls.a, dominio='tekon.com', rol=cls.rol_obs)
@@ -177,6 +179,8 @@ class AltaTests(TestCase):
         u.refresh_from_db()
         self.assertTrue(u.is_active)
 
-    def test_ayuda_raci_en_pantalla_de_usuarios(self):
+    def test_ayuda_raci_vive_en_permisos_y_no_en_usuarios(self):
+        # El Rol (RACI) se fija por módulo: Usuarios solo muestra cargos (sin nivel); la ayuda está junto a la matriz.
         self.client.force_login(self.coord)
-        self.assertContains(self.client.get('/tekon/config/miembros/'), '¿Qué es RACI?')
+        self.assertNotContains(self.client.get('/tekon/config/miembros/'), '¿Qué es RACI?')
+        self.assertContains(self.client.get('/tekon/config/permisos/'), '¿Qué es RACI?')

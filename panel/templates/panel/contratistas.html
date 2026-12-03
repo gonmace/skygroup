@@ -3,7 +3,9 @@
 {% block page_title %}Contratistas{% endblock %}
 {% block content_main %}
 {% encabezado titulo="Contratistas" descripcion="Los contratistas son las organizaciones externas que trabajan para la empresa. Cada persona puede pertenecer a uno, y quien administra un contratista ve solo lo de su contratista." %}
+  {% if puede_editar %}
   <a href="{% url 'panel:contratista_nuevo' %}" class="btn btn-primary btn-md px-3 sm:btn-sm" title="Nuevo contratista" aria-label="Nuevo contratista">{% include "components/icon.html" with name="plus" cls="size-5 sm:size-4" %}<span class="hidden sm:inline">Nuevo contratista</span></a>
+  {% endif %}
 {% endencabezado %}
 {% pestanas pestanas %}
 {% if not ver_elim %}
@@ -17,17 +19,21 @@
         <td class="text-center font-mono text-sm">{{ c.codigo }}</td>
         <td class="text-center">{{ c.num_miembros }}</td>
         <td class="text-center">
+          {% if puede_editar %}
           <form method="post" action="{% url 'panel:contratista_alternar' c.pk %}">{% csrf_token %}
             <input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" {% if c.activo %}checked{% endif %}
                    title="{% if c.activo %}Desactivar{% else %}Activar{% endif %}" aria-label="{% if c.activo %}Desactivar{% else %}Activar{% endif %} a {{ c.nombre }}"
                    data-autoenviar="{% if c.activo %}¿Desactivar el contratista «{{ c.nombre }}»?{% endif %}">
           </form>
+          {% else %}<span class="badge badge-outline badge-sm {% if c.activo %}badge-success{% endif %}">{% if c.activo %}Activo{% else %}Inactivo{% endif %}</span>{% endif %}
         </td>
         <td class="whitespace-nowrap text-right">
+          {% if puede_editar %}
           <a class="btn-icono icono-editar" title="Editar" aria-label="Editar" href="{% url 'panel:contratista_editar' c.pk %}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
           <form method="post" action="{% url 'panel:contratista_eliminar' c.pk %}" class="inline" data-confirmar="¿Eliminar el contratista «{{ c.nombre }}»?">{% csrf_token %}
             <button type="submit" class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
           </form>
+          {% endif %}
         </td>
       </tr>
     {% empty %}

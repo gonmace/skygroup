@@ -38,7 +38,10 @@ class WidgetsTests(BaseRegistros):
         self.assertEqual(sorted(w.slug for w in widgets.todos()), sorted([
             'comentario_widget', 'lista_widget', 'lista_texto_widget', 'form_dinamico_widget', 'ubicacion_widget', 'distancia_widget',
             'camera_widget', 'camera_libro_widget', 'imgs_desc_widget', 'tabla_avance_widget', 'poste_form_widget',
-            'mapa_1p', 'mapa_2_puntos', 'tabla_widget', 'firma_widget', 'hallazgos_widget', 'seguimiento_widget']))
+            'mapa_1p', 'mapa_2_puntos', 'tabla_widget', 'firma_widget', 'hallazgos_widget', 'seguimiento_widget',
+            # Supervisión Gabinete (reg_gabinete_base/widgets.py)
+            'avance_items_widget', 'hitos_widget', 'resumen_hallazgos_widget', 'recursos_semana_widget', 'fotos_campo_widget',
+            'planillas_widget', 'cambios_widget']))
 
     def test_comentario(self):
         w, (datos, errs) = self.leer('comentario_widget', comentario='  Todo bien  ')
@@ -517,12 +520,19 @@ class ConfigTests(BaseRegistros):
 
     def test_menu_de_configuracion(self):
         self.client.force_login(self.root)
-        nombres = [i['nombre'] for i in self.client.get('/tekon/registros/config/').context['menu_lateral']]
-        self.assertIn('Pasos', nombres)
-        self.assertIn('Plantillas', nombres)
+        # Una sola entrada «Configuración»; Pasos y Plantillas son pestañas de su pantalla y la mantienen marcada.
+        for url in ('/tekon/registros/config/tipos-de-registro/', '/tekon/registros/config/pasos/', '/tekon/registros/config/plantillas/'):
+            r = self.client.get(url)
+            self.assertEqual([i['nombre'] for i in r.context['menu_lateral'] if i['nombre'] == 'Configuración'], ['Configuración'], url)
+            for pestana in ('/tekon/registros/config/pasos/', '/tekon/registros/config/plantillas/'):
+                self.assertContains(r, f'href="{pestana}"')
         for u in (self.pmo, self.ito1):
             self.client.force_login(u)
-            self.assertNotIn('Pasos', [i['nombre'] for i in self.client.get('/tekon/registros/').context['menu_lateral']])
+            nombres = [i['nombre'] for i in self.client.get('/tekon/registros/').context['menu_lateral']]
+            for admin in ('Configuración', 'Pasos', 'Plantillas'):
+                self.assertNotIn(admin, nombres)
+            for url in ('/tekon/registros/config/pasos/', '/tekon/registros/config/plantillas/'):
+                self.assertEqual(self.client.get(url).status_code, 403, url)
 
 
 class RecorridoCompletoTests(MotorBase):

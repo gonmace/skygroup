@@ -11,6 +11,7 @@ from datetime import date, datetime, time, timedelta
 from django.db.models import F
 from django.utils import timezone
 
+from cuentas.participacion import ids_con_rol
 from cuentas.roles import RolBase
 from jor_diario.models import Ausencia, Jornada, NotaCalendario
 from jor_empleados.models import ConfigJornadas, Perfil
@@ -168,8 +169,8 @@ def _hoja_pl(ws, perfiles, fechas, valor_periodo, tipos_ausencia, config):
 
 def perfiles_certificado(empresa):
     Perfil.asegurar_de(empresa)
-    return list(Perfil.objects.filter(membresia__empresa=empresa, membresia__activa=True, activo=True,
-                                      membresia__rol__rol_base__in=ROLES_CERTIFICADO)
+    return list(Perfil.objects.filter(membresia__in=ids_con_rol(empresa, 'jor', ROLES_CERTIFICADO, participantes=True, activa=True),
+                                      activo=True)
                 .select_related('membresia__user', 'membresia__rol')
                 .order_by(F('numero_item').asc(nulls_last=True), 'membresia__user__first_name', 'membresia__user__email'))
 

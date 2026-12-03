@@ -1,8 +1,8 @@
 {% extends "shell.html" %}
 {% load interfaz %}
-{% block page_title %}Ausencias{% endblock %}
+{% block page_title %}{% if equipo %}Ausencias del personal{% else %}Mis ausencias{% endif %}{% endblock %}
 {% block content_main %}
-{% if equipo %}{% encabezado titulo="Ausencias del equipo" descripcion="Decide las solicitudes, revisa las ausencias vigentes y registra la de otra persona." %}{% endencabezado %}{% else %}{% encabezado titulo="Ausencias" descripcion="Solicita una ausencia o revisa el estado de las tuyas." %}{% endencabezado %}{% endif %}
+{% if equipo %}{% encabezado titulo="Ausencias del personal" descripcion="Decide las solicitudes, revisa las ausencias vigentes y registra la de otra persona." pestanas=pestanas %}{% endencabezado %}{% else %}{% encabezado titulo="Mis ausencias" descripcion="Solicita una ausencia o revisa el estado de las tuyas." %}{% endencabezado %}{% endif %}
 <div class="grid gap-4 lg:grid-cols-3">
   <div class="space-y-4 lg:col-span-2">
     {% if pendientes %}

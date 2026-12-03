@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from cuentas.capacidades import administra, tiene_capacidad, usuarios_con_capacidad
+from cuentas.participacion import ids_con_rol
 from cuentas.roles import RolBase
 from empresas.acceso import acceso_modulo
 from jor_actividades.models import ItemActividad
@@ -32,9 +33,9 @@ def _membresia(request):
 
 
 def _perfil_propio(request):
-    """Perfil de jornadas de quien navega. None si no lleva jornada: superusuario o administrador de la empresa
-    (aunque tenga membresía) o quien no es miembro de ella."""
-    if not servicios.lleva_jornada(request.user, request.empresa):
+    """Perfil de jornadas de quien navega. None si no lleva jornada: superusuario, administrador de la empresa sin
+    cargo en ella, o quien no es miembro de ella."""
+    if not servicios.lleva_jornada(request.user, request.empresa) or not tiene_capacidad(request.user, 'jor.fichar', request.empresa):
         return None
     m = _membresia(request)
     return Perfil.de(m) if m else None
@@ -75,7 +76,7 @@ def resumen(request):
 
 
 # ── Mi jornada ───────────────────────────────────────────────────────────────────────────────────
-@acceso_modulo('jor', 'jor.fichar')
+@acceso_modulo('jor')
 def inicio(request):
     perfil = _perfil_propio(request)
     if perfil is None and tiene_capacidad(request.user, 'jor.dashboard.view', request.empresa):
@@ -191,6 +192,47 @@ def mapa_equipo(request):
         'siguiente': dia + timedelta(days=1) if dia < hoy else None})
 
 
+# ── Personal: jornadas · ausencias · excepciones del personal (una sola entrada del menú, con pestañas) ───────────
+# (clave, nombre, ruta, capacidad). «Equipo» en Asistencia es el dispositivo de marcación; las personas son el «personal».
+PESTANAS_PERSONAL = (
+    ('jornadas', 'Jornadas', 'jor_diario:equipo', 'jor.equipo.ver'),
+    ('ausencias', 'Ausencias', 'jor_diario:ausencias_equipo', 'jor.ausencias.gestionar'),
+    ('excepciones', 'Excepciones', 'jor_diario:excepciones', 'jor.excepciones.gestionar'),
+)
+
+
+def _pestanas_personal(request, activa):
+    """Pestañas de «Personal»: solo las que el permiso de la persona deja ver, con los pendientes de cada una."""
+    empresa = request.empresa
+    pendientes = {
+        'ausencias': lambda: Ausencia.objects.filter(empresa=empresa, estado=Ausencia.Estado.PENDIENTE).count(),
+        'excepciones': lambda: Jornada.objects.filter(
+            empresa=empresa, estado_verificacion=Jornada.Verificacion.EXCEPCION_PENDIENTE).count(),
+    }
+    return [{'nombre': nombre, 'url': reverse(ruta), 'activa': clave == activa,
+             'cuenta': pendientes[clave]() if clave in pendientes else 0}
+            for clave, nombre, ruta, cap in PESTANAS_PERSONAL if tiene_capacidad(request.user, cap, empresa)]
+
+
+@acceso_modulo('jor')
+def personal(request):
+    """Entrada del menú «Personal»: abre la primera pestaña que la persona puede ver."""
+    for _clave, _nombre, ruta, cap in PESTANAS_PERSONAL:
+        if tiene_capacidad(request.user, cap, request.empresa):
+            return redirect(ruta)
+    raise PermissionDenied
+
+
+@acceso_modulo('jor')
+def sin_jornada(request, titulo):
+    """«Mi jornada», «Mis reportes» y «Mis ausencias» de un administrador o superusuario que no lleva jornada propia."""
+    if servicios.lleva_jornada(request.user, request.empresa) and tiene_capacidad(request.user, 'jor.fichar', request.empresa):
+        return redirect('jor_diario:inicio')
+    if not (request.user.is_superuser or administra(request.user, request.empresa.pk)):
+        raise PermissionDenied
+    return render(request, 'jor_diario/sin_jornada.html', {'titulo': titulo})
+
+
 # ── Excepciones: jornadas pendientes de aprobación (cambio de equipo y, en las antiguas, fuera de la sede) ───────────
 def _motivos_jornada(j):
     return (j.verificacion.get('inicio', {}).get('motivos', []) or []) + (j.verificacion.get('fin', {}).get('motivos', []) or [])
@@ -210,7 +252,7 @@ def excepciones(request):
         eq = j.equipo_fin if j.equipo_fin and not j.equipo_fin.activo else j.equipo_inicio
         j.equipo_nuevo = eq if j.cambio_equipo and eq and not eq.activo else None
     return render(request, 'jor_diario/excepciones.html', {
-        'pendientes': pendientes,
+        'pestanas': _pestanas_personal(request, 'excepciones'), 'pendientes': pendientes,
         'resueltas': qs.filter(estado_verificacion__in=recientes).select_related('revisada_por').order_by('-revisada_en')[:30]})
 
 
@@ -247,7 +289,7 @@ def historial(request):
 # ── Equipo ───────────────────────────────────────────────────────────────────────────────────────
 @acceso_modulo('jor', 'jor.equipo.ver')
 def equipo(request):
-    """Estado de todo el equipo en un día (hoy por defecto; `?fecha=AAAA-MM-DD` para otro)."""
+    """Jornadas de todo el personal en un día (hoy por defecto; `?fecha=AAAA-MM-DD` para otro)."""
     from datetime import date, timedelta
     hoy = timezone.localdate()
     try:
@@ -255,8 +297,9 @@ def equipo(request):
     except ValueError:
         dia = hoy
     dia = min(dia, hoy)
-    # Solo el nivel de acceso Ejecutor: quien ejecuta el trabajo y ficha jornada.
-    miembros = list(request.empresa.membresias.filter(activa=True, user__is_active=True, rol__rol_base=RolBase.MIEMBRO)
+    # Solo el Rol Ejecutor (en Asistencia): quien ejecuta el trabajo y ficha jornada.
+    miembros = list(request.empresa.membresias.filter(
+        pk__in=ids_con_rol(request.empresa, 'jor', [RolBase.MIEMBRO], participantes=True, activa=True), user__is_active=True)
                     .select_related('user', 'rol', 'perfil_jor').order_by('user__first_name', 'user__email'))
     ini = timezone.make_aware(datetime.combine(dia, datetime.min.time()))
     fin = ini + timedelta(days=1)
@@ -305,7 +348,7 @@ def equipo(request):
                   .values_list('inicio', flat=True).first())
         ultimo = timezone.localtime(previa).date() if previa else None
     return render(request, 'jor_diario/equipo.html', {
-        'filas': filas, 'cabeceras': cabeceras, 'orden_qs': f'&orden={orden}&dir={"desc" if desc else "asc"}' if orden else '', 'en_curso': sum(f['estado'] == 'en_curso' for f in filas), 'dia': dia, 'es_hoy': dia == hoy,
+        'pestanas': _pestanas_personal(request, 'jornadas'), 'filas': filas, 'cabeceras': cabeceras, 'orden_qs': f'&orden={orden}&dir={"desc" if desc else "asc"}' if orden else '', 'en_curso': sum(f['estado'] == 'en_curso' for f in filas), 'dia': dia, 'es_hoy': dia == hoy,
         'anterior': dia - timedelta(days=1), 'siguiente': dia + timedelta(days=1) if dia < hoy else None,
         'con_jornada': sum(1 for f in filas if f['jornada']), 'ultimo_con_datos': ultimo,
         'completadas': sum(f['estado'] == 'termino' for f in filas), 'total_usuarios': len(filas),
@@ -374,15 +417,20 @@ def _gestiona_ausencias(request):
 
 @acceso_modulo('jor')
 def ausencias(request):
-    """«Ausencias»: las mías (solicitar y ver el estado). Quien solo gestiona, sin jornada propia, va a las del equipo."""
+    """«Mis ausencias»: las mías (solicitar y ver el estado). Quien solo gestiona, sin jornada propia, va a las del equipo."""
     if _gestiona_ausencias(request) and _perfil_propio(request) is None:
         return redirect('jor_diario:ausencias_equipo')
+    if not (tiene_capacidad(request.user, 'jor.ausencias.solicitar', request.empresa) or request.user.is_superuser
+            or administra(request.user, request.empresa.pk)):
+        raise PermissionDenied     # el Coordinador no tiene ausencias propias
+    if _membresia(request) is None and not request.user.is_superuser:
+        raise PermissionDenied     # administrador sin cargo: entra al módulo, pero «Ausencias» es personal
     return _ausencias(request, equipo=False)
 
 
 @acceso_modulo('jor', 'jor.ausencias.gestionar')
 def ausencias_equipo(request):
-    """«Ausencias del equipo»: solicitudes pendientes, próximas y vigentes, y registrar la ausencia de otra persona."""
+    """«Ausencias» del personal: solicitudes pendientes, próximas y vigentes, y registrar la ausencia de otra persona."""
     return _ausencias(request, equipo=True)
 
 
@@ -424,6 +472,7 @@ def _ausencias(request, equipo):
     mias = qs.filter(perfil=propio) if propio else qs.none()
     return render(request, 'jor_diario/ausencias.html', {
         'form': form, 'gestiona': gestiona, 'equipo': equipo, 'mias': mias,
+        'pestanas': _pestanas_personal(request, 'ausencias') if equipo else [],
         'pendientes': qs.filter(estado=Ausencia.Estado.PENDIENTE) if equipo else [],
         'proximas': qs.filter(estado=Ausencia.Estado.APROBADA, hasta__gte=timezone.localdate()).order_by('desde') if equipo else []})
 
@@ -461,6 +510,8 @@ def ausencia_eliminar(request, pk):
 @acceso_modulo('jor')
 def calendario(request):
     puede = tiene_capacidad(request.user, 'jor.calendario.manage', request.empresa)
+    if not puede and not tiene_capacidad(request.user, 'jor.calendario.ver', request.empresa):
+        raise PermissionDenied
     form = None
     if puede:
         form = NotaForm(request.POST or None)

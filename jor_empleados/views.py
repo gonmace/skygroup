@@ -16,7 +16,7 @@ from .models import ConfigJornadas, Perfil
 @acceso_modulo('jor', 'jor.perfiles.manage')
 @require_POST
 def perfil_acceso(request, membresia_id):
-    """Interruptor de la pantalla Equipo: permite o impide que la persona fiche jornadas."""
+    """Interruptor de la pantalla Personal: permite o impide que la persona fiche jornadas."""
     membresia = get_object_or_404(request.empresa.membresias.select_related('user'), pk=membresia_id)
     perfil = Perfil.de(membresia)
     perfil.activo = not perfil.activo
@@ -28,7 +28,7 @@ def perfil_acceso(request, membresia_id):
 @acceso_modulo('jor', 'jor.perfiles.manage')
 @require_POST
 def perfil_reporte(request, membresia_id):
-    """Interruptor de la pantalla Equipo: exige o no «Realizado» y «Planificado» al finalizar la jornada."""
+    """Interruptor de la pantalla Personal: exige o no «Realizado» y «Planificado» al finalizar la jornada."""
     membresia = get_object_or_404(request.empresa.membresias.select_related('user'), pk=membresia_id)
     perfil = Perfil.de(membresia)
     perfil.exige_reporte = not perfil.exige_reporte
@@ -40,7 +40,7 @@ def perfil_reporte(request, membresia_id):
 @acceso_modulo('jor', 'jor.perfiles.manage')
 @require_POST
 def perfil_movil(request, membresia_id):
-    """Interruptor de la pantalla Equipo: permite o no iniciar y finalizar la jornada desde un celular."""
+    """Interruptor de la pantalla Personal: permite o no iniciar y finalizar la jornada desde un celular."""
     membresia = get_object_or_404(request.empresa.membresias.select_related('user'), pk=membresia_id)
     perfil = Perfil.de(membresia)
     perfil.puede_movil = not perfil.puede_movil

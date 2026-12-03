@@ -94,9 +94,97 @@ class ChatTests(TestCase):
         self.assertIn('General', html)
         self.assertNotIn('Torre Norte', html)
         self.client.force_login(self.ana)
+        sin_mensajes = self.client.get('/tekon/mensajes/panel/').content.decode()
+        self.assertNotIn('Torre Norte', sin_mensajes)                 # sin mensajes no se lista
+        self.assertNotIn('data-msj-abrir="%d"' % servicios.directo(self.e, self.ana, self.beto).pk, sin_mensajes)
+        Mensaje.objects.create(conversacion=servicios.de_proyecto(self.p), autor=self.ana, texto='hola')
         self.assertIn('Torre Norte', self.client.get('/tekon/mensajes/panel/').content.decode())
 
-    # ── Enviar, menciones y notificaciones ──
+    def test_hilo_por_proyecto_en_un_directo(self):
+        d = servicios.directo(self.e, self.ana, self.beto)
+        servicios.enviar(d, self.ana, 'sin proyecto')
+        self.client.force_login(self.ana)
+        self.assertContains(self.client.get(f'/tekon/mensajes/c/{d.pk}/'), 'Torre Norte')   # se ofrece en el selector
+        h = Conversacion.objects.get(pk=self.client.post(f'/tekon/mensajes/c/{d.pk}/hilo/{self.p.pk}/').json()['id'])
+        self.assertNotEqual(h.pk, d.pk)
+        self.assertEqual((h.proyecto_id, h.directo_a_id, h.directo_b_id), (self.p.pk, d.directo_a_id, d.directo_b_id))
+        self.assertEqual(self.client.post(f'/tekon/mensajes/c/{h.pk}/hilo/0/').json()['id'], d.pk)
+        servicios.enviar(h, self.ana, 'llega el fierro')
+        self.assertEqual([m.texto for m in d.mensajes.all()], ['sin proyecto'])
+        # La otra persona no es del equipo del proyecto, pero el hilo es suyo; en la lista hay una sola fila.
+        self.assertTrue(servicios.puede_ver(self.beto, h))
+        directos = servicios.conversaciones_visibles(self.beto, self.e)['directos']
+        self.assertEqual([(c.no_leidos, c.proyecto_ultimo) for c in directos], [(2, 'Torre Norte')])
+        self.assertCountEqual(directos[0].ids_contador.split(','), [str(d.pk), str(h.pk)])
+        # …y no puede abrir por su cuenta un hilo de un proyecto ajeno que aún no existe.
+        otro = Proyecto.objects.create(empresa=self.e, nombre='Planta Sur')
+        self.client.force_login(self.beto)
+        self.assertEqual(self.client.post(f'/tekon/mensajes/c/{d.pk}/hilo/{otro.pk}/').status_code, 400)
+
+    def test_avatares_con_el_color_del_rol_en_mensajeria(self):
+        colores = servicios.colores(self.e)
+        for u in (self.jefe, self.ana):
+            self.assertEqual(colores[u.pk], u.membresias.get(empresa=self.e).clase_en('msj'))
+        d = servicios.directo(self.e, self.ana, self.beto)
+        servicios.enviar(d, self.beto, 'hola')
+        self.client.force_login(self.ana)
+        self.assertContains(self.client.get('/tekon/mensajes/panel/'), f'msj-avatar {colores[self.beto.pk]}')
+        self.assertContains(self.client.get(f'/tekon/mensajes/c/{d.pk}/'), f'msj-avatar {colores[self.beto.pk]}')
+        personas = self.client.get('/tekon/mensajes/personas/').json()['personas']
+        self.assertEqual({p['color'] for p in personas}, {colores[self.jefe.pk], colores[self.beto.pk]})
+
+    def test_canal_de_grupo_por_cargo(self):
+        canales = {c.cargo.nombre: c for c in servicios.grupos(self.ana, self.e)}
+        mio = self.ana.membresias.get(empresa=self.e).rol
+        self.assertEqual(list(canales), [mio.nombre])                        # cada quien ve el de su cargo
+        c = canales[mio.nombre]
+        self.assertIn(self.ana, servicios.participantes(c))
+        msg = servicios.enviar(c, self.ana, 'hola grupo')
+        self.assertIn(msg, c.mensajes.all())
+        ajeno = next(u for u in (self.beto, self.jefe) if u.membresias.get(empresa=self.e).rol_id != mio.pk)
+        self.assertFalse(servicios.puede_ver(ajeno, c))
+        self.client.force_login(self.ana)
+        self.assertContains(self.client.get('/tekon/mensajes/panel/'), 'Grupos')
+        plural = '@' + mio.nombre.lower() + 'es'
+        encontrados = self.client.get('/tekon/mensajes/personas/', {'q': plural}).json()['grupos']
+        self.assertEqual([g['id'] for g in encontrados], [c.pk])
+        self.assertEqual(self.client.get(f'/tekon/mensajes/c/{c.pk}/').status_code, 200)
+        # Apagado en Mensajería → Permisos: deja de existir para todos y vuelve con sus mensajes.
+        jefa = type(self.ana).objects.create_superuser(email='root@x.cl', password='x')
+        self.client.force_login(jefa)
+        encendidos = [str(r.pk) for r in self.e.roles.filter(activo=True) if r.pk != mio.pk]
+        self.assertContains(self.client.get('/tekon/mensajes/permisos/'), 'Mostrar como grupo en el chat')
+        # Los interruptores quedan DENTRO del formulario: un <form> anidado (la ayuda RACI) lo cerraba antes de tiempo.
+        html = self.client.get('/tekon/mensajes/permisos/').content.decode()
+        formulario = html[html.index('<form method="post" data-ajax>') + 10:]
+        self.assertNotIn('<form', formulario[:formulario.index('name="grupo"')])
+        self.client.post('/tekon/mensajes/permisos/', {'con_grupos': '1', 'grupo': encendidos})
+        self.assertEqual(servicios.grupos(self.ana, self.e), [])
+        c.refresh_from_db()
+        self.assertFalse(servicios.puede_ver(self.ana, c))
+        self.client.post('/tekon/mensajes/permisos/', {'con_grupos': '1', 'grupo': encendidos + [str(mio.pk)]})
+        self.assertEqual([g.pk for g in servicios.grupos(self.ana, self.e)], [c.pk])
+        self.assertEqual(c.mensajes.count(), 1)
+
+    def test_la_mencion_busca_por_nombre_sin_tildes_y_con_apellido(self):
+        self.beto.first_name, self.beto.last_name = 'Manuel', 'Luján'
+        self.beto.save(update_fields=['first_name', 'last_name'])
+        g = servicios.general(self.e)
+        for q in ('Man', '@Man', '@Manuel Lu', 'lujan', 'Manuel Lu', 'MANUEL LUJÁN'):
+            self.assertEqual(servicios.personas(self.e, self.ana, g, q), [self.beto], q)
+        self.assertEqual(servicios.personas(self.e, self.ana, g, 'manuel hola'), [])
+
+    def test_en_un_proyecto_se_menciona_a_cualquiera_y_gana_acceso(self):
+        conv = servicios.de_proyecto(self.p)
+        self.assertFalse(servicios.puede_ver(self.beto, conv))
+        self.assertIn(self.beto, servicios.personas(self.e, self.ana, conv))
+        servicios.enviar(conv, self.ana, 'mira esto @%s' % servicios.handle(self.beto))
+        self.assertTrue(servicios.puede_ver(self.beto, conv))
+        self.assertIn(self.beto, servicios.participantes(conv))
+        self.client.force_login(self.beto)
+        self.assertIn('Torre Norte', self.client.get('/tekon/mensajes/panel/').content.decode())
+        self.assertEqual(self.client.get(f'/tekon/mensajes/c/{conv.pk}/').status_code, 200)
+
     def test_enviar_por_http_y_html_escapado(self):
         g = servicios.general(self.e)
         self.client.force_login(self.ana)
@@ -115,13 +203,13 @@ class ChatTests(TestCase):
             self.assertEqual(r.status_code, 400)
         self.assertEqual(Mensaje.objects.count(), 0)
 
-    def test_mencion_notifica_solo_al_mencionado_que_puede_ver(self):
+    def test_mencion_notifica_a_los_mencionados_y_no_al_autor(self):
         c = servicios.de_proyecto(self.p)
-        # @beto no está en el equipo (no ve el canal) → no se le menciona; @jefe sí (coordinador).
+        # @beto no está en el equipo: igual se le menciona (y entra al canal); @jefe es coordinador.
         m = servicios.enviar(c, self.ana, 'Hola @jefe y @beto, revisen')
-        self.assertEqual(list(m.menciones.all()), [self.jefe])
+        self.assertCountEqual(m.menciones.all(), [self.jefe, self.beto])
         self.assertEqual(Notificacion.objects.filter(destinatario=self.jefe).count(), 1)
-        self.assertEqual(Notificacion.objects.filter(destinatario=self.beto).count(), 0)
+        self.assertEqual(Notificacion.objects.filter(destinatario=self.beto).count(), 1)
         self.assertEqual(Notificacion.objects.filter(destinatario=self.ana).count(), 0)   # no se auto-notifica
 
     def test_mencion_resaltada_solo_si_es_real(self):
@@ -226,11 +314,13 @@ class ChatTests(TestCase):
         self.assertFalse(almacen.exists(nombre))
 
     # ── Personas y paginación ──
-    def test_personas_para_mencionar_son_las_de_la_conversacion(self):
+    def test_personas_para_mencionar_en_proyecto_son_todas_y_en_directo_solo_la_otra(self):
         c = servicios.de_proyecto(self.p)
         self.client.force_login(self.ana)
         nombres = [p['handle'] for p in self.client.get(f'/tekon/mensajes/personas/?c={c.pk}').json()['personas']]
-        self.assertEqual(nombres, ['jefe'])   # beto no ve el canal; ana es quien escribe
+        self.assertCountEqual(nombres, ['jefe', 'beto'])   # en un proyecto, cualquiera que participe; ana es quien escribe
+        d = servicios.directo(self.e, self.ana, self.beto)
+        self.assertEqual([p['handle'] for p in self.client.get(f'/tekon/mensajes/personas/?c={d.pk}').json()['personas']], ['beto'])
         todos = [p['handle'] for p in self.client.get('/tekon/mensajes/personas/').json()['personas']]
         self.assertCountEqual(todos, ['jefe', 'beto'])
 

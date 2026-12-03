@@ -1,7 +1,7 @@
 {% load mensajes_extras %}
 {% with propio=m.autor_id|default_if_none:0 %}
 <div class="chat {% if propio == request.user.pk %}chat-end{% else %}chat-start{% endif %} group" data-msj-id="{{ m.pk }}">
-  {% if propio != request.user.pk and conv.tipo != 'directo' %}<div class="chat-image"><span class="msj-avatar msj-avatar-sm" aria-hidden="true">{{ m.autor.iniciales|default:"?" }}</span></div>
+  {% if propio != request.user.pk and conv.tipo != 'directo' %}<div class="chat-image"><span class="msj-avatar msj-avatar-sm {{ colores|color_de:m.autor_id }}" aria-hidden="true">{{ m.autor.iniciales|default:"?" }}</span></div>
   <div class="chat-header mb-0.5 text-xs font-medium text-base-content/65">{{ m.nombre_autor }}</div>{% endif %}
   <div class="chat-bubble msj-burbuja max-w-[85%] break-words text-[15px] {% if propio == request.user.pk %}chat-bubble-primary{% endif %}" data-msj-burbuja>
     {% for a in m.adjuntos.all %}

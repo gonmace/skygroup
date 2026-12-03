@@ -198,7 +198,9 @@ def copiar(request, pk):
     if siguiente is None:
         messages.error(request, f'No hay una alternativa después de {r.alternativa or "A"}.')
         return _volver(request, 'reg_txtss:detalle', pk=r.pk)
-    clave = dict(empresa=r.empresa, proyecto=r.proyecto, user=r.user, fecha=r.fecha, alternativa=siguiente)
+    # Si el responsable ya no está en la empresa, la copia queda a cargo de quien la crea.
+    responsable = r.user if r.user and r.puede_ser_responsable(r.user, r.empresa_id) else request.user
+    clave = dict(empresa=r.empresa, proyecto=r.proyecto, user=responsable, fecha=r.fecha, alternativa=siguiente)
     if RegTxtss.objects.filter(is_deleted=False, **clave).exists():
         messages.error(request, f'Ya existe un registro con la alternativa {siguiente} para este proyecto y fecha.')
         return _volver(request, 'reg_txtss:detalle', pk=r.pk)

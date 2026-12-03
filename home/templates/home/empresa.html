@@ -10,7 +10,7 @@
     {% if proyectos %}<div class="flex items-baseline gap-1.5"><dd><a href="{% url 'proyectos:lista' %}" class="font-semibold tabular-nums hover:underline">{{ proyectos.total }}</a></dd><dt class="text-xs uppercase tracking-wider text-base-content/60">{{ empresa.termino_proyecto_plural }}</dt></div>{% endif %}
     {% if contratistas is not None %}<div class="flex items-baseline gap-1.5"><dd><a href="{% url 'panel:contratistas' %}" class="font-semibold tabular-nums hover:underline">{{ contratistas|length }}</a></dd><dt class="text-xs uppercase tracking-wider text-base-content/60">Contratistas</dt></div>{% endif %}
     {% if n_usuarios is not None %}<div class="flex items-baseline gap-1.5"><dd><a href="{% url 'panel:miembros' %}" class="font-semibold tabular-nums hover:underline">{{ n_usuarios }}</a></dd><dt class="text-xs uppercase tracking-wider text-base-content/60">Usuarios</dt></div>{% endif %}
-    {% if roles is not None %}<div class="flex items-baseline gap-1.5"><dd><a href="{% url 'panel:roles' %}" class="font-semibold tabular-nums hover:underline">{{ roles|length }}</a></dd><dt class="text-xs uppercase tracking-wider text-base-content/60">Roles</dt></div>{% endif %}
+    {% if roles is not None %}<div class="flex items-baseline gap-1.5"><dd><a href="{% url 'panel:cargos' %}" class="font-semibold tabular-nums hover:underline">{{ roles|length }}</a></dd><dt class="text-xs uppercase tracking-wider text-base-content/60">Cargos</dt></div>{% endif %}
   </dl>
   {% if puede_marca %}<a href="{% url 'panel:marca' %}" class="btn btn-ghost btn-sm gap-1">{% include "components/icon.html" with name="pencil" cls="size-4" %} Editar marca</a>{% endif %}
 </div></section>

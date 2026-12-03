@@ -1,5 +1,6 @@
 """Motor de plantillas con variables del reporte de personal."""
 import io
+from cuentas.test_utils import permitir_config_jornadas
 from datetime import date, datetime, time
 
 import openpyxl
@@ -288,6 +289,7 @@ class FormularioYDescargasTests(TestCase):
         agregar_miembro(cls.pmo, cls.e, rol_por_base(cls.e, RolBase.COORDINADOR))
         cls.ana = User.objects.create_user('ana@x.cl', 'x')
         agregar_miembro(cls.ana, cls.e, rol_por_base(cls.e, RolBase.MIEMBRO))
+        permitir_config_jornadas(cls.e)
 
     def subir(self, wb):
         buf = io.BytesIO()

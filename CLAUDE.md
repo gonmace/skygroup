@@ -2,21 +2,68 @@
 
 ## Ser administrador no es parte de la RACI (pero un administrador puede tener cargo)
 Lo que queda fuera de la RACI es el **papel** de superusuario o de administrador de sistema, no la persona. La RACI son solo
-los cuatro niveles de `RolBase` (Coordinador, Ejecutor, Especialista, Observador); «Administrador» y «Superusuario» no se
-listan como un nivel más. Hay dos casos distintos:
+los cuatro **Roles** de `RolBase` (Coordinador, Ejecutor, Especialista, Observador); «Administrador» y «Superusuario» no se
+listan como un Rol más. Hay dos casos distintos:
 - **Administrador sin cargo:** no está en la RACI.
 - **Administrador con cargo** (p. ej. Coordinador y administrador): está en la RACI **por su cargo**, que se muestra y cuenta
   como el de cualquiera; la administración se suma aparte y no cambia su nivel.
 
 Detalle en `ROLES.md`.
 
-## Colores por nivel de acceso (regla de interfaz)
+## Cargo y Rol (RACI)
+**Cargo** = nombre propio de la empresa (`RolEmpresa`), sin nivel. **Rol** = nivel RACI (`RolBase`), que se fija **en cada
+módulo** (ámbitos `general`, `reg`, `tar`, `jor`, `apu`): por cargo (`RolEmpresa.roles_modulo`) y con excepción por persona
+(`Membresia.roles_modulo`). Se lee siempre con `cuentas.roles.rol_en(membresia, ámbito)` / `rol_cargo(cargo, ámbito)`, nunca
+con `rol.rol_base` (solo respaldo). Se edita en la pestaña **Permisos** de cada módulo (fila «Rol») y en Roles de
+Tareas y Registros. «Coordina» ya no es un interruptor: es el Rol Coordinador en ese módulo. Detalle en `ROLES.md`.
+
+**Inicio → Roles** (`panel/views_coordinadores.py`, administradores y superusuario): en Inicio todos entran, así que no hay
+participación; solo se fija quién es Coordinador del ámbito `general`, por cargo y con excepción por persona.
+
+**Asistencia → Configuración** (General, Categorías, Etiquetas) es **solo del superusuario** (`jor.config.manage`,
+`jor.etiquetas.manage` sin Rol).
+
+**Asistencia no usa el Rol Especialista** (`cuentas.roles.ROLES_FUERA`): no se ofrece y quien lo tenga se lee como Ejecutor.
+Las listas de Roles de un ámbito salen de `opciones_rol(ámbito)`.
+
+**En Asistencia el Coordinador no lleva jornada propia**: no tiene Mi jornada, Mis reportes, Mis ausencias ni Calendario
+(`jor.fichar`, `jor.ausencias.solicitar`, `jor.calendario.ver`).
+
+**Hilos por proyecto:** un directo o un grupo tiene un hilo «General» y uno por proyecto (`Conversacion.proyecto`), con un
+selector al abrirlo; en la lista es una sola fila. Se ofrecen los proyectos que la persona ve; un hilo ya creado lo lee
+quien lee la conversación. Los canales de proyecto siguen aparte.
+**Avatares del chat:** color del Rol en Mensajería (`servicios.colores`); administradores rosa, superusuario ámbar; el de un
+grupo, el del Rol de su cargo.
+En el chat no se listan conversaciones sin mensajes (General y los grupos sí).
+**Grupos** del chat = un canal por cargo (`Conversacion.Tipo.GRUPO`): lo ven las personas del cargo, y el superusuario y los
+administradores ven todos; el buscador encuentra personas y grupos. Qué cargos tienen grupo se fija en **Mensajería →
+Permisos** (`RolEmpresa.grupo_chat`). Con «@», en un canal de proyecto se puede mencionar a
+cualquiera que participe en Mensajería y la mención le da acceso a ese canal; los directos siguen siendo de dos.
+
+**Mensajería** tiene su propio Rol (ámbito `msj`; sin fijar usa el de Inicio, `cuentas.roles.HEREDA`) y su pantalla
+**Roles-Mensajería**, que se abre con el botón de la cabecera de la ventana del chat (solo superusuario y administradores).
+
+**Pantalla Roles (Asistencia, Registros, Tareas y Mensajería comparten una sola: `panel/roles_modulo.py` + `roles_modulo.html`; Tareas
+agrega «Asigna»): los administradores van solo en su tarjeta** (no en la de su cargo), con interruptor y selector de Rol.
+El que no tiene cargo recibe al incluirlo una membresía con el **cargo interno** «Administrador» (`RolEmpresa.oculto`,
+`participacion.membresia_de_administrador`): guarda su Rol en cada módulo, no participa en otros
+módulos, no se lista ni se elige (`RolEmpresa.objects` y `empresa.roles` lo excluyen; `RolEmpresa.todos` lo incluye) y en
+Usuarios sigue saliendo como administrador sin cargo. Si deja de ser administrador, esa membresía se desactiva.
+El encabezado de esa tarjeta fija el **Rol del grupo** (solo el superusuario; `participacion.definir_rol_administradores`,
+leído por `cuentas.roles.rol_en`; empieza en **Coordinador**): manda el Rol propio de la persona y, si no tiene, el del
+grupo; el de su cargo no cuenta. **Excepción a «la administración no cambia su nivel»** en esos tres módulos (`cuentas.roles.AMBITOS_GRUPO_ADMIN`).
+
+## Colores por Rol (regla de interfaz)
+**El cargo es neutro** (`badge-cargo`, gris) en Cargos y en las listas fuera de un módulo. **Usuarios** pinta a cada persona con
+el color de su Rol en Inicio (ámbito `general`, el que se fija en Inicio → Roles). **El Rol se
+pinta solo dentro del módulo donde se fija** (`{{ m|color_rol:'tar' }}`, `{{ m|avatar_rol:'jor' }}` de `panel/templatetags/interfaz.py`;
+la cabecera usa `mi_cargo_clase`). No usar `badge-rol-N` para un cargo sin indicar su ámbito.
 
 Los colores identifican **quién accede**. Al agregar o cambiar pantallas, menús o insignias, respétalos:
 
 | Nivel | Color | Clase CSS | Dónde |
 |---|---|---|---|
-| Cargo Coordinador (A) | violeta | `badge-rol-0` | cargos, avatares, insignias |
+| Rol Coordinador (A), dentro de un módulo | violeta | `badge-rol-0` | avatares e insignias del módulo |
 | Ejecutor (R) / Especialista (C) / Observador (I) | azul / verde / gris | `badge-rol-1` / `-2` / `-3` | ídem |
 | Administrador de sistema | rosa | `badge-plat-admin` | cabecera, lista de Administradores |
 | Superusuario | ámbar | `badge-plat-super` | cabecera, lista de Administradores |
@@ -24,20 +71,18 @@ Los colores identifican **quién accede**. Al agregar o cambiar pantallas, menú
 No usar estos colores para otra cosa (el rojo es solo para errores/«Bloqueado»; el azul de marca no identifica un rol).
 Las clases viven en `theme/static_src/src/styles.css`; tras tocarlas, recompilar con `cd theme/static_src && npm run build`.
 
-### Barra lateral: contorno y fondo pastel según quién accede
-Cada entrada del menú (`panel/menu.py`) lleva un `nivel`:
-- **`coordinador`** → contorno suave **violeta** (`nav-nivel badge-rol-0`): la entrada exige una capacidad que el Ejecutor
-  (`RolBase.MIEMBRO`) **no** tiene por defecto. Se calcula solo con `cuentas.capacidades.solo_coordinador(capacidad)`;
-  no se marca a mano.
-- **`administrador`** → contorno suave **rosa** (`nav-nivel badge-plat-admin`): solo superusuario y administradores de
-  sistema de la empresa (`registrar_item(..., solo_admin=True)`; p. ej. APU → Usuarios).
-- **`superusuario`** → contorno suave **ámbar** (`nav-nivel badge-plat-super`): entradas de Plataforma, `solo_superusuario=True`
-  y las que solo ve el superusuario dentro de una empresa (p. ej. Nextcloud).
-- **Sin nivel** → sin contorno: accesos que también tiene el Ejecutor.
+### Barra lateral: puntos de acceso (superusuario y administradores)
+Las entradas del menú **no** llevan contorno ni fondo de color según quién accede. Solo el superusuario y los administradores de sistema ven, a la derecha de cada
+entrada, puntos que dicen quién puede abrirla (`panel/menu.py::_marcar_accesos`): **violeta** Coordinador, **azul** Ejecutor,
+**verde** Especialista, **gris** Observador (por sus permisos de partida), **rosa** administrador de sistema; **ámbar**
+solo en lo exclusivo del superusuario. Debajo del menú ven el resumen de Roles (`components/leyenda_roles.html`). Los demás no ven marcas, y la línea del superusuario del resumen solo la ve él. Lo que abre cualquiera
+lleva los puntos de todos. **Usuarios, Cargos, Alta por dominio y Marca no son del Coordinador** (administradores y superusuario);
+**Proyectos, Contratistas y Sedes** los ve todo Rol (`*.view`) y los crea o edita solo el Coordinador y el administrador
+(`*.manage`; las pantallas ocultan las acciones). Quien pertenece a un contratista solo ve el suyo.
 
-Al registrar una entrada nueva (`registrar_item`) basta con indicar su `capacidad` (o `solo_superusuario=True`); el color sale
-de ahí. Las entradas creadas a mano en `_items_config`, `construir_menu` y `_items_plataforma` deben pasar `nivel=` con
-`_nivel_item(...)`. Si un menú nuevo no sigue esta regla, el contorno no aparecerá.
+Cada entrada tiene un `nivel` interno del que salen los puntos: se calcula de su `capacidad`, `solo_admin=True` o
+`solo_superusuario=True` (`registrar_item`); las creadas a mano en `_items_config`, `construir_menu` y `_items_plataforma` deben
+pasar `nivel=` con `_nivel_item(...)`.
 
 ### Barra lateral: secciones, orden y buscador
 - **Secciones**: una entrada sin `seccion` va antes de todas las que la llevan; si va después, queda bajo el encabezado
@@ -55,7 +100,9 @@ de ahí. Las entradas creadas a mano en `_items_config`, `construir_menu` y `_it
   Archivados, `tar_tickets/views.py::_pestanas_tickets`). Otras ya hechas: Registros → **TX/TSS** (una pestaña por tipo de
   proyecto), **Configuración** (Tipos de registro · Pasos · Plantillas · Tipos de proyecto, que enlaza a Proyectos → Tipos, la
   única pantalla que los gestiona), Supervisión Gabinete → **Informes / Línea base**; Asistencia → **Reportes** (cada pestaña
-  exige su permiso; la entrada abre la primera visible); APU → **Catálogo** (Insumos · Categorías). Una pantalla larga se
+  exige su permiso; la entrada abre la primera visible) y **Jornadas** (Jornadas · Ausencias · Excepciones, con contador de
+  pendientes; las propias son «Mi jornada», «Mis reportes» y «Mis ausencias»). En Asistencia **«equipo» es el dispositivo de
+  marcación** (computador/celular habitual), nunca el grupo de personas, que es el «personal»; APU → **Catálogo** (Insumos · Categorías). Una pantalla larga se
   **Eliminados / Borrados** (solo superusuario) son una pestaña de la misma lista (`?ver=eliminados`, `panel.views.pestanas_eliminados`
   en Usuarios y Contratistas; `?ver=borrados` en TX/TSS), no un bloque al pie. Una pantalla larga se
   divide en secciones con `.segmentado` y `?sec=` (Estadísticas de Asistencia) o `?panel=` (Resumen de Registros con 3+ paneles).
@@ -63,10 +110,11 @@ de ahí. Las entradas creadas a mano en `_items_config`, `construir_menu` y `_it
   módulos que la persona puede abrir (`construir_menu()['paleta']`). No tiene lista propia: una entrada nueva aparece sola.
 - **Módulos siempre a la vista**: arriba de la barra lateral hay una fila de iconos (Inicio y cada módulo habilitado, con el activo
   marcado) para cambiar de módulo con un clic; el selector de la cabecera se conserva. Sale de `apps_menu`: un módulo nuevo aparece solo.
+- La entrada **Roles** va siempre alineada al pie de la barra lateral, en todos los módulos (`_roles_al_pie`).
 - El logo de la barra lateral lleva a Inicio; en el móvil el menú se cierra al tocar una entrada.
 
 ### Cabecera
-Bajo el nombre del usuario (arriba a la derecha) se muestra su **cargo** en la empresa activa (color de su nivel); si no
+Bajo el nombre del usuario (arriba a la derecha) se muestra su **cargo** en la empresa activa (neutro; con el color de su Rol dentro de un módulo); si no
 tiene cargo, su papel de plataforma («Administrador» rosa). **Un superusuario siempre se identifica como «Superusuario»
 (ámbar)**, aunque además sea miembro con un cargo. Lo provee `empresas.context_processors.papel_plataforma`
 (`mi_cargo`, `papel_plataforma`).
@@ -149,33 +197,34 @@ plano y pastel del estándar. Vale **solo para ellos**: no extenderlo a otros bo
   (sección 9c). Estilos al final del bloque `.btn-tactil` de `styles.css`.
 
 ## El superusuario no figura en las ayudas
-Las ayudas y leyendas para usuarios (ventana «?» del tablero, Ayuda y Participantes de Tareas, «¿Qué es RACI?» y las que se
+Las ayudas y leyendas para usuarios (ventana «?» del tablero —la única ayuda de Tareas—, Roles de Tareas, «¿Qué es RACI?» y las que se
 agreguen) no mencionan al superusuario ni las acciones que son solo suyas: para ellas no existe.
 
 ## Participación en Tareas
 No todos los cargos o personas participan en Tareas. Solo superusuario y administradores de sistema lo definen en
-**Tareas → Participantes**: un interruptor por cargo (`RolEmpresa.modulos_excluidos`) y excepciones por persona
+**Tareas → Roles**: un interruptor por cargo (`RolEmpresa.modulos_excluidos`) y excepciones por persona
 (`AccesoModulo`); manda la excepción. Quien no participa no entra al módulo, no se le asigna ni recibe sus avisos y no
-figura en la leyenda del tablero ni en la Ayuda; sus tickets anteriores se conservan. No afecta al superusuario; un
+figura en la leyenda del tablero ni en su ventana «?»; sus tickets anteriores se conservan. No afecta al superusuario; un
 administrador de sistema conserva el acceso que le da serlo. En la misma pantalla, el interruptor
 **Asigna** (`tar_tickets/asignacion.py`) no guarda un dato aparte: escribe los permisos del cargo o de la persona
 (`tar.tickets.assign` y, si no podía crear ni editar, `tar.tickets.create`). **Quien puede asignar ve la columna
 Entrada** (`servicios.ve_entrada`). La regla vive en `cuentas/participacion.py`: usarla en toda
 lista nueva de personas o cargos del módulo.
 
-**Registros → Participantes** (`reg_base/views_participantes.py`) aplica la misma participación al módulo `reg` y suma
-**Coordina**: por cargo (`RolEmpresa.modulos_coordinador`) o persona (`Membresia.coordina_modulos`), da en ese módulo los
-permisos de nivel Coordinador sin cambiar el cargo. Quien tiene contratista no recibe las de ámbito empresa. A un cargo de
-nivel Coordinador no se le puede apagar ahí.
+**Registros → Roles** (`reg_base/views_participantes.py`) aplica la misma participación al módulo `reg` y suma
+**Rol** (selector por cargo y por persona, reemplaza al antiguo «Coordina»): el Rol Coordinador da en ese módulo los permisos
+de Coordinador sin cambiar el cargo. Quien tiene contratista y Rol Coordinador queda acotado: no recibe las de ámbito empresa.
 
-## Cargos y permisos: los cargos en Config, los permisos en cada módulo
-**Cargos** (crear, editar, eliminar, nivel) siguen en Inicio → Personas y accesos → Cargos y permisos. Los **permisos** ya no se
+## Cargos y permisos: los cargos en Inicio, los permisos junto a Roles
+**Cargos** (crear, editar, eliminar; sin nivel) están en Inicio → Personas y accesos → **Cargos** (`/config/cargos/`, sin pestañas). Los **permisos** ya no se
 editan por cargo con todos los módulos juntos: cada módulo tiene su matriz «capacidades × cargos» (`panel/permisos.py`, plantilla
-`panel/permisos.html`; solo se guardan las diferencias con el nivel del cargo, `RolPermiso`). Dónde está: Tareas y Registros →
-pestaña **Permisos** junto a Participantes (quien gestiona cargos sin ser administrador la ve como entrada propia,
+`panel/permisos.html`; la primera fila fija el Rol del cargo en ese módulo; solo se guardan las diferencias con los permisos de ese Rol, `RolPermiso`). Dónde está: Tareas y Registros →
+pestaña **Permisos** junto a Roles (quien gestiona cargos sin ser administrador la ve como entrada propia,
 `cuentas.participacion.sin_participantes`); Asistencia y APU → entrada **Permisos** en Ajustes; lo general (Proyectos,
-cuentas, empresas, Mensajería) → pestaña **Permisos generales** junto a Cargos. Un módulo nuevo con capacidades suma su URL
-`permisos_<módulo>` en `panel/urls.py` y su entrada o pestaña. `/config/roles/<id>/permisos/` redirige a los generales.
+cuentas, empresas, Mensajería) → **Inicio → Roles** (`/config/roles/`), pestaña **Permisos** (`/config/permisos/`); quien gestiona cargos sin ser
+administrador la ve como entrada propia. Un módulo nuevo con capacidades suma su URL
+`permisos_<módulo>` en `panel/urls.py` y su entrada o pestaña. `/config/cargos/<id>/permisos/` redirige a los generales.
+Cambiar el Rol de un cargo (interruptor o selector) devuelve sus permisos de ese ámbito a los del Rol (`restablecer_permisos`).
 
 ## Construcción: tabla de ítems y avance (`tabla_avance_widget`)
 La estructura (plantilla, ítems, incidencias) la define **solo el administrador de sistema de la empresa o el

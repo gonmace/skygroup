@@ -1,11 +1,12 @@
 import re
+import unicodedata
 
 from django import forms
 from django.db import models
 
 from cuentas.models import (CorreoBloqueado, CorreoConfig, CredencialesEmpresa, DominioPermitido, NextcloudConfig,
                             RolEmpresa)
-from cuentas.roles import RolBase
+from cuentas.roles import AMBITOS, RolBase, rol_cargo
 from empresas.models import Contratista, Empresa, Modulo, Sede
 
 from .widgets import ColorWidget, ImagenWidget
@@ -213,16 +214,12 @@ class CambiarMiembroForm(EstiloMixin, forms.Form):
 class RolEmpresaForm(EstiloMixin, forms.ModelForm):
     class Meta:
         model = RolEmpresa
-        fields = ('nombre', 'rol_base', 'descripcion', 'activo')
+        fields = ('nombre', 'descripcion', 'activo')
 
     def __init__(self, *args, empresa, **kwargs):
         super().__init__(*args, **kwargs)
         self.empresa = empresa
         self.instance.empresa = empresa
-        self.fields['rol_base'].help_text = 'Define los permisos por defecto del cargo. No se puede cambiar si el cargo tiene miembros.'
-        if self.instance.pk:
-            # El rol base fija la semántica: no se cambia con miembros asignados.
-            self.fields['rol_base'].disabled = True
         _estilizar(self)
 
     def save(self, commit=True):
@@ -230,6 +227,9 @@ class RolEmpresaForm(EstiloMixin, forms.ModelForm):
         if not self.instance.pk:
             ultimo = self.empresa.roles.aggregate(m=models.Max('orden'))['m']
             self.instance.orden = 0 if ultimo is None else ultimo + 1
+            # Un cargo nuevo arranca como Ejecutor en todos los ámbitos; el Rol se ajusta en cada módulo (Permisos).
+            self.instance.rol_base = RolBase.MIEMBRO
+            self.instance.roles_modulo = {a: str(RolBase.MIEMBRO) for a in AMBITOS}
         return super().save(commit)
 
     def validate_unique(self):
@@ -238,6 +238,11 @@ class RolEmpresaForm(EstiloMixin, forms.ModelForm):
 
     def clean_nombre(self):
         nombre = self.cleaned_data['nombre'].strip()
+        # «Administrador» y «Superusuario» son papeles de plataforma, no cargos: no se pueden crear ni elegir como cargo.
+        if unicodedata.normalize('NFKD', nombre).encode('ascii', 'ignore').decode().lower() in (
+                'administrador', 'administradora', 'superusuario', 'superusuaria', 'administrador de sistema'):
+            raise forms.ValidationError('«Administrador» y «Superusuario» son papeles de la plataforma, no cargos. '
+                                        'Elige otro nombre; el administrador se define en la empresa o en Plataforma.')
         qs = self.empresa.roles.filter(nombre__iexact=nombre)
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
@@ -313,7 +318,9 @@ class DominioPermitidoForm(EstiloMixin, forms.ModelForm):
         self.empresa = empresa
         self.instance.empresa = empresa
         # Solo cargos que el alta automática puede asignar: nunca Coordinador.
-        self.fields['rol'].queryset = empresa.roles.filter(activo=True).exclude(rol_base=RolBase.COORDINADOR)
+        self.fields['rol'].queryset = empresa.roles.filter(activo=True).exclude(
+            pk__in=[r.pk for r in empresa.roles.all()
+                    if any(rol_cargo(r, a) == str(RolBase.COORDINADOR) for a in AMBITOS)])
         _estilizar(self)
 
     def clean(self):

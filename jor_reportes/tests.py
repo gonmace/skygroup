@@ -7,6 +7,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from openpyxl import load_workbook
 
+from cuentas.test_utils import permitir_reportes_jornadas
 from jor_actividades import servicios as actividades
 from jor_actividades.models import Etiqueta, ItemActividad
 from jor_diario import servicios as jornadas
@@ -336,9 +337,17 @@ class ExcelTests(DatosBase):
         self.assertEqual(wb.sheetnames, ['Categorías', 'Por persona', 'Proyectos', 'Sedes', 'Entregables', 'Horas por proyecto'])
 
 
+class ReportesSinConcesionTests(DatosBase):
+    def test_ningun_rol_trae_los_reportes_de_partida(self):
+        for u in (self.pmo, self.dir, self.emp, self.vis):
+            for ruta in ('asistencia/', 'asistencia/excel/', 'estadisticas/', 'estadisticas/excel/', 'certificado/'):
+                self.assertEqual(self.ir(u, ruta).status_code, 403, (ruta, u))
+
+
 class VistasTests(DatosBase):
     def setUp(self):
         super().setUp()
+        permitir_reportes_jornadas(self.a)
         self.hoy = timezone.localdate()
         self.jornada(self.emp, self.hoy, hecho='Reunión con cliente')
 
@@ -417,12 +426,15 @@ class VistasTests(DatosBase):
         self.assertNotIn('color', dict(r.context['tops'])['Entregables'][0] if dict(r.context['tops'])['Entregables'] else {})
 
     def test_estadisticas_paridad_skylog_secciones_y_sin_estilos_inline(self):
+        secciones = (('equipo', ('Distribución por categoría', 'Comparación por cargo')),
+                     ('persona', ('Métricas por persona', 'Desglose por categoría y persona')),
+                     ('proyectos', ('Actividades por categoría',)))          # la pantalla se divide con `?sec=`
+        for sec, textos in secciones:
+            html = self.ir(self.pmo, f'estadisticas/?mode=all&sec={sec}').content.decode()
+            for texto in textos + ('data-imprimir',):
+                self.assertIn(texto, html, sec)
+            self.assertNotIn(' style="', html, sec)              # la CSP no admite estilos inline
         r = self.ir(self.pmo, 'estadisticas/?mode=all')
-        html = r.content.decode()
-        for texto in ('Distribución por categoría', 'Comparación por cargo', 'Métricas por persona',
-                      'Desglose por categoría y persona', 'data-imprimir'):
-            self.assertIn(texto, html)
-        self.assertNotIn(' style="', html)                       # la CSP no admite estilos inline
         self.assertEqual(sum(t['n'] for t in r.context['donut']), r.context['d']['total'])
         self.assertTrue(r.context['matriz']['columnas'] and r.context['matriz']['filas'])
         self.assertEqual(r.context['matriz']['referencias'], [])  # las referencias por nivel solo con una persona
@@ -460,7 +472,7 @@ class VistasTests(DatosBase):
 
     def test_sin_proyecto_va_como_nota_y_no_como_barra(self):
         Jornada.objects.filter(perfil=self.perfil(self.emp)).update(duracion_min=120)
-        r = self.ir(self.pmo, 'estadisticas/?mode=all')
+        r = self.ir(self.pmo, 'estadisticas/?mode=all&sec=proyectos')
         self.assertNotIn('Sin proyecto', [f['label'] for f in r.context['horas_proyecto']])
         self.assertTrue(r.context['horas_sin_proyecto'])
         self.assertContains(r, 'sin proyecto asignado')

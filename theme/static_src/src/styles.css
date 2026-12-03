@@ -342,26 +342,35 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 [data-theme="dark"] .badge-rol-1 { --tipo-texto: #dbeafe; }
 [data-theme="dark"] .badge-rol-2 { --tipo-texto: #d1fae5; }
 [data-theme="dark"] .badge-rol-3 { --tipo-texto: #e7e5e4; }
+/* Cargo: el nombre propio de la empresa no lleva color de nivel; el Rol (RACI) se pinta con `.badge-rol-N` solo dentro de
+   un módulo, donde se fija. Fuera de él, el cargo es neutro. */
+.badge-cargo { --tipo-borde: #cbd5e1; --tipo-texto: #334155; }
+[data-theme="dark"] .badge-cargo { --tipo-texto: #e2e8f0; }
 /* Papeles de plataforma (no son cargos): ámbar = superusuario, rosa = administrador. */
 .badge-plat-super { --tipo-borde: #f59e0b; --tipo-texto: #78350f; }
 .badge-plat-admin { --tipo-borde: #f472b6; --tipo-texto: #831843; }
 [data-theme="dark"] .badge-plat-super { --tipo-texto: #fde68a; }
 [data-theme="dark"] .badge-plat-admin { --tipo-texto: #fbcfe8; }
-/* Tono del avatar dentro del color de su rol base: cargos distintos del mismo nivel se distinguen por intensidad, no por color. */
+/* Tono del avatar (neutro): los cargos de la empresa se distinguen por intensidad, no por color. */
 .tono-0 { --tipo-relleno: 14%; --tipo-contorno: 30%; --tipo-ancho: 1px; }
 .tono-1 { --tipo-relleno: 32%; --tipo-contorno: 60%; --tipo-ancho: 2px; }
 .tono-2 { --tipo-relleno: 52%; --tipo-contorno: 85%; --tipo-ancho: 3px; }
 .tono-3 { --tipo-relleno: 70%; --tipo-contorno: 100%; --tipo-ancho: 4px; }
 /* Fila de tabla distinguida por su tipo solo con una franja fina a la izquierda (sin pintar la fila). Va junto a `.badge-tipo-N`. */
 .fila-tipo > td:first-child { box-shadow: inset 3px 0 0 var(--tipo-borde); }
-.badge-outline[class*="badge-tipo-"], .badge-outline[class*="badge-rol-"], .badge-outline[class*="badge-plat-"] { border-color: var(--tipo-borde); color: var(--tipo-texto); }
+.badge-outline[class*="badge-tipo-"], .badge-outline[class*="badge-rol-"], .badge-outline[class*="badge-plat-"], .badge-outline.badge-cargo { border-color: var(--tipo-borde); color: var(--tipo-texto); }
 /* Entradas de la barra lateral con acceso restringido: contorno y fondo pastel del color del nivel (violeta =
    coordinación, rosa = administradores, ámbar = superusuario). Va con `.badge-rol-0` / `.badge-plat-*`, que fijan
    --tipo-borde. La entrada activa conserva el fondo del módulo. */
-.nav-nivel { box-shadow: inset 0 0 0 1px var(--tipo-borde); }
-.nav-nivel:not(.nav-activo) { background: color-mix(in oklab, var(--tipo-borde) 12%, transparent); }
-.nav-nivel:not(.nav-activo):hover { background: color-mix(in oklab, var(--tipo-borde) 22%, transparent); }
-.select[class*="badge-rol-"] { border-color: var(--tipo-borde); border-width: 2px; }
+/* Puntos de acceso del menú (solo el superusuario): quién puede abrir cada entrada. */
+.punto-acceso { width: .5rem; height: .5rem; flex: none; border-radius: 9999px; }
+.punto-coordinador { background: #a78bfa; }
+.punto-admin { background: #f472b6; }
+.punto-super { background: #f59e0b; }
+.punto-ejecutor { background: #60a5fa; }
+.punto-especialista { background: #34d399; }
+.punto-observador { background: #9ca3af; }
+.select[class*="badge-rol-"], .select.badge-cargo { border-color: var(--tipo-borde); border-width: 2px; }
 
 /* Tabla con encabezado fijo dentro de un contenedor con scroll: el fondo debe ser opaco para tapar las filas. */
 .tabla-fija thead th { position: sticky; top: 0; z-index: 1; background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100)); }
@@ -377,7 +386,7 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
   color: var(--mod-ink, var(--p-text, var(--color-primary)));
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mod-ink, var(--p-text)) 35%, transparent); }
 /* Con un tono (misma paleta que las insignias de contorno): el avatar de una persona toma el color de su rol base. */
-.avatar-iniciales[class*="badge-tipo-"], .avatar-iniciales[class*="badge-rol-"] { background: color-mix(in oklab, var(--tipo-borde) var(--tipo-relleno, 40%), transparent); color: var(--tipo-texto);
+.avatar-iniciales[class*="badge-tipo-"], .avatar-iniciales[class*="badge-rol-"], .avatar-iniciales[class*="badge-plat-"], .avatar-iniciales.badge-cargo { background: color-mix(in oklab, var(--tipo-borde) var(--tipo-relleno, 40%), transparent); color: var(--tipo-texto);
   box-shadow: inset 0 0 0 var(--tipo-ancho, 2px) color-mix(in oklab, var(--tipo-borde) var(--tipo-contorno, 60%), transparent); }
 
 /* Botones fantasma con texto (Tipos, Cancelar, Volver…): contorno visible para que no parezcan texto suelto.
@@ -578,6 +587,13 @@ li:is(.row-concluido, .row-parcial, .row-vacio) {
 }
 
 /* ── Chat (mensajería) ─────────────────────────────────────────────────────────────────────────────────────────────── */
+/* Ventana de mensajería ampliada: centrada, grande y con el resto atenuado (botón de la cabecera; solo escritorio). */
+#msj .msj-reducir, #msj.msj-grande .msj-ampliar { display: none; }
+#msj.msj-grande .msj-reducir { display: inline; }
+@media (min-width: 640px) {
+  #msj.msj-grande { top: 1.5rem; bottom: 1.5rem; left: 0; right: 0; margin-inline: auto; height: auto;
+    width: min(60rem, calc(100vw - 3rem)); box-shadow: 0 0 0 100vmax rgb(0 0 0 / .4), 0 25px 50px -12px rgb(0 0 0 / .35); }
+}
 #msj .msj-avatar-sm { width: 1.75rem; height: 1.75rem; font-size: .65rem; font-weight: 600; background: var(--color-base-300); }
 /* Burbujas: las ajenas blancas con sombra suave sobre el fondo gris del hilo; las propias en el color de marca. */
 #msj .msj-burbuja { border-radius: 1.15rem; box-shadow: 0 1px 2px rgb(0 0 0 / .08); line-height: 1.35; padding: .55rem .85rem; }
@@ -595,6 +611,9 @@ li:is(.row-concluido, .row-parcial, .row-vacio) {
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--mod-ink) 45%, transparent); }
 #msj .msj-avatar { background: var(--mod-soft); color: var(--mod-ink); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mod-ink) 40%, transparent); }
 #msj .msj-avatar-sm { background: var(--mod-soft); }
+/* Una persona o un grupo toma el color de su Rol en Mensajería (rosa administradores, ámbar superusuario). */
+#msj .msj-avatar[class*="badge-rol-"], #msj .msj-avatar[class*="badge-plat-"] { background: color-mix(in oklab, var(--tipo-borde) 40%, transparent);
+  color: var(--tipo-texto); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--tipo-borde) 80%, transparent); }
 #msj .chat-start .msj-burbuja::before, #msj .chat-end .msj-burbuja::before { display: none; }   /* sin «colita»: más limpio */
 #msj .chat-footer { margin-top: .125rem; }
 /* Contador de no leídos de cada conversación: rojo sólido con número blanco (como el de la barra). */

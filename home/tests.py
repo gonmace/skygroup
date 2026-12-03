@@ -108,9 +108,11 @@ class EmpresaInicioTests(TestCase):
         Contratista.objects.create(empresa=e, nombre='Redes SA', codigo='C1')
         jefe = User.objects.create_user('jefe@x.cl', 'x')
         agregar_miembro(jefe, e, rol_por_base(e, RolBase.COORDINADOR))
+        from cuentas.test_utils import permitir_gestion
+        permitir_gestion(e)
         self.client.force_login(jefe)
         r = self.client.get('/emb/')
-        for texto in ('Embol SpA', 'Contratistas', 'Roles', 'Usuarios'):
+        for texto in ('Embol SpA', 'Contratistas', 'Cargos', 'Usuarios'):
             self.assertContains(r, texto)
         self.assertNotContains(r, 'Plataforma')
         self.assertIsNotNone(r.context['contratistas'])

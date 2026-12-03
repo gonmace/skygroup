@@ -34,7 +34,7 @@ class RegBaseConfig(AppConfig):
             'reg.cambiar_responsable': ('Cambiar el responsable de un registro', {R.COORDINADOR}),
             'reg.concluir': ('Concluir registros', {R.COORDINADOR, R.MIEMBRO}),
             'reg.reabrir': ('Reabrir registros concluidos', {R.COORDINADOR}),
-            'reg.config.manage': ('Configurar el módulo Registros (solo superusuario)', set(), {'empresa': True}),
+            'reg.config.manage': ('Configurar el módulo Registros (solo superusuario)', set()),
         })
         registrar_item('reg', 'Resumen', 'reg_base:inicio', 'chart', orden=5, exacto=True)
         # TX/TSS es una sola entrada: los tipos de proyecto son pestañas de su pantalla (`?tipo=`).
@@ -42,7 +42,7 @@ class RegBaseConfig(AppConfig):
                        condicion=activo('txtss'))
         registrar_item('reg', 'Construcción', 'reg_construccion:lista', 'building',
                        capacidad='reg.construccion.ver', orden=12, condicion=activo('construccion'))
-        registrar_item('reg', 'Participantes', 'reg_base:participantes', 'users', orden=80, solo_admin=True, seccion='Gestión',
+        registrar_item('reg', 'Roles-Registros', 'reg_base:participantes', 'users', orden=80, solo_admin=True, seccion='Gestión',
                        activo_en=('panel:permisos_reg',))    # «Permisos» es su pestaña hermana
         from cuentas.participacion import sin_participantes
         registrar_item('reg', 'Permisos', 'panel:permisos_reg', 'shield', capacidad='cuentas.roles.manage', orden=81,

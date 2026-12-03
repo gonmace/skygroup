@@ -12,6 +12,8 @@ Coordinador cuya membresía tiene `contratista` (Coordinador acotado) no la reci
 solo por excepción de persona. Los demás roles con contratista (Ejecutor, Observador…) no se acotan.
 `{'admin_lectura': True}` marca una capacidad de SOLO LECTURA que también reciben los administradores de sistema
 sin ser miembros (p. ej. ver los registros de la empresa); no cambia lo que reciben los cargos.
+`{'admin': True}` la reciben todos los administradores de sistema, con o sin cargo, sin volverla de ámbito empresa
+(un Coordinador acotado a su contratista sí puede recibirla).
 
 Resolución de `tiene_capacidad(user, cap, empresa)`:
   superusuario → sí
@@ -31,7 +33,8 @@ from functools import wraps
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 
-from .roles import RolBase
+from .roles import (AMBITOS, AMBITOS_GRUPO_ADMIN, HEREDA, ROLES_FUERA, RolBase, ambito_de, rol_cargo, rol_de_grupo,
+                    rol_en)
 
 CACHE_KEY = 'caps:rol:{}'
 CACHE_TTL = 600
@@ -45,6 +48,12 @@ class Capacidad:
     roles_default: frozenset
     solo_empresa: bool = False
     admin_lectura: bool = False
+    para_admin: bool = False
+
+    @property
+    def de_admin(self):
+        """¿La recibe de partida un administrador de sistema sin cargo?"""
+        return self.solo_empresa or self.admin_lectura or self.para_admin
 
 
 _REGISTRO = {}
@@ -57,7 +66,9 @@ def registrar(modulo, definiciones):
             raise ValueError(f'La capacidad «{clave}» debe empezar con «{modulo}.»')
         solo_empresa = bool(opciones and opciones[0].get('empresa'))
         admin_lectura = bool(opciones and opciones[0].get('admin_lectura'))
-        _REGISTRO[clave] = Capacidad(clave, etiqueta, modulo, frozenset(str(r) for r in roles), solo_empresa, admin_lectura)
+        para_admin = bool(opciones and opciones[0].get('admin'))
+        _REGISTRO[clave] = Capacidad(clave, etiqueta, modulo, frozenset(str(r) for r in roles), solo_empresa,
+                                     admin_lectura, para_admin)
 
 
 def todas():
@@ -94,7 +105,9 @@ def _conjunto_rol(rol_empresa):
         cached = None
     if cached is not None:
         return cached
-    efectivo = {c.clave for c in _REGISTRO.values() if str(rol_empresa.rol_base) in c.roles_default}
+    # Cada capacidad parte del Rol del cargo en su ámbito (módulo o «general»).
+    efectivo = {c.clave for c in _REGISTRO.values()
+                if rol_cargo(rol_empresa, ambito_de(c.modulo)) in {str(r) for r in c.roles_default}}
     for clave, habilitado in rol_empresa.permisos.values_list('capacidad', 'habilitado'):
         if habilitado:
             efectivo.add(clave)
@@ -145,16 +158,35 @@ def administra(user, empresa_id):
     return memo[empresa_id]
 
 
-def _caps_por_coordinar(membresia):
-    """Permisos de Coordinador (los de su nivel de acceso) en los módulos que la persona coordina sin tener ese cargo.
-    Con contratista queda acotada, como el Coordinador acotado: nunca recibe las de ámbito empresa."""
-    from .participacion import coordina, es_coordinador
-    if es_coordinador(membresia.rol):
-        return set()
-    modulos = {m for m in {c.modulo for c in _REGISTRO.values()} if coordina(membresia, m)}
-    return {clave for clave, cap in _REGISTRO.items()
-            if cap.modulo in modulos and str(RolBase.COORDINADOR) in cap.roles_default
-            and not (cap.solo_empresa and membresia.contratista_id is not None)}
+def _ajustar_admin(base, eid):
+    """Aplica a lo que recibe un administrador de sistema las diferencias que fijó el superusuario (`AdminPermiso`)."""
+    from .models import AdminPermiso
+    base = set(base)
+    for clave, habilitado in AdminPermiso.objects.filter(empresa_id=eid).values_list('capacidad', 'habilitado'):
+        if clave in _REGISTRO:
+            (base.add if habilitado else base.discard)(clave)
+    return base
+
+
+def _caps_por_excepcion(membresia):
+    """Capacidades por defecto del Rol propio de la persona en cada ámbito donde difiere del de su cargo: reemplazan a
+    las del cargo en ese ámbito. Con contratista y Rol Coordinador queda acotada: nunca recibe las de ámbito empresa."""
+    reemplazo = {}
+    roles = dict(membresia.roles_modulo or {})
+    for ambito in AMBITOS_GRUPO_ADMIN:      # administrador sin Rol propio: vale el del grupo
+        grupo = rol_de_grupo(membresia, ambito)
+        if grupo and not roles.get(ambito):
+            roles[ambito] = grupo
+    for ambito, origen in HEREDA.items():   # sin Rol propio ahí: vale el propio del ámbito del que hereda
+        if roles.get(origen) and not roles.get(ambito):
+            roles[ambito] = roles[origen]
+    for ambito, rol in roles.items():
+        leido = ROLES_FUERA.get(ambito, {}).get(str(rol), str(rol))
+        if not rol_de_grupo(membresia, ambito) and leido == rol_cargo(membresia.rol, ambito):
+            continue    # igual que su cargo: siguen valiendo sus permisos, con los ajustes de la matriz
+        reemplazo[ambito] = {clave for clave, cap in _REGISTRO.items()
+                             if ambito_de(cap.modulo) == ambito and str(rol) in {str(r) for r in cap.roles_default}}
+    return reemplazo
 
 
 def _modulos_sin_participacion(membresia):
@@ -205,26 +237,27 @@ def capacidades_de(user, empresa=None):
         if membresia is None and not admin:
             memo[eid] = frozenset()
         elif membresia is None:   # administrador de sistema sin membresía: gestión de la empresa + lectura marcada
-            memo[eid] = frozenset(c for c, cap in _REGISTRO.items() if cap.solo_empresa or cap.admin_lectura)
+            memo[eid] = frozenset(_ajustar_admin({c for c, cap in _REGISTRO.items() if cap.de_admin}, eid))
         else:
             efectivo = set(_conjunto_rol(membresia.rol))
-            acotado = (membresia.contratista_id is not None
-                       and str(membresia.rol.rol_base) == str(RolBase.COORDINADOR))
-            for acceso in membresia.accesos.select_related('rol_override'):
-                prefijo = f'{acceso.modulo}.'
-                efectivo = {c for c in efectivo if not c.startswith(prefijo)}
-                if acceso.habilitado:
-                    rol = acceso.rol_override or membresia.rol
-                    efectivo |= {c for c in _conjunto_rol(rol) if c.startswith(prefijo)}
+            for ambito, caps in _caps_por_excepcion(membresia).items():   # Rol propio en un ámbito
+                efectivo = {c for c in efectivo if ambito_de(_REGISTRO[c].modulo) != ambito} | caps
+            for acceso in membresia.accesos.all():
+                if not acceso.habilitado:
+                    efectivo = {c for c in efectivo if not c.startswith(f'{acceso.modulo}.')}
             # Cargo sin participación en un módulo (salvo excepción de la persona, ya resuelta arriba).
             con_excepcion = {a.modulo for a in membresia.accesos.all()}
             for modulo in set(membresia.rol.modulos_excluidos or []) - con_excepcion:
                 efectivo = {c for c in efectivo if not c.startswith(f'{modulo}.')}
-            efectivo |= _caps_por_coordinar(membresia)
-            if acotado:  # Coordinador acotado a su contratista: sin capacidades de ámbito empresa
-                efectivo = {c for c in efectivo if c in _REGISTRO and not _REGISTRO[c].solo_empresa}
+            if membresia.contratista_id is not None:
+                # Coordinador acotado a su contratista, ámbito por ámbito: sin capacidades de ámbito empresa.
+                acotados = {a for a in AMBITOS if rol_en(membresia, a) == str(RolBase.COORDINADOR)}
+                efectivo = {c for c in efectivo if c in _REGISTRO
+                            and not (_REGISTRO[c].solo_empresa and ambito_de(_REGISTRO[c].modulo) in acotados)}
             if admin:   # administrador de sistema que además es miembro: suma la gestión de la empresa
-                efectivo |= {c for c, cap in _REGISTRO.items() if cap.solo_empresa}
+                # Sin cargo propio (cargo interno) conserva además la lectura que tendría sin membresía.
+                efectivo |= _ajustar_admin({c for c, cap in _REGISTRO.items()
+                                            if cap.solo_empresa or cap.para_admin or (membresia.rol.oculto and cap.admin_lectura)}, eid)
             for clave, habilitado in membresia.excepciones.values_list('capacidad', 'habilitado'):
                 if habilitado:
                     efectivo.add(clave)
@@ -237,7 +270,7 @@ def capacidades_de(user, empresa=None):
                 efectivo = {c for c in efectivo if not c.startswith(prefijo)}
                 if admin:
                     efectivo |= {c for c, cap in _REGISTRO.items()
-                                 if cap.modulo == modulo and (cap.solo_empresa or cap.admin_lectura)}
+                                 if cap.modulo == modulo and cap.de_admin}
             memo[eid] = frozenset(efectivo & set(_REGISTRO))
     return memo[eid]
 

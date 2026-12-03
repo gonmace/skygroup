@@ -1,28 +1,49 @@
 {% extends "shell.html" %}
 {% load interfaz %}
-{% block page_title %}Cargos y permisos{% endblock %}
+{% block page_title %}Roles-Inicio{% endblock %}
 {% block content_main %}
-{% encabezado titulo="Cargos y permisos" descripcion="Cada cargo de la empresa (por ejemplo «ITO» o «Supervisor») tiene un nivel de acceso que fija sus permisos por defecto: Coordinador, Ejecutor, Especialista u Observador. Aquí creas los cargos; sus permisos se ajustan en cada módulo (Permisos) y los generales en la pestaña «Permisos generales»." pestanas=pestanas %}
-  {% include "panel/_ayuda_raci.html" with id="raci-cargos" %}
-  <a href="{% url 'panel:rol_nuevo' %}" class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo cargo</a>
-{% endencabezado %}
-<div class="table-card">
-  <table class="table">
-    <thead><tr><th>Cargo</th><th>Nivel de acceso</th><th>Miembros</th><th>Estado</th><th></th></tr></thead>
-    <tbody>
-    {% for r in lista %}
-      <tr class="fila-tipo badge-rol-{{ r.jerarquia }}{% if not r.activo %} opacity-60{% endif %}">
-        <td><div class="font-medium">{{ r.nombre }}</div>{% if r.descripcion %}<div class="text-xs text-base-content/60">{{ r.descripcion }}</div>{% endif %}</td>
-        <td>{% include "panel/_badge_rol_base.html" with rol=r %}</td>
-        <td>{{ r.membresias.all|length }}</td>
-        <td>{% if r.activo %}<span class="badge badge-success badge-sm">Activo</span>{% else %}<span class="badge badge-ghost badge-sm">Inactivo</span>{% endif %}</td>
-        <td class="text-right whitespace-nowrap">
-          <a class="btn-icono icono-editar" title="Editar" aria-label="Editar" href="{% url 'panel:rol_editar' r.pk %}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
-          <a class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar" href="{% url 'panel:rol_eliminar' r.pk %}">{% include "components/icon.html" with name="trash" cls="size-5" %}</a>
-        </td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
+{% encabezado titulo="Roles-Inicio" descripcion="Elige quién es Coordinador en Inicio (proyectos, contratistas y sedes). El cargo marca la regla y puedes hacer excepciones por persona. El Rol de cada módulo se fija dentro del módulo." pestanas=pestanas %}{% endencabezado %}
+<div id="roles" data-refrescar="roles">
+  <p class="mb-3 text-sm"><strong class="text-lg">{{ total }}</strong> persona{{ total|pluralize }} coordina{{ total|pluralize:"n" }}</p>
+  <div class="grid gap-3 lg:grid-cols-2">
+  {% for g in grupos %}
+    <section class="superficie self-start p-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <span class="badge badge-outline badge-cargo">{{ g.rol.nombre }}</span>
+          <span class="text-xs text-base-content/60">{{ g.personas|length }} persona{{ g.personas|length|pluralize }}{% if not g.rol.activo %} · cargo inactivo{% endif %}</span>
+        </div>
+        <form method="post" data-ajax action="{% url 'panel:roles_cargo' g.rol.pk %}" class="flex w-20 shrink-0 flex-col items-center gap-1">{% csrf_token %}
+          <input type="hidden" name="coordina" value="{% if g.coordina %}0{% else %}1{% endif %}">
+          <input type="checkbox" role="switch" class="toggle toggle-success" {% if g.coordina %}checked{% endif %}
+                 aria-label="El cargo {{ g.rol.nombre }} coordina en Inicio"
+                 data-autoenviar="{% if g.coordina %}¿Quitar la coordinación en Inicio al cargo «{{ g.rol.nombre }}»? Quedará como Ejecutor y sus permisos generales volverán a los de ese Rol.{% else %}¿Dar la coordinación en Inicio al cargo «{{ g.rol.nombre }}»? Sus permisos generales volverán a los de Coordinador.{% endif %}">
+          <span class="text-xs text-base-content/60">Coordina</span>
+        </form>
+      </div>
+      {% if g.personas %}
+      <ul class="mt-2 divide-y divide-base-content/10 border-t border-base-content/10">
+        {% for m in g.personas %}
+        <li class="flex items-center justify-between gap-3 py-2">
+          <div class="flex min-w-0 items-center gap-3">
+            <span class="avatar-iniciales {% if m.coordina %}badge-rol-0{% else %}badge-cargo{% endif %}" aria-hidden="true">{{ m.user.iniciales }}</span>
+            <div class="min-w-0">
+              <div class="truncate text-sm font-medium">{{ m.user.get_full_name|default:m.user.email }}</div>
+              <div class="truncate text-xs text-base-content/60">{{ m.user.email }}{% if m.es_excepcion %} · excepción al cargo{% endif %}</div>
+            </div>
+          </div>
+          <form method="post" data-ajax action="{% url 'panel:roles_persona' m.pk %}" class="flex w-20 shrink-0 justify-center">{% csrf_token %}
+            <input type="hidden" name="coordina" value="{% if m.coordina %}0{% else %}1{% endif %}">
+            <input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" {% if m.coordina %}checked{% endif %}
+                   aria-label="{{ m.user.email }} coordina en Inicio"{% if m.bloqueo %} disabled title="{{ m.bloqueo }}"{% endif %}
+                   data-autoenviar="{% if m.coordina %}¿Quitar la coordinación en Inicio a {{ m.user.email }}?{% else %}¿Dar la coordinación en Inicio a {{ m.user.email }}?{% endif %}">
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+  {% endfor %}
+  </div>
 </div>
 {% endblock %}

@@ -20,7 +20,7 @@ def sembrar_roles(empresa, plantilla=None):
     for origen in plantilla.roles.all():
         nuevo, _ = RolEmpresa.objects.get_or_create(
             empresa=empresa, nombre=origen.nombre,
-            defaults={'rol_base': origen.rol_base, 'orden': origen.orden,
+            defaults={'rol_base': origen.rol_base, 'roles_modulo': dict(origen.roles_modulo or {}), 'orden': origen.orden,
                       'descripcion': origen.descripcion, 'activo': origen.activo},
         )
         RolPermiso.objects.bulk_create(

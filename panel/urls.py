@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import permisos, views
+from . import permisos, views, views_coordinadores
 
 app_name = 'panel'
 
@@ -51,14 +51,18 @@ urlpatterns = [
     path('config/contratistas/<int:pk>/alternar/', views.contratista_alternar, name='contratista_alternar'),
     path('config/contratistas/<int:pk>/restaurar/', views.contratista_restaurar, name='contratista_restaurar'),
     path('config/contratistas/<int:pk>/eliminar-definitivo/', views.contratista_eliminar_definitivo, name='contratista_eliminar_definitivo'),
-    path('config/roles/', views.roles, name='roles'),
-    path('config/roles/nuevo/', views.rol_editar, name='rol_nuevo'),
-    path('config/roles/<int:pk>/', views.rol_editar, name='rol_editar'),
-    path('config/roles/<int:pk>/eliminar/', views.rol_eliminar, name='rol_eliminar'),
-    path('config/roles/<int:pk>/permisos/', views.rol_matriz, name='rol_matriz'),
+    path('config/cargos/', views.cargos, name='cargos'),
+    path('config/cargos/nuevo/', views.rol_editar, name='rol_nuevo'),
+    path('config/cargos/<int:pk>/', views.rol_editar, name='rol_editar'),
+    path('config/cargos/<int:pk>/eliminar/', views.rol_eliminar, name='rol_eliminar'),
+    path('config/cargos/<int:pk>/permisos/', views.rol_matriz, name='rol_matriz'),
+    path('config/roles/', views_coordinadores.roles, name='roles'),
+    path('config/roles/cargo/<int:pk>/', views_coordinadores.cargo, name='roles_cargo'),
+    path('config/roles/persona/<int:pk>/', views_coordinadores.persona, name='roles_persona'),
     path('config/permisos/', permisos.permisos, {'alcance': 'general'}, name='permisos_general'),
     path('tareas/permisos/', permisos.permisos, {'alcance': 'tar'}, name='permisos_tar'),
     path('registros/permisos/', permisos.permisos, {'alcance': 'reg'}, name='permisos_reg'),
     path('jornadas/permisos/', permisos.permisos, {'alcance': 'jor'}, name='permisos_jor'),
+    path('mensajes/permisos/', permisos.permisos, {'alcance': 'msj'}, name='permisos_msj'),
     path('apu/permisos/', permisos.permisos, {'alcance': 'apu'}, name='permisos_apu'),
 ]

@@ -41,19 +41,28 @@ def papel_plataforma(request):
     """Papel de plataforma del usuario para la cabecera: 'super', 'admin' (de la empresa activa) o ''."""
     user = getattr(request, 'user', None)
     if not user or not user.is_authenticated:
-        return {'papel_plataforma': '', 'mi_cargo': None}
+        return {'papel_plataforma': '', 'mi_cargo': None, 'mi_cargo_clase': 'badge-cargo', 'puede_impersonar': False}
     empresa = getattr(request, 'empresa', None)
     mi_cargo = None   # cargo (RolEmpresa) del usuario en la empresa activa, si es miembro
     if empresa is not None:
         m = user.membresias.filter(empresa=empresa, activa=True).select_related('rol').first()
-        mi_cargo = m.rol if m and not user.is_superuser else None   # el superusuario se identifica como tal, no por su cargo
+        mi_cargo = m.rol if m and not user.is_superuser and not m.rol.oculto else None   # el superusuario se identifica como tal, no por su cargo
     if user.is_superuser:
         papel = 'super'
     elif empresa is not None and es_admin_de(user, empresa):
         papel = 'admin'
     else:
         papel = ''
-    return {'papel_plataforma': papel, 'mi_cargo': mi_cargo}
+    # El cargo es neutro; dentro de un módulo se pinta con el color del Rol que tiene ahí (fuera de uno, neutro).
+    clase_cargo = 'badge-cargo'
+    if mi_cargo is not None:
+        from cuentas.roles import AMBITOS
+        from panel.menu import app_activa_codigo
+        ambito = app_activa_codigo(request)
+        if ambito in AMBITOS and ambito != 'general':
+            clase_cargo = m.clase_en(ambito)
+    return {'papel_plataforma': papel, 'mi_cargo': mi_cargo, 'mi_cargo_clase': clase_cargo,
+            'puede_impersonar': papel in ('super', 'admin') and not getattr(request, 'impersonador', None)}
 
 
 def selector_empresas(request):

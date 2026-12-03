@@ -36,3 +36,9 @@ def tamano_legible(n):
     if n >= 1024 * 1024:
         return f'{n / (1024 * 1024):.1f} MB'
     return f'{max(1, round(n / 1024))} KB'
+
+
+@register.filter
+def color_de(colores, user_id):
+    """Clase de color del avatar de una persona (ver `servicios.colores`)."""
+    return (colores or {}).get(user_id, '')

@@ -8,9 +8,10 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from cuentas.models import User
+from cuentas.models import RolPermiso, User
 from cuentas.roles import RolBase
 from cuentas.services import agregar_miembro, crear_empresa, rol_por_base
+from cuentas.test_utils import permitir_gestion_asistencia
 from empresas.models import Contratista, Sede
 from jor_empleados.models import ConfigJornadas, EquipoMarcacion, Perfil
 from notificaciones.models import Notificacion
@@ -279,11 +280,16 @@ class VistasTests(JornadasBase):
         self.assertEqual(self.ir(self.emp, 'finalizar/', {'jornada': 'abc'}).status_code, 400)
 
     def test_acceso_por_capacidad_y_modulo(self):
-        self.assertEqual(self.ir(self.vis, '').status_code, 403)                # el observador no ficha
+        self.assertRedirects(self.ir(self.vis, ''), '/tekon/jornadas/resumen/', fetch_redirect_response=False)  # el observador no ficha
+        self.assertEqual(self.ir(self.vis, 'iniciar/', {}).status_code, 403)
+        self.assertEqual(self.ir(self.pmo, 'iniciar/', {}).status_code, 403)    # el Coordinador tampoco
+        self.assertFalse(Jornada.objects.exists())
+        self.assertEqual(self.ir(self.pmo, 'equipo/').status_code, 403)         # de partida no ve al personal
+        permitir_gestion_asistencia(self.a)
         self.assertEqual(self.ir(self.emp, 'equipo/').status_code, 403)         # ni ve al equipo
         self.assertEqual(self.ir(self.dir, 'equipo/').status_code, 403)       # Coordinador acotado: jor.equipo.ver es de ámbito empresa
         self.assertEqual(self.ir(self.pmo, 'equipo/').status_code, 200)
-        self.assertEqual(self.ir(self.patro, 'equipo/').status_code, 403)      # el observador no ve al equipo
+        self.assertEqual(self.ir(self.patro, 'equipo/').status_code, 200)      # el observador sí ve al personal
         self.assertEqual(self.ir(self.ajeno, '').status_code, 403)              # miembro de otra empresa
         self.assertEqual(self.ir(self.emp, '', slug='sin').status_code, 403)
         agregar_miembro(self.pmo, self.sin, rol_por_base(self.sin, RolBase.COORDINADOR))
@@ -292,17 +298,19 @@ class VistasTests(JornadasBase):
         self.assertEqual(self.client.get('/tekon/jornadas/').status_code, 302)
 
     def test_equipo_muestra_estados(self):
+        permitir_gestion_asistencia(self.a)
         self.ini(self.perfil(self.emp))
         Ausencia.objects.create(empresa=self.a, perfil=self.perfil(self.emp2), desde=date.today(), hasta=date.today(),
                                 tipo='permiso', estado='aprobada')
         html = self.ir(self.pmo, 'equipo/').content.decode()
         for t in ('Activa', 'Ausente', 'usuarios'):
             self.assertIn(t, html)
-        # Solo el nivel de acceso Ejecutor: el Coordinador (pmo) no figura en la tabla del equipo
+        # Solo el Rol Ejecutor: el Coordinador (pmo) no figura en la tabla del equipo
         self.assertIn(f'equipo/{self.emp.membresias.get(empresa=self.a).pk}/', html)
         self.assertNotIn(f'equipo/{self.pmo.membresias.get(empresa=self.a).pk}/', html)
 
     def test_persona_solo_de_la_propia_empresa(self):
+        permitir_gestion_asistencia(self.a)
         m = self.ajeno.membresias.get()
         self.assertEqual(self.ir(self.pmo, f'equipo/{m.pk}/').status_code, 404)
         self.assertEqual(self.ir(self.pmo, f'equipo/{self.emp.membresias.get().pk}/?mes=2026-02').status_code, 200)
@@ -326,6 +334,11 @@ class VistasTests(JornadasBase):
 class AusenciasTests(JornadasBase):
     datos = {'tipo': 'vacacion', 'desde': '2026-07-01', 'hasta': '2026-07-05', 'nota': 'viaje'}
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        permitir_gestion_asistencia(cls.a)
+
     def test_solicitud_pendiente_notifica_y_se_aprueba(self):
         self.ir(self.emp, 'ausencias/', self.datos)
         a = Ausencia.objects.get()
@@ -333,11 +346,12 @@ class AusenciasTests(JornadasBase):
         self.assertTrue(Notificacion.objects.filter(destinatario=self.pmo).exists())
         self.assertFalse(Notificacion.objects.filter(destinatario=self.emp).exists())
         self.assertEqual(self.ir(self.emp, f'ausencias/{a.pk}/decidir/', {'decision': 'aprobar'}).status_code, 403)
-        self.ir(self.dir, f'ausencias/{a.pk}/decidir/', {'decision': 'aprobar'})
+        self.assertEqual(self.ir(self.dir, f'ausencias/{a.pk}/decidir/', {'decision': 'aprobar'}).status_code, 403)  # acotado
+        self.ir(self.pmo, f'ausencias/{a.pk}/decidir/', {'decision': 'aprobar'})
         a.refresh_from_db()
-        self.assertEqual((a.estado, a.decidida_por), ('aprobada', self.dir))
+        self.assertEqual((a.estado, a.decidida_por), ('aprobada', self.pmo))
         self.assertTrue(Notificacion.objects.filter(destinatario=self.emp, mensaje__contains='aprobó tu solicitud').exists())
-        self.assertEqual(self.ir(self.dir, f'ausencias/{a.pk}/decidir/', {'decision': 'rechazar'}).status_code, 404)
+        self.assertEqual(self.ir(self.pmo, f'ausencias/{a.pk}/decidir/', {'decision': 'rechazar'}).status_code, 404)
 
     def test_rechazo(self):
         self.ir(self.emp, 'ausencias/', self.datos)
@@ -348,14 +362,14 @@ class AusenciasTests(JornadasBase):
 
     def test_quien_gestiona_registra_aprobadas_para_otros(self):
         self.perfil(self.emp)
-        self.ir(self.pmo, 'ausencias/', dict(self.datos, perfil=self.perfil(self.emp).pk))
+        self.ir(self.pmo, 'ausencias/equipo/', dict(self.datos, perfil=self.perfil(self.emp).pk))
         a = Ausencia.objects.get()
         self.assertEqual((a.estado, a.perfil), ('aprobada', self.perfil(self.emp)))
         self.assertTrue(Notificacion.objects.filter(destinatario=self.emp).exists())
 
     def test_no_se_puede_registrar_para_el_perfil_de_otra_empresa(self):
         pb = self.perfil(self.ajeno, self.b)
-        r = self.ir(self.pmo, 'ausencias/', dict(self.datos, perfil=pb.pk))
+        r = self.ir(self.pmo, 'ausencias/equipo/', dict(self.datos, perfil=pb.pk))
         self.assertEqual(r.status_code, 200)
         self.assertFalse(Ausencia.objects.exists())
 
@@ -378,24 +392,29 @@ class AusenciasTests(JornadasBase):
         self.ir(self.emp, f'ausencias/{a.pk}/eliminar/', {})
         self.assertFalse(Ausencia.objects.exists())
 
-    def test_el_interesado_ve_la_pagina_sin_formulario(self):
-        r = self.ir(self.vis, 'ausencias/')
-        self.assertEqual(r.status_code, 200)
-        self.assertNotContains(r, 'Solicitar ausencia')
+    def test_el_observador_no_tiene_ausencias_propias(self):
+        self.assertEqual(self.ir(self.vis, 'ausencias/').status_code, 403)
+        self.assertEqual(self.ir(self.vis, 'ausencias/', self.datos).status_code, 403)
+        self.assertFalse(Ausencia.objects.exists())
 
 
 class CalendarioTests(JornadasBase):
     def test_gestion_de_notas(self):
+        adm = User.objects.create_user('adm@x.cl', 'x')
+        adm.empresas_administradas.add(self.a)
+        for u in (self.pmo, self.dir):   # el Coordinador no tiene Calendario
+            self.assertEqual(self.ir(u, 'calendario/').status_code, 403, u.email)
         self.assertEqual(self.ir(self.emp, 'calendario/', {'fecha': '2026-09-18', 'tipo': 'feriado', 'texto': 'Fiestas'}).status_code, 200)
         self.assertFalse(NotaCalendario.objects.exists())
-        r = self.ir(self.dir, 'calendario/', {'fecha': '2026-09-18', 'tipo': 'feriado', 'texto': 'Fiestas'})
+        r = self.ir(adm, 'calendario/', {'fecha': '2026-09-18', 'tipo': 'feriado', 'texto': 'Fiestas'})
         self.assertEqual(r.status_code, 302)
         n = NotaCalendario.objects.get()
         self.assertContains(self.ir(self.emp, 'calendario/?mes=2026-09'), 'Fiestas')
         self.assertNotContains(self.ir(self.emp, 'calendario/?mes=2026-10'), 'Fiestas')
         self.assertEqual(self.ir(self.emp, f'calendario/{n.pk}/eliminar/', {}).status_code, 403)
         self.assertEqual(self.ir(self.ajeno, f'calendario/{n.pk}/eliminar/', {}, slug='otra').status_code, 403)
-        self.ir(self.dir, f'calendario/{n.pk}/eliminar/', {})
+        self.assertEqual(self.ir(self.dir, f'calendario/{n.pk}/eliminar/', {}).status_code, 403)
+        self.ir(adm, f'calendario/{n.pk}/eliminar/', {})
         self.assertFalse(NotaCalendario.objects.exists())
 
     def test_notas_aisladas_por_empresa(self):
@@ -405,6 +424,11 @@ class CalendarioTests(JornadasBase):
 
 class ResumenTests(JornadasBase):
     """Resumen de Jornadas: solo Coordinador (administración), Observador y superusuario."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        permitir_gestion_asistencia(cls.a)
 
     def setUp(self):
         super().setUp()
@@ -432,32 +456,63 @@ class ResumenTests(JornadasBase):
         c = self.resumen(self.pmo).context
         self.assertEqual((c['kpis']['en_curso'], c['kpis']['termino'], c['kpis']['pendientes']), (1, 1, 1))
         self.assertEqual([p['nombre'] for p in c['en_curso']], [str(self.emp)])
-        self.assertEqual(c['total'], 4)   # pmo, dir, emp, emp2 (los observadores no fichan)
+        self.assertEqual(c['total'], 2)   # emp, emp2 (ni el Coordinador ni los observadores fichan)
         self.assertEqual(len(c['serie']), 14)
         self.assertEqual(c['proyectos'][0]['label'], 'Sin proyecto')
 
     def test_la_empresa_ajena_no_se_mezcla(self):
         c = self.resumen(self.pmo).context
-        self.assertEqual(c['total'], 4)
+        self.assertEqual(c['total'], 2)
         self.client.force_login(persona('pmob@x.cl', self.b, RolBase.COORDINADOR))
         c = self.client.get('/otra/jornadas/resumen/').context
         self.assertEqual((c['kpis']['presentes'], c['kpis']['horas_30']), (0, '0h 00m'))
 
-    def test_el_resumen_es_la_primera_entrada_del_menu_de_quien_lo_ve(self):
-        menu = lambda u: [i['nombre'] for i in (self.client.force_login(u) or self.client.get('/tekon/jornadas/resumen/')).context['menu_lateral']]
-        self.assertEqual(menu(self.patro)[0], 'Resumen')
-        self.assertEqual(menu(self.pmo)[0], 'Resumen')
+    def menu(self, user, ruta='calendario/'):
+        self.client.force_login(user)
+        return [(i['seccion'], i['nombre']) for i in self.client.get(f'/tekon/jornadas/{ruta}').context['menu_lateral']]
 
-    def test_menu_en_tres_grupos_con_el_calendario_en_equipo(self):
-        def menu(u):
-            self.client.force_login(u)
-            return [(i['seccion'], i['nombre']) for i in self.client.get('/tekon/jornadas/resumen/' if u in (self.pmo, self.patro) else '/tekon/jornadas/').context['menu_lateral']]
-        pmo = menu(self.pmo)
-        self.assertEqual(pmo[0], ('', 'Resumen'))
-        self.assertEqual([n for s, n in pmo if s == 'Mi trabajo'], ['Mi jornada', 'Mis reportes', 'Ausencias'])
-        self.assertEqual([n for s, n in pmo if s == 'Equipo'][:2], ['Equipo', 'Calendario'])
-        self.assertIn(('Equipo', 'Calendario'), menu(self.emp))   # todo miembro ve el calendario
-        self.assertIn(('Equipo', 'Calendario'), menu(self.patro))
+    def test_quien_no_lleva_jornada_abre_el_modulo_en_resumen_y_el_resto_ve_antes_lo_suyo(self):
+        adm = User.objects.create_user('adm2@x.cl', 'x')
+        adm.empresas_administradas.add(self.a)
+        self.assertEqual(self.menu(adm)[0][1], 'Resumen')
+        self.assertEqual(self.menu(self.pmo, 'resumen/')[0][1], 'Resumen')     # el Coordinador no lleva jornada
+        self.assertEqual(self.menu(self.emp)[0][1], 'Mi jornada')
+        self.assertIn('Resumen', [n for _, n in self.menu(self.patro)])
+
+    def test_el_personal_es_una_sola_entrada_y_lo_propio_dice_mis(self):
+        nombres = lambda u, ruta='calendario/': [n for _, n in self.menu(u, ruta)]
+        pmo, emp = nombres(self.pmo, 'resumen/'), nombres(self.emp)
+        self.assertEqual(emp[:3], ['Mi jornada', 'Mis reportes', 'Mis ausencias'])
+        self.assertIn('Jornadas', pmo)
+        for viejo in ('Equipo', 'Ausencias del equipo', 'Excepciones'):
+            self.assertNotIn(viejo, pmo)                    # son pestañas de «Jornadas», no entradas
+        for propia in ('Mi jornada', 'Mis reportes', 'Mis ausencias', 'Calendario'):
+            self.assertNotIn(propia, pmo)                   # el Coordinador no las tiene
+        self.assertNotIn('Jornadas', emp)                   # el Ejecutor no ve al personal
+        self.assertIn('Calendario', emp)
+
+    def test_las_pestanas_de_personal_exigen_su_permiso_y_la_entrada_abre_la_primera_visible(self):
+        from cuentas.models import UsuarioPermiso
+        self.client.force_login(self.pmo)
+        self.assertRedirects(self.client.get('/tekon/jornadas/personal/'), '/tekon/jornadas/equipo/', fetch_redirect_response=False)
+        r = self.client.get('/tekon/jornadas/equipo/')
+        self.assertEqual([p['nombre'] for p in r.context['pestanas']], ['Jornadas', 'Ausencias', 'Excepciones'])
+        # Sin «ver equipo», la entrada abre la primera pestaña que sí puede ver y la de Jornadas no aparece.
+        UsuarioPermiso.objects.create(membresia=self.pmo.membresias.get(empresa=self.a), capacidad='jor.equipo.ver', habilitado=False)
+        self.client.force_login(User.objects.get(pk=self.pmo.pk))
+        self.assertRedirects(self.client.get('/tekon/jornadas/personal/'), '/tekon/jornadas/ausencias/equipo/', fetch_redirect_response=False)
+        r = self.client.get('/tekon/jornadas/ausencias/equipo/')
+        self.assertEqual([p['nombre'] for p in r.context['pestanas']], ['Ausencias', 'Excepciones'])
+        self.client.force_login(self.emp)
+        self.assertEqual(self.client.get('/tekon/jornadas/personal/').status_code, 403)
+
+    def test_las_pestanas_cuentan_los_pendientes(self):
+        perfil = self.perfil(self.emp)
+        Ausencia.objects.create(empresa=self.a, perfil=perfil, tipo=Ausencia.Tipo.PERMISO, desde=date.today(), hasta=date.today(),
+                                estado=Ausencia.Estado.PENDIENTE)
+        self.client.force_login(self.pmo)
+        pestanas = {p['nombre']: p['cuenta'] for p in self.client.get('/tekon/jornadas/equipo/').context['pestanas']}
+        self.assertEqual((pestanas['Ausencias'], pestanas['Excepciones']), (1, 0))
 
 
 # ── Verificación de presencia (función pura) ─────────────────────────────────────────────────────
@@ -532,6 +587,11 @@ def con_cambio_equipo(p, tipo='pc'):
 
 
 class EquipoHabitualTests(JornadasBase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        permitir_gestion_asistencia(cls.a)
+
     def test_cambio_de_equipo_pide_motivo_y_queda_pendiente(self):
         p = self.perfil(self.emp)
         _, nuevo = con_cambio_equipo(p)
@@ -672,7 +732,41 @@ class DetectarCelularTests(JornadasBase):
         self.assertFalse(es_movil(rf.post('/', HTTP_USER_AGENT=self.UA_PC, HTTP_SEC_CH_UA_MOBILE='?0')))
 
 
+class PermisosSueltosTests(JornadasBase):
+    def conceder(self, user, capacidad):
+        RolPermiso.objects.update_or_create(rol_empresa=user.membresias.get(empresa=self.a).rol, capacidad=capacidad,
+                                            defaults={'habilitado': True})
+        cache.clear()
+
+    def test_gestionar_el_calendario_basta_para_abrirlo_y_agregar_notas(self):
+        self.assertEqual(self.ir(self.pmo, 'calendario/').status_code, 403)
+        self.conceder(self.pmo, 'jor.calendario.manage')
+        r = self.ir(self.pmo, 'calendario/', {'fecha': '2026-09-18', 'tipo': 'feriado', 'texto': 'Fiestas'})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(NotaCalendario.objects.filter(texto='Fiestas').exists())
+
+    def test_sin_coordinadores_con_permiso_revisan_los_administradores(self):
+        adm = User.objects.create_user('adm@x.cl', 'x')
+        adm.empresas_administradas.add(self.a)
+        ConfigJornadas.objects.update_or_create(empresa=self.a, defaults={'revisa_cambio_equipo': 'coordinador'})
+        self.assertIn(adm, servicios.revisores_cambio_equipo(self.a))
+        self.conceder(self.pmo, 'jor.excepciones.gestionar')
+        self.assertEqual(servicios.revisores_cambio_equipo(self.a), [self.pmo])
+
+    def test_los_administradores_ven_estadisticas_con_o_sin_cargo(self):
+        adm = User.objects.create_user('adm@x.cl', 'x')
+        adm.empresas_administradas.add(self.a)
+        for u in (adm, User.objects.get(pk=self.emp.pk)):
+            u.empresas_administradas.add(self.a)
+            self.assertEqual(self.ir(u, 'estadisticas/').status_code, 200, u.email)
+
+
 class ExcepcionesTests(JornadasBase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        permitir_gestion_asistencia(cls.a)
+
     def pendiente(self, user=None):
         p = self.perfil(user or self.emp)
         _, nuevo = con_cambio_equipo(p)
@@ -791,6 +885,7 @@ class VistasMarcacionTests(JornadasBase):
         self.assertFalse(self.perfil(self.emp).puede_movil)
 
     def test_equipo_y_persona_muestran_los_equipos_y_el_toggle(self):
+        permitir_gestion_asistencia(self.a)
         con_cambio_equipo(self.perfil(self.emp))
         m = self.emp.membresias.get(empresa=self.a)
         r = self.ir(self.pmo, 'equipo/')
@@ -806,6 +901,7 @@ class VistasMarcacionTests(JornadasBase):
 
 class MapaEquipoTests(JornadasBase):
     def test_solo_superusuario_y_administrador(self):
+        permitir_gestion_asistencia(self.a)     # aun viendo al personal, el mapa es solo de administradores
         self.ini(self.perfil(self.emp))
         self.assertEqual(self.ir(self.pmo, 'equipo/mapa/').status_code, 403)       # coordinador sin ser admin
         self.assertEqual(self.ir(self.emp, 'equipo/mapa/').status_code, 403)
@@ -823,13 +919,22 @@ class MapaEquipoTests(JornadasBase):
 
 
 class SinJornadaPropiaTests(JornadasBase):
-    """Superusuarios y administradores de la empresa no llevan jornada propia (aunque tengan membresía)."""
+    """El superusuario y el administrador SIN cargo no llevan jornada propia; el administrador con cargo ficha como cualquiera."""
 
     def _admin(self):
+        """Administrador CON cargo y Rol propio Ejecutor en Asistencia (sin él valdría el Rol del grupo, Coordinador)."""
+        m = self.pmo.membresias.get(empresa=self.a)
+        m.roles_modulo = {**(m.roles_modulo or {}), 'jor': RolBase.MIEMBRO.value}
+        m.save()
         self.pmo.empresas_administradas.add(self.a)
         self.pmo.__dict__.pop('_administra', None)
         self.pmo.__dict__.pop('_caps', None)
         return self.pmo
+
+    def _admin_sin_cargo(self):
+        adm = User.objects.create_user('admsc@x.cl', 'x')
+        adm.empresas_administradas.add(self.a)
+        return adm
 
     def _super(self):
         su = User.objects.create_superuser('root@x.cl', 'x')
@@ -838,16 +943,34 @@ class SinJornadaPropiaTests(JornadasBase):
 
     def test_lleva_jornada(self):
         self.assertTrue(servicios.lleva_jornada(self.emp, self.a))
-        self.assertFalse(servicios.lleva_jornada(self._admin(), self.a))
+        self.assertTrue(servicios.lleva_jornada(self._admin(), self.a))             # administrador con cargo: sí
+        self.assertFalse(servicios.lleva_jornada(self._admin_sin_cargo(), self.a))  # sin cargo: no
         self.assertFalse(servicios.lleva_jornada(self._super(), self.a))
         self.assertTrue(servicios.lleva_jornada(self.pmo, self.b))          # administrar una empresa no afecta a otra
 
-    def test_administrador_no_inicia_jornada_y_su_inicio_es_el_resumen(self):
+    def test_administrador_sin_rol_propio_toma_el_del_grupo_y_no_ficha(self):
+        self.emp.empresas_administradas.add(self.a)             # Ejecutor por cargo; el grupo es Coordinador
+        self.assertEqual(self.ir(self.emp, 'iniciar/', {}).status_code, 403)
+        self.assertFalse(Jornada.objects.exists())
+
+    def test_administrador_con_cargo_inicia_jornada(self):
         pmo = self._admin()
         r = self.ir(pmo, 'iniciar/', {})
-        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Jornada.objects.filter(perfil__membresia__user=pmo).count(), 1)
+        self.assertEqual(self.ir(pmo, '').status_code, 200)         # su inicio es Mi jornada, no el resumen
+
+    def test_administrador_con_cargo_tiene_ausencias_y_reportes_propios(self):
+        pmo = self._admin()
+        self.assertEqual(self.ir(pmo, 'mis-reportes/').status_code, 200)
+        r = self.ir(pmo, 'ausencias/', {'tipo': 'permiso', 'desde': '2026-12-10', 'hasta': '2026-12-11', 'nota': 'trámite'})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Ausencia.objects.filter(perfil__membresia__user=pmo).count(), 1)
+
+    def test_administrador_sin_cargo_no_inicia_jornada(self):
+        adm = self._admin_sin_cargo()
+        self.assertEqual(self.ir(adm, 'iniciar/', {}).status_code, 403)
         self.assertFalse(Jornada.objects.exists())
-        self.assertEqual(self.ir(pmo, '').status_code, 302)
 
     def test_superusuario_con_membresia_no_inicia_jornada(self):
         su = self._super()
@@ -855,27 +978,27 @@ class SinJornadaPropiaTests(JornadasBase):
         self.assertEqual(self.ir(su, '').status_code, 302)
         self.assertFalse(Jornada.objects.exists())
 
-    def test_no_ven_las_entradas_de_mi_trabajo_pero_el_empleado_si(self):
+    def test_las_entradas_de_mi_trabajo_se_ven_y_sin_jornada_propia_lo_explican(self):
         self.assertContains(self.ir(self.emp, 'mis-reportes/'), 'Mis reportes')
-        pmo = self._admin()
-        self.client.force_login(pmo)
-        r = self.client.get('/tekon/jornadas/equipo/')
-        self.assertNotContains(r, 'Mis reportes')
-        self.assertNotContains(r, 'Mi jornada')
+        self.client.force_login(self._super())
+        r = self.client.get('/tekon/jornadas/sin-jornada/reportes/')
+        self.assertContains(r, 'no lleva jornada propia')
+        activas = [i['nombre'] for i in r.context['menu_lateral'] if i['activo']]
+        self.assertEqual(activas, ['Mis reportes'])        # «Mi jornada» no queda marcada a la vez
 
-    def test_el_resumen_no_cuenta_a_administradores_como_sin_iniciar(self):
+    def test_el_resumen_cuenta_al_administrador_con_cargo_pero_no_al_superusuario(self):
         from .dashboard import _calcular
         self._admin()
         self._super()
         datos = _calcular(self.a)
         nombres = {p['nombre'] for p in datos['sin_iniciar']}
-        self.assertEqual(nombres, {'Dir', 'Emp', 'Emp2'})          # ni el administrador (Pmo) ni el superusuario
+        self.assertEqual(nombres, {'Emp', 'Emp2', 'Pmo'})   # el administrador con cargo ficha; el superusuario y el Coordinador no
         self.assertEqual(datos['total'], 3)
 
 
 class AdministradorSinMembresiaTests(JornadasBase):
-    """El administrador de sistema (Plataforma → Administradores) entra a Asistencia sin ser miembro: solo a las vistas
-    que exigen capacidades de ámbito empresa (resumen, equipo…); no a las que piden ser miembro o fichar."""
+    """El administrador de sistema (Plataforma → Administradores) entra a Asistencia sin ser miembro: a las vistas de
+    ámbito empresa (resumen, equipo…) y a Calendario, Reportes y Configuración; no a lo personal (Mi jornada, Ausencias)."""
 
     @classmethod
     def setUpTestData(cls):
@@ -891,9 +1014,26 @@ class AdministradorSinMembresiaTests(JornadasBase):
         self.assertEqual(self.get('resumen/').status_code, 200)
         self.assertEqual(self.get('equipo/').status_code, 200)
 
+    def test_entra_a_calendario_y_reportes_pero_la_configuracion_es_del_superusuario(self):
+        self.assertEqual(self.get('calendario/').status_code, 200)
+        self.assertEqual(self.get('config/').status_code, 403)
+        self.assertEqual(self.get('reportes/').status_code, 302)          # abre la primera pestaña que puede ver
+
+    def test_cada_entrada_de_su_menu_abre(self):
+        self.client.force_login(self.adm)
+        r = self.client.get('/tekon/jornadas/resumen/')
+        for item in r.context['menu_lateral']:
+            if item.get('nombre'):
+                self.assertIn(self.client.get(item['url']).status_code, (200, 302), item['nombre'])
+
     def test_no_entra_a_lo_personal(self):
-        for ruta in ('', 'ausencias/', 'mis-reportes/'):
-            self.assertEqual(self.get(ruta).status_code, 403, ruta)
+        # No se le muestra nada propio: el inicio lo lleva al Resumen y «Ausencias» a las del personal.
+        for ruta, destino in (('', 'resumen/'), ('ausencias/', 'ausencias/equipo/')):
+            self.assertRedirects(self.get(ruta), f'/tekon/jornadas/{destino}', fetch_redirect_response=False)
+        self.assertEqual(self.get('mis-reportes/').status_code, 403)
+        self.client.force_login(self.adm)
+        self.assertEqual(self.client.post('/tekon/jornadas/iniciar/', {}).status_code, 403)
+        self.assertFalse(Jornada.objects.exists())
 
     def test_el_administrador_de_otra_empresa_no_entra(self):
         otro = User.objects.create_user('otro@x.cl', 'x')
@@ -906,3 +1046,67 @@ class AdministradorSinMembresiaTests(JornadasBase):
         self.assertEqual(self.get('equipo/', extra).status_code, 403)
 
 
+
+
+class ParticipantesAsistenciaTests(JornadasBase):
+    """Asistencia → Participantes: quién participa y qué Rol tiene cada cargo y persona en el módulo (como Tareas y Registros)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.adm = User.objects.create_user('adm@x.cl', 'x')
+        cls.adm.empresas_administradas.add(cls.a)
+        cls.root = User.objects.create_superuser('root@x.cl', 'x')
+
+    def test_solo_administradores_la_abren(self):
+        for quien, codigo in ((self.adm, 200), (self.root, 200), (self.pmo, 403), (self.emp, 403)):
+            self.client.force_login(quien)
+            self.assertEqual(self.client.get('/tekon/jornadas/participantes/').status_code, codigo, quien.email)
+
+    def test_la_pantalla_trae_participa_y_rol_con_sus_pestanas(self):
+        self.client.force_login(self.adm)
+        r = self.client.get('/tekon/jornadas/participantes/')
+        self.assertContains(r, 'Roles-Asistencia')
+        self.assertContains(r, 'name="rol"')
+        self.assertContains(r, 'Permisos')                       # pestaña hermana
+
+    def test_cambia_el_rol_del_cargo_y_de_la_persona_solo_en_asistencia(self):
+        from cuentas.roles import rol_cargo, rol_en
+        self.client.force_login(self.adm)
+        m = self.emp.membresias.get(empresa=self.a)
+        self.client.post(f'/tekon/jornadas/participantes/cargo/{m.rol_id}/rol/', {'rol': 'OBSERVADOR'})
+        m.rol.refresh_from_db()
+        self.assertEqual(rol_cargo(m.rol, 'jor'), 'OBSERVADOR')
+        self.assertEqual(rol_cargo(m.rol, 'reg'), 'MIEMBRO')
+        self.client.post(f'/tekon/jornadas/participantes/persona/{m.pk}/rol/', {'rol': 'COORDINADOR'})
+        m.refresh_from_db()
+        self.assertEqual(rol_en(m, 'jor'), 'COORDINADOR')
+        self.client.post(f'/tekon/jornadas/participantes/persona/{m.pk}/rol/', {'rol': ''})
+        m.refresh_from_db()
+        self.assertEqual(rol_en(m, 'jor'), 'OBSERVADOR')
+        self.client.post(f'/tekon/jornadas/participantes/cargo/{m.rol_id}/rol/', {'rol': 'ESPECIALISTA'})   # no se ofrece aquí
+        m.rol.refresh_from_db()
+        self.assertEqual(rol_cargo(m.rol, 'jor'), 'OBSERVADOR')
+
+    def test_quien_no_participa_no_ficha_ni_figura_en_el_resumen_ni_en_el_equipo(self):
+        from . import dashboard
+        m = self.emp2.membresias.get(empresa=self.a)
+        self.client.force_login(self.adm)
+        self.client.post(f'/tekon/jornadas/participantes/persona/{m.pk}/', {'participa': '0'})
+        cache.clear()
+        despues = dashboard._calcular(self.a)
+        self.assertNotIn(str(self.emp2), {p['nombre'] for p in despues['sin_iniciar']})
+        self.client.force_login(self.emp2)
+        self.assertEqual(self.client.get('/tekon/jornadas/').status_code, 403)     # ya no entra al módulo
+
+    def test_el_menu_del_administrador_trae_participantes_y_el_coordinador_ve_permisos(self):
+        from cuentas.test_utils import permitir_gestion
+        permitir_gestion(self.a)
+        def menu(u):
+            self.client.force_login(u)
+            return [(i['seccion'], i['nombre']) for i in self.client.get('/tekon/jornadas/resumen/').context['menu_lateral']]
+        # (con una sola entrada, la sección «Gestión» pierde su título)
+        self.assertIn(('', 'Roles-Asistencia'), menu(self.adm))
+        self.assertNotIn(('', 'Permisos'), menu(self.adm))            # es pestaña de Roles
+        self.assertNotIn(('', 'Roles-Asistencia'), menu(self.pmo))
+        self.assertIn(('', 'Permisos'), menu(self.pmo))               # sin ser administrador, Permisos va como entrada propia

@@ -5,7 +5,7 @@
 - ninguno                   → solo los propios (Ejecutor = ITO / Buscador).
 Siempre acotado a la empresa; el superusuario ve todo."""
 from cuentas.capacidades import membresia_activa, tiene_capacidad
-from cuentas.participacion import ids_excluidos
+from cuentas.participacion import ids_con_rol, ids_excluidos
 from cuentas.roles import RolBase
 
 
@@ -34,14 +34,14 @@ def puede_escribir(user, registro):
 
 
 def responsables_posibles(user, empresa):
-    """Personas que pueden figurar como responsables (ITO/Buscador = rol base Ejecutor). Quien tiene
+    """Personas que pueden figurar como responsables (ITO/Buscador = Rol Ejecutor en Registros). Quien tiene
     alcance de contratista solo puede elegir a gente de su contratista."""
     from django.contrib.auth import get_user_model
     # Un solo filter(): todas las condiciones deben cumplirse en LA MISMA membresía (si no, una persona
     # de varias empresas podría cruzar filas de empresas distintas).
     criterios = {
         'is_active': True, 'membresias__empresa': empresa, 'membresias__activa': True,
-        'membresias__rol__rol_base': RolBase.MIEMBRO,
+        'membresias__in': ids_con_rol(empresa, 'reg', [RolBase.MIEMBRO], activa=True),
     }
     if not user.is_superuser and not tiene_capacidad(user, 'reg.alcance.todo', empresa) \
             and tiene_capacidad(user, 'reg.alcance.contratista', empresa):

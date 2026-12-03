@@ -424,8 +424,10 @@ document.addEventListener('DOMContentLoaded', function () {
       headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
     })
       .then(function (r) {
-        if (!r.ok) throw new Error('Error ' + r.status);
-        return r.json();
+        return r.json().catch(function () { return null; }).then(function (d) {
+          if (!r.ok && !(d && (d.mensajes || []).length)) throw new Error('Error ' + r.status);
+          return d || {};
+        });
       })
       .then(function (d) {
         (d.mensajes || []).forEach(function (m) { window.avisar(m.texto, m.tipo); });

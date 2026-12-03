@@ -117,7 +117,7 @@ class VistasTests(Base):
         ajeno.nombre = 'Secreto de Embol'
         ajeno.save()
         self.client.force_login(self.coord)
-        r = self.client.get('/tekon/apu/')
+        r = self.client.get('/tekon/apu/perfiles/')
         self.assertEqual(r.status_code, 200)
         self.assertIn(propio, r.context['perfiles'])
         self.assertNotIn(ajeno, r.context['perfiles'])
@@ -424,12 +424,12 @@ class EditorVistasTests(Base):
         self.assertEqual(self.client.post(url).status_code, 403)
         self.assertTrue(PerfilCalculo.objects.filter(pk=self.perfil.pk).exists())
         self.client.force_login(self.coord)
-        self.assertRedirects(self.client.post(url), '/tekon/apu/', fetch_redirect_response=False)
+        self.assertRedirects(self.client.post(url), '/tekon/apu/perfiles/', fetch_redirect_response=False)
         self.assertFalse(PerfilCalculo.objects.filter(pk=self.perfil.pk).exists())
         self.assertTrue(PerfilCalculo.objects.filter(pk=self.plantilla.pk).exists())
 
     def test_botones_segun_sea_plantilla_o_propio(self):
-        r = self.client.get('/tekon/apu/')
+        r = self.client.get('/tekon/apu/perfiles/')
         self.assertContains(r, '/apu/perfiles/nuevo/')
         self.assertContains(r, f'/apu/perfiles/{self.perfil.pk}/editar/')
         self.assertContains(r, f'/apu/perfiles/{self.perfil.pk}/eliminar/')

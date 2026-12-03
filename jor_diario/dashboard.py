@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from cuentas.models import Membresia
+from cuentas.participacion import ids_con_rol
 from cuentas.roles import RolBase as R
 from jor_actividades.models import ItemActividad
 from jor_actividades.servicios import categorias
@@ -17,8 +18,8 @@ from jor_actividades.servicios import categorias
 from .models import Ausencia, Jornada, NotaCalendario
 
 CACHE_TTL = 60
-# Quienes fichan por defecto (capacidad `jor.fichar`): el Observador no cuenta como «sin iniciar».
-FICHAN = (R.COORDINADOR, R.ESPECIALISTA, R.MIEMBRO)
+# Quienes fichan por defecto (capacidad `jor.fichar`): ni el Coordinador ni el Observador cuentan como «sin iniciar».
+FICHAN = (R.ESPECIALISTA, R.MIEMBRO)
 LIMITE = 6
 
 # Clases completas (Tailwind las detecta al escanear este archivo).
@@ -50,8 +51,7 @@ def _calcular(empresa):
     hace30, hace60 = hoy - timedelta(days=30), hoy - timedelta(days=60)
 
     miembros = [m for m in Membresia.objects.filter(
-        empresa=empresa, activa=True, user__is_active=True, user__is_superuser=False, rol__rol_base__in=FICHAN)
-        .exclude(user__empresas_administradas=empresa)
+        pk__in=ids_con_rol(empresa, 'jor', FICHAN, participantes=True, activa=True), user__is_active=True, user__is_superuser=False)
         .select_related('user', 'rol', 'perfil_jor').order_by('user__first_name', 'user__email')
         if getattr(m, 'perfil_jor', None) is None or m.perfil_jor.activo]
     feriado = NotaCalendario.objects.filter(empresa=empresa, fecha=hoy, tipo=NotaCalendario.Tipo.FERIADO).exists()

@@ -14,5 +14,5 @@
     </select>
   {% endif %}
   <a href="{{ request.path }}" class="btn btn-ghost btn-sm col-span-2 sm:order-1 sm:col-auto {% if not filters.q and not filters.assignee and not filters.project %}max-sm:hidden{% endif %}">Limpiar filtros</a>
-  {% if show_status_legend %}<label for="status-legend-toggle" class="btn btn-info btn-sm btn-circle ml-auto sm:order-2" title="¿Qué ve cada rol y quién puede asignar?" aria-label="¿Qué ve cada rol y quién puede asignar?">?</label>{% endif %}
+  {% if show_status_legend %}<label for="status-legend-toggle" class="btn btn-info btn-sm btn-circle ml-auto sm:order-2" title="Ayuda del tablero" aria-label="Ayuda del tablero">?</label>{% endif %}
 </form>

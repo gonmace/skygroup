@@ -1,0 +1,14 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content_main %}
+{% encabezado titulo=titulo %}{% endencabezado %}
+<div class="alert alert-info items-start">
+  {% include "components/icon.html" with name="info" cls="size-5" %}
+  <div>
+    <p class="font-semibold">Esta cuenta no lleva jornada propia.</p>
+    {% if request.user.is_superuser %}<p class="text-sm">Aquí no hay datos tuyos. La actividad de las personas está en Personal y Reportes.</p>
+    {% else %}<p class="text-sm">Administras la empresa sin un cargo en ella. Para iniciar jornada, ver tus reportes y pedir ausencias necesitas un cargo; se asigna desde Roles.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

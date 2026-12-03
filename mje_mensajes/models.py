@@ -8,18 +8,22 @@ from django.db.models import Q
 
 
 class Conversacion(models.Model):
-    """Un hilo de chat de la empresa: el canal General, el de un proyecto, o un mensaje directo entre dos
-    personas (`directo_a` < `directo_b` por id, para que el par sea único)."""
+    """Un hilo de chat de la empresa: el canal General, el de un proyecto, el de un grupo (un cargo), o un mensaje
+    directo entre dos personas (`directo_a` < `directo_b` por id, para que el par sea único)."""
 
     class Tipo(models.TextChoices):
         GENERAL = 'general', 'General'
         PROYECTO = 'proyecto', 'Proyecto'
         DIRECTO = 'directo', 'Directo'
+        GRUPO = 'grupo', 'Grupo'
 
     empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='conversaciones')
     tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    # El proyecto del canal; en un directo o un grupo, el del hilo (sin él, el hilo «General» de esa persona o grupo).
     proyecto = models.ForeignKey('proyectos.Proyecto', null=True, blank=True, on_delete=models.CASCADE,
                                  related_name='conversaciones')
+    # Canal de grupo: el de las personas con este cargo. Al eliminar el cargo queda sin dueño y deja de verse.
+    cargo = models.ForeignKey('cuentas.RolEmpresa', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     directo_a = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
                                   related_name='+')
     directo_b = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
@@ -33,8 +37,13 @@ class Conversacion(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['empresa'], condition=Q(tipo='general'), name='msj_un_general'),
             models.UniqueConstraint(fields=['proyecto'], condition=Q(tipo='proyecto'), name='msj_un_proyecto'),
-            models.UniqueConstraint(fields=['empresa', 'directo_a', 'directo_b'], condition=Q(tipo='directo'),
-                                    name='msj_un_directo'),
+            models.UniqueConstraint(fields=['cargo'], condition=Q(tipo='grupo', proyecto__isnull=True), name='msj_un_grupo'),
+            models.UniqueConstraint(fields=['cargo', 'proyecto'], condition=Q(tipo='grupo', proyecto__isnull=False),
+                                    name='msj_un_grupo_proyecto'),
+            models.UniqueConstraint(fields=['empresa', 'directo_a', 'directo_b'],
+                                    condition=Q(tipo='directo', proyecto__isnull=True), name='msj_un_directo'),
+            models.UniqueConstraint(fields=['empresa', 'directo_a', 'directo_b', 'proyecto'],
+                                    condition=Q(tipo='directo', proyecto__isnull=False), name='msj_un_directo_proyecto'),
         ]
 
     def __str__(self):
@@ -46,6 +55,8 @@ class Conversacion(models.Model):
             return 'General'
         if self.tipo == self.Tipo.PROYECTO:
             return self.proyecto.nombre if self.proyecto_id else 'Proyecto'
+        if self.tipo == self.Tipo.GRUPO:
+            return self.cargo.nombre if self.cargo_id else 'Grupo'
         otro = self.otro(para) if para is not None else self.directo_a
         return str(otro) if otro else 'Conversación'
 

@@ -6,7 +6,8 @@ from datetime import date, timedelta
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from cuentas.roles import RolBase
+from cuentas.participacion import ids_con_rol
+from cuentas.roles import RolBase, rol_en
 from jor_actividades.models import Etiqueta, ItemActividad
 from jor_actividades.servicios import categorias
 from jor_diario.models import Ausencia, Jornada, NotaCalendario
@@ -173,7 +174,7 @@ def estadisticas(empresa, periodo, tipo=ItemActividad.Tipo.HECHO, rol_base='', m
         if hasta_dt:
             qs = qs.filter(reporte__jornada__inicio__lte=hasta_dt)
         if rol_base in ROLES:
-            qs = qs.filter(reporte__jornada__perfil__membresia__rol__rol_base=rol_base)
+            qs = qs.filter(reporte__jornada__perfil__membresia__in=ids_con_rol(empresa, 'jor', [rol_base]))
         if cargo_id:
             qs = qs.filter(reporte__jornada__perfil__membresia__rol_id=cargo_id)
         if con_persona and membresia_id:
@@ -191,7 +192,7 @@ def estadisticas(empresa, periodo, tipo=ItemActividad.Tipo.HECHO, rol_base='', m
 
     items = base(ini, fin)
     # Una única lectura de ítems del período SIN filtro de persona: de ella salen el total, las personas, la
-    # referencia por nivel de acceso (que debe ignorar el filtro) y la evolución.
+    # referencia por Rol (que debe ignorar el filtro) y la evolución.
     todas = [(cat, mid, rid, timezone.localtime(inicio).date(), rb) for cat, mid, rid, inicio, rb in
              base(ini, fin, con_persona=False).values_list(
                  'categoria', 'reporte__jornada__perfil__membresia_id', 'reporte_id', 'reporte__jornada__inicio',
@@ -216,7 +217,7 @@ def estadisticas(empresa, periodo, tipo=ItemActividad.Tipo.HECHO, rol_base='', m
     for mid, ctr in por_persona.items():
         m = membresias[mid]
         personas.append({
-            'id': mid, 'nombre': str(m.user), 'rol': m.rol.nombre, 'rol_id': m.rol_id, 'rol_base': m.rol.rol_base,
+            'id': mid, 'nombre': str(m.user), 'rol': m.rol.nombre, 'rol_id': m.rol_id, 'rol_base': rol_en(m, 'jor'),
             'total': sum(ctr.values()), 'reportes': len(reportes_persona[mid]),
             'promedio': round(sum(ctr.values()) / len(reportes_persona[mid]), 1),
             'ultimo': ultima[mid], 'top': max(ctr, key=ctr.get),
@@ -240,7 +241,7 @@ def estadisticas(empresa, periodo, tipo=ItemActividad.Tipo.HECHO, rol_base='', m
         r['total'] += sum(ctr.values())
         r['reportes'] += len(ref_reportes[mid])
         r['cats'].update(ctr)
-    nombres_cargo = dict(RolEmpresa.objects.filter(pk__in=list(por_rol)).values_list('pk', 'nombre'))
+    nombres_cargo = dict(RolEmpresa.todos.filter(pk__in=list(por_rol)).values_list('pk', 'nombre'))
     roles = [{'rol': nombres_cargo.get(k, str(k)), 'rol_id': k, 'personas': v['personas'], 'total': v['total'],
               'promedio': round(v['total'] / v['personas'], 1),
               'prom_reportes': round(v['reportes'] / v['personas'], 1),
@@ -274,7 +275,7 @@ def estadisticas(empresa, periodo, tipo=ItemActividad.Tipo.HECHO, rol_base='', m
         for r in (Jornada.objects.computables().filter(empresa=empresa).exclude(duracion_min=None)
                   .filter(**({'inicio__gte': ini} if ini else {}), **({'inicio__lte': fin} if fin else {}),
                           **({'perfil__membresia_id': membresia_id} if membresia_id else {}),
-                          **({'perfil__membresia__rol__rol_base': rol_base} if rol_base in ROLES else {}),
+                          **({'perfil__membresia__in': ids_con_rol(empresa, 'jor', [rol_base])} if rol_base in ROLES else {}),
                           **({'perfil__membresia__rol_id': cargo_id} if cargo_id else {}))
                   .values('proyecto__nombre').annotate(n=Count('id'), min=Sum('duracion_min')).order_by('-min'))]
 

@@ -73,11 +73,24 @@ def _destino(request):
 @login_required
 @require_POST
 def impersonar(request, pk):
-    """Solo un superusuario real (no uno ya impersonando) puede iniciar."""
-    if request.impersonador or not request.user.is_superuser:
+    """Superusuario real, o administrador de sistema de la empresa activa (solo a miembros de ella que no
+    administren); nunca quien ya está imitando."""
+    empresa = getattr(request, 'empresa', None)
+    if request.impersonador:
         raise Http404
-    objetivo = get_object_or_404(get_user_model(), pk=pk, is_active=True, is_superuser=False)
+    empresa_id = None
+    if not request.user.is_superuser:
+        empresa_id = empresa.pk if empresa is not None else None
+        if not empresa_id:
+            raise Http404
+    objetivo = impersonacion.objetivo_valido(request.user, pk, empresa_id)
+    if objetivo is None:
+        raise Http404
     request.session[impersonacion.SESSION_KEY] = objetivo.pk
+    if empresa_id:
+        request.session[impersonacion.EMPRESA_KEY] = empresa_id
+    else:
+        request.session.pop(impersonacion.EMPRESA_KEY, None)
     impersonacion.audit.warning('IMPERSONAR inicio: %s (id=%s) -> %s (id=%s)',
                                 request.user.email, request.user.pk, objetivo.email, objetivo.pk)
     messages.info(request, f'Ahora ves la aplicación como {objetivo.get_full_name() or objetivo.email}.')
@@ -93,6 +106,7 @@ def impersonar_detener(request):
     impersonacion.audit.warning('IMPERSONAR fin: %s (id=%s) <- %s (id=%s)',
                                 real.email, real.pk, request.user.email, request.user.pk)
     request.session.pop(impersonacion.SESSION_KEY, None)
+    request.session.pop(impersonacion.EMPRESA_KEY, None)
     return redirect(_destino(request))
 
 

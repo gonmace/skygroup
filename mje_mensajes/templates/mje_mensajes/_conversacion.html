@@ -1,14 +1,25 @@
-<header class="flex items-center gap-1 border-b border-base-content/10 px-2 py-2.5">
+{% load mensajes_extras %}<header class="flex items-center gap-1 border-b border-base-content/10 px-2 py-2.5">
   <button type="button" class="btn btn-ghost btn-circle btn-sm" data-msj="volver" aria-label="Volver a las conversaciones">{% include "components/icon.html" with name="chevron-left" cls="size-5" %}</button>
-  <span class="msj-avatar {% if conv.tipo == 'general' %}msj-avatar-general{% elif conv.tipo == 'proyecto' %}msj-avatar-proyecto{% endif %}" aria-hidden="true">
-    {% if conv.tipo == 'directo' %}{{ otro.iniciales }}{% elif conv.tipo == 'general' %}{% include "components/icon.html" with name="users" cls="size-5" %}{% else %}{% include "components/icon.html" with name="folder" cls="size-5" %}{% endif %}
+  <span class="msj-avatar {% if conv.tipo == 'general' %}msj-avatar-general{% elif conv.tipo == 'proyecto' %}msj-avatar-proyecto{% elif conv.tipo == 'grupo' %}{{ color_cargo }}{% else %}{{ colores|color_de:otro.pk }}{% endif %}" aria-hidden="true">
+    {% if conv.tipo == 'directo' %}{{ otro.iniciales }}{% elif conv.tipo == 'general' or conv.tipo == 'grupo' %}{% include "components/icon.html" with name="users" cls="size-5" %}{% else %}{% include "components/icon.html" with name="folder" cls="size-5" %}{% endif %}
   </span>
   <div class="ml-1 min-w-0 flex-1">
     <h2 class="truncate text-base font-semibold leading-tight">{{ titulo }}</h2>
-    <p class="truncate text-xs text-base-content/55">{% if conv.tipo == 'general' %}Toda la empresa{% elif conv.tipo == 'proyecto' %}Equipo del proyecto y coordinadores{% else %}Mensaje directo{% endif %}</p>
+    <p class="truncate text-xs text-base-content/55">{% if conv.tipo == 'general' %}Toda la empresa{% elif conv.tipo == 'grupo' %}Grupo por cargo{% elif conv.tipo == 'proyecto' %}Equipo del proyecto y coordinadores{% else %}Mensaje directo{% endif %}</p>
   </div>
+  <button type="button" class="btn btn-ghost btn-circle btn-sm max-sm:hidden" data-msj="ampliar" title="Ampliar o reducir la ventana" aria-label="Ampliar o reducir la ventana"><span class="msj-ampliar">{% include "components/icon.html" with name="ampliar" cls="size-4" %}</span><span class="msj-reducir">{% include "components/icon.html" with name="reducir" cls="size-4" %}</span></button>
   <button type="button" class="btn btn-ghost btn-circle btn-sm" data-msj="cerrar" aria-label="Cerrar mensajería">{% include "components/icon.html" with name="x" cls="size-5" %}</button>
 </header>
+{% if hilos %}
+<div class="flex items-center gap-2 border-b border-base-content/10 px-3 py-2">
+  <label for="msj-hilo-proyecto" class="shrink-0 text-xs font-medium text-base-content/60">Hilo</label>
+  <select id="msj-hilo-proyecto" class="select select-sm min-w-0 flex-1" data-msj-hilo="{{ conv.pk }}">
+    <option value="0" {% if hilos.general.actual %}selected{% endif %}>General{% if hilos.general.no_leidos and not hilos.general.actual %} ({{ hilos.general.no_leidos }}){% endif %}</option>
+    {% if hilos.con_mensajes %}<optgroup label="Con mensajes">{% for h in hilos.con_mensajes %}<option value="{{ h.id }}" {% if h.actual %}selected{% endif %}>{{ h.nombre }}{% if h.no_leidos and not h.actual %} ({{ h.no_leidos }}){% endif %}</option>{% endfor %}</optgroup>{% endif %}
+    {% if hilos.otros %}<optgroup label="Otros proyectos">{% for h in hilos.otros %}<option value="{{ h.id }}" {% if h.actual %}selected{% endif %}>{{ h.nombre }}</option>{% endfor %}</optgroup>{% endif %}
+  </select>
+</div>
+{% endif %}
 <div id="msj-hilo" class="min-h-0 flex-1 overflow-y-auto bg-base-200/50 px-3 py-3" tabindex="0" aria-label="Mensajes de {{ titulo }}" aria-live="polite"
      data-conv="{{ conv.pk }}" data-primero="{{ primero_id }}" data-ultimo="{{ ultimo_id }}" data-hay-mas="{% if hay_mas %}1{% else %}0{% endif %}" data-directo="{% if es_directo %}1{% else %}0{% endif %}">
   <button type="button" class="btn btn-ghost btn-xs mx-auto mb-2 {% if not hay_mas %}hidden{% endif %}" data-msj="mas">Cargar mensajes anteriores</button>

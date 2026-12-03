@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from cuentas.capacidades import tiene_capacidad
-from cuentas.roles import RolBase
+from cuentas.roles import RolBase, rol_en
 from reg_base.acceso import acceso_tipo
 from reg_base import acciones
 from reg_base.alcance import puede_escribir, registros_visibles
@@ -211,8 +211,9 @@ def nueva_visita(request, pk):
     ultima = (registros_visibles(request.user, base.empresa, RegConstruccion.objects.filter(proyecto=base.proyecto))
               .order_by('-fecha', '-id').first() or base)
     m = membresia_activa(request.user, base.empresa)
-    es_ito = m is not None and m.rol.rol_base == RolBase.MIEMBRO   # un ITO/Buscador queda como responsable de lo que crea
-    responsable = request.user if es_ito else base.user
+    es_ito = m is not None and rol_en(m, 'reg') == str(RolBase.MIEMBRO)   # un ITO/Buscador queda como responsable de lo que crea
+    heredado = base.user if not base.user or base.puede_ser_responsable(base.user, base.empresa_id) else request.user
+    responsable = request.user if es_ito else heredado
     clave = dict(empresa=base.empresa, proyecto=base.proyecto, fecha=fecha)
     previo = RegConstruccion.objects.filter(**clave).first()
     if previo and not previo.is_deleted:

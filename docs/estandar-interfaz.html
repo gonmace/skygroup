@@ -206,7 +206,7 @@ tfoot td { background: color-mix(in oklab, var(--fg) 5%, transparent); font-weig
     <div class="grid">
       <div class="superficie pad"><h3>1 · Contorno fino</h3><p>Todo lo que se toca o agrupa lleva un contorno de 1 px. Nada de bordes gruesos ni de superficies solo con sombra.</p></div>
       <div class="superficie pad"><h3>2 · Pastel + tinta</h3><p>El color se usa como fondo pastel suave con texto del color pleno. El relleno pleno solo aparece al pasar el cursor.</p></div>
-      <div class="superficie pad"><h3>3 · El color dice algo</h3><p>El del módulo identifica dónde estás. Verde, rojo, ámbar y azul son solo de estado. Violeta, rosa y ámbar de plataforma son de nivel de acceso y no se reutilizan.</p></div>
+      <div class="superficie pad"><h3>3 · El color dice algo</h3><p>El del módulo identifica dónde estás. Verde, rojo, ámbar y azul son solo de estado. Violeta, rosa y ámbar de plataforma son de Rol (RACI, dentro de un módulo) o de plataforma y no se reutilizan.</p></div>
       <div class="superficie pad"><h3>4 · Un solo lenguaje</h3><p>Formas: píldora (botones, insignias, segmentado), 12 px (campos, fichas, iconos), 16 px (tarjetas y tablas). Nada más.</p></div>
     </div>
   </section>
@@ -230,7 +230,7 @@ tfoot td { background: color-mix(in oklab, var(--fg) 5%, transparent); font-weig
       <thead><tr><th>Significado</th><th>Iconos</th><th>Color</th><th>Muestra</th></tr></thead><tbody>
       <tr><td>Neutro / mover / fusionar</td><td>flechas, capas, ajustes</td><td><span class="sw" style="background:var(--mut)"></span>gris</td><td><span class="ib"><svg class="i m"><use href="#up"/></svg></span><span class="ib"><svg class="i m"><use href="#layers"/></svg></span></td></tr>
       <tr><td>Copiar</td><td>dos hojas; al copiar pasa a check verde 1,5 s</td><td><span class="sw" style="background:var(--mut)"></span>gris</td><td><span class="ib"><svg class="i m"><use href="#copy"/></svg></span><span class="ib ok"><svg class="i m"><use href="#check"/></svg></span></td></tr>
-      <tr><td>Editar / renombrar</td><td>lápiz</td><td><span class="sw" style="background:var(--edit)"></span>turquesa (propio de editar; ningún módulo ni nivel de acceso lo usa)</td><td><span class="ib edit"><svg class="i m"><use href="#pencil"/></svg></span></td></tr>
+      <tr><td>Editar / renombrar</td><td>lápiz</td><td><span class="sw" style="background:var(--edit)"></span>turquesa (propio de editar; ningún módulo ni Rol lo usa)</td><td><span class="ib edit"><svg class="i m"><use href="#pencil"/></svg></span></td></tr>
       <tr><td>Ver / abrir / información</td><td>ojo, flecha →, info</td><td><span class="sw" style="background:var(--info)"></span>azul (como ya se usa en Equipo)</td><td><span class="ib info"><svg class="i m"><use href="#eye"/></svg></span></td></tr>
       <tr><td>Guardar / confirmar / agregar</td><td>check, +</td><td><span class="sw" style="background:var(--ok)"></span>verde</td><td><span class="ib ok"><svg class="i m"><use href="#check"/></svg></span><span class="ib ok"><svg class="i m"><use href="#plus"/></svg></span></td></tr>
       <tr><td>Eliminar / borrar / error</td><td>papelera, borrador, ✕</td><td><span class="sw" style="background:var(--err)"></span>rojo intenso; en botón de fila, solo el icono</td><td><span class="ib err"><svg class="i m"><use href="#trash"/></svg></span><span class="ib err"><svg class="i m"><use href="#eraser"/></svg></span></td></tr>
@@ -309,7 +309,7 @@ tfoot td { background: color-mix(in oklab, var(--fg) 5%, transparent); font-weig
       </tbody></table></div>
     <div class="grid">
       <div class="superficie pad"><h3>Cómo se marca el estado</h3><p>Cuatro señales a la vez, para que ninguna dependa solo del color: franja izquierda de 4 px, fondo con un 6 % del color, línea divisoria teñida y una insignia con icono y texto en la columna de estado.</p></div>
-      <div class="superficie pad"><h3>Colores y significado</h3><div class="row" style="gap:8px"><span class="bd ok">Concluido / completo</span><span class="bd warn">Parcial</span><span class="bd err">Vacío / sin precio</span><span class="bd">Sin estado</span></div><p style="margin-top:8px">Siempre los de estado del tema; nunca los del módulo ni los de nivel de acceso. Al pasar el cursor, el fondo sube al 12 %.</p></div>
+      <div class="superficie pad"><h3>Colores y significado</h3><div class="row" style="gap:8px"><span class="bd ok">Concluido / completo</span><span class="bd warn">Parcial</span><span class="bd err">Vacío / sin precio</span><span class="bd">Sin estado</span></div><p style="margin-top:8px">Siempre los de estado del tema; nunca los del módulo ni los de Rol. Al pasar el cursor, el fondo sube al 12 %.</p></div>
       <div class="superficie pad"><h3>En el celular</h3><p>La fila pasa a tarjeta con la misma franja y el mismo fondo teñido; la insignia de estado va arriba a la derecha y las acciones abajo.</p></div>
     </div>
     <div class="row"><span class="lbl">Variante sobria (listas con muchas filas, como APU):</span><span class="bd ok">Completo</span><span class="bd warn">Parcial</span><span class="bd err">Sin precio</span><span class="lbl">Siempre acompañada de texto, no solo de color.</span></div>
@@ -413,7 +413,7 @@ tfoot td { background: color-mix(in oklab, var(--fg) 5%, transparent); font-weig
       <div class="superficie pad"><p><span class="v">Sí</span> · Usar las clases del sistema (<code>.btn</code>, <code>.card</code>, <code>.table-card</code>, <code>.superficie</code>, <code>.dato-tile</code>, <code>.dato-resumen</code>, <code>.segmentado</code>) en vez de repetir utilidades sueltas.</p></div>
       <div class="superficie pad"><p><span class="x">No</span> · Inventar un color, un radio o una sombra nuevos en una pantalla. Si falta algo, se agrega al estándar.</p></div>
       <div class="superficie pad"><p><span class="v">Sí</span> · El color de estado siempre con texto o icono que lo explique, para quien no distingue colores.</p></div>
-      <div class="superficie pad"><p><span class="x">No</span> · Reutilizar los colores de nivel de acceso (violeta, rosa y ámbar de plataforma) para otra cosa. El azul de marca no identifica a nadie.</p></div>
+      <div class="superficie pad"><p><span class="x">No</span> · Reutilizar los colores de Rol y de plataforma (violeta, rosa y ámbar) para otra cosa. El azul de marca no identifica a nadie.</p></div>
     </div>
   </section>
 

@@ -6,7 +6,7 @@ from django.db.models.functions import Lower
 
 from empresas.models import Modulo
 
-from .roles import RolBase
+from .roles import AMBITOS, RolBase, jerarquia_de, rol_cargo, rol_en
 
 
 class UserManager(BaseUserManager):
@@ -81,22 +81,38 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
 
 
+class CargosVisibles(models.Manager):
+    """Cargos de la empresa sin el interno de los administradores (`oculto`). También vale para `empresa.roles`;
+    `membresia.rol` usa el gestor base y sí lo alcanza."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(oculto=False)
+
+
 class RolEmpresa(models.Model):
     """Cargo: nombre definido por el administrador de la empresa («ITO», «Supervisor»…),
-    colgado de un nivel de acceso (rol base RACI) que fija la semántica y los permisos por defecto."""
+    sin nivel propio: el Rol (RACI) del cargo se fija por ámbito en `roles_modulo` (ver cuentas.roles)."""
 
     empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='roles')
     nombre = models.CharField('Nombre', max_length=60)
-    rol_base = models.CharField('Nivel de acceso', max_length=20, choices=RolBase.choices)
+    rol_base = models.CharField('Rol de respaldo', max_length=20, choices=RolBase.choices,
+                                help_text='Solo respaldo: el Rol de cada ámbito vive en `roles_modulo`.')
     descripcion = models.CharField('Descripción', max_length=200, blank=True)
     orden = models.PositiveSmallIntegerField(default=0)
     activo = models.BooleanField(default=True)
+    # Cargo interno «Administrador»: guarda el Rol por módulo de un administrador sin cargo. No se lista ni se elige.
+    oculto = models.BooleanField(default=False, editable=False)
+    # Si el cargo tiene su canal de grupo en el chat (Mensajería → Permisos). Apagarlo lo oculta; sus mensajes se conservan.
+    grupo_chat = models.BooleanField('Grupo en el chat', default=True)
     modulos_excluidos = models.JSONField(
         'Módulos sin participación', default=list, blank=True,
         help_text='Códigos de módulo en los que este cargo no participa (ver cuentas.participacion).')
-    modulos_coordinador = models.JSONField(
-        'Módulos que coordina', default=list, blank=True,
-        help_text='Códigos de módulo en los que este cargo actúa como Coordinador sin serlo.')
+    roles_modulo = models.JSONField(
+        'Rol por ámbito', default=dict, blank=True,
+        help_text='{ámbito: Rol RACI} del cargo (general, reg, tar, jor, apu); sin la clave vale `rol_base`.')
+
+    objects = CargosVisibles()
+    todos = models.Manager()
 
     class Meta:
         ordering = ['empresa', 'orden', 'nombre']
@@ -107,22 +123,31 @@ class RolEmpresa(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.nombre} ({self.get_rol_base_display()})'
+        return self.nombre
 
-    @property
-    def jerarquia(self):
-        """0-3: peso del rol base según RACI (0 = Coordinador, el más alto; 3 = Observador). Fija el color de
-        insignias y avatares (clase `badge-rol-N` en styles.css): un color por rol, en orden de espectro."""
-        return {'COORDINADOR': 0, 'MIEMBRO': 1, 'ESPECIALISTA': 2}.get(self.rol_base, 3)
+    def save(self, *args, **kwargs):
+        if not self.roles_modulo:   # cargo nuevo (o importado): su Rol de respaldo vale en todos los ámbitos
+            self.roles_modulo = {a: str(self.rol_base) for a in AMBITOS}
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = {*kwargs['update_fields'], 'roles_modulo'}
+        super().save(*args, **kwargs)
+
+    def rol_en(self, ambito):
+        """Rol (RolBase) de este cargo en el ámbito (módulo o «general»)."""
+        return rol_cargo(self, ambito)
+
+    def clase_en(self, ambito):
+        """Color del Rol del cargo en el ámbito (`badge-rol-N`); solo se usa dentro de un módulo."""
+        return f'badge-rol-{jerarquia_de(rol_cargo(self, ambito))}'
 
     @property
     def tono(self):
-        """0-3: intensidad del avatar dentro del color de su rol base (clase `tono-N`). Distingue los cargos que
-        comparten nivel de acceso sin cambiar el color: se reparte por orden entre los cargos del mismo nivel."""
-        clave = f'rol_tonos:{self.empresa_id}:{self.rol_base}'
+        """0-3: intensidad del avatar (clase `tono-N`). Distingue los cargos de la empresa entre sí: se reparte por
+        orden entre todos sus cargos (el cargo ya no lleva un color de nivel)."""
+        clave = f'rol_tonos:{self.empresa_id}'
         orden = cache.get(clave)
         if orden is None:
-            orden = list(RolEmpresa.objects.filter(empresa_id=self.empresa_id, rol_base=self.rol_base)
+            orden = list(RolEmpresa.objects.filter(empresa_id=self.empresa_id)
                          .order_by('orden', 'nombre', 'pk').values_list('pk', flat=True))
             cache.set(clave, orden, 300)
         try:
@@ -147,8 +172,8 @@ class Membresia(models.Model):
     )
     activa = models.BooleanField(default=True)
     creada = models.DateTimeField(auto_now_add=True)
-    # Excepción a `RolEmpresa.modulos_coordinador`: {código de módulo: True/False}; sin la clave, sigue a su cargo.
-    coordina_modulos = models.JSONField('Coordinación por módulo', default=dict, blank=True)
+    # Excepción a `RolEmpresa.roles_modulo`: {ámbito: Rol RACI}; sin la clave, sigue a su cargo.
+    roles_modulo = models.JSONField('Rol por ámbito', default=dict, blank=True)
 
     class Meta:
         verbose_name = 'Membresía'
@@ -166,7 +191,7 @@ class Membresia(models.Model):
     def cargo_visible(self):
         if self.user.is_superuser:
             return 'Administrador' if self.es_admin_aqui else 'Superusuario'
-        return self.rol.nombre
+        return self.rol.nombre      # el cargo interno de un administrador sin cargo se llama «Administrador»
 
     @property
     def es_admin_aqui(self):
@@ -177,7 +202,7 @@ class Membresia(models.Model):
     def clase_color(self):
         if self.user.is_superuser:
             return 'badge-plat-admin' if self.es_admin_aqui else 'badge-plat-super'
-        return f'badge-rol-{self.rol.jerarquia}'
+        return 'badge-plat-admin' if self.rol.oculto else 'badge-cargo'
 
     @property
     def cargo_adicional(self):
@@ -186,13 +211,17 @@ class Membresia(models.Model):
 
     @property
     def clase_cargo_adicional(self):
-        return f'badge-rol-{self.rol.jerarquia}'
+        return 'badge-cargo'
+
+    def clase_en(self, ambito):
+        """Color del Rol de la persona en el ámbito (`badge-rol-N`); solo dentro de un módulo."""
+        return f'badge-rol-{jerarquia_de(rol_en(self, ambito))}'
 
     @property
     def clase_avatar(self):
-        if self.user.is_superuser:
+        if self.user.is_superuser or self.rol.oculto:
             return f'{self.clase_color} tono-1'
-        return f'badge-rol-{self.rol.jerarquia} tono-{self.rol.tono}'
+        return f'badge-cargo tono-{self.rol.tono}'
 
     def clean(self):
         from django.core.exceptions import ValidationError
@@ -237,7 +266,7 @@ class DominioPermitido(models.Model):
         if self.rol_id and self.empresa_id:
             if self.rol.empresa_id != self.empresa_id:
                 errores['rol'] = 'El cargo pertenece a otra empresa.'
-            elif self.rol.rol_base == RolBase.COORDINADOR:
+            elif any(rol_cargo(self.rol, a) == str(RolBase.COORDINADOR) for a in AMBITOS):
                 errores['rol'] = 'El alta automática no puede asignar un cargo de Coordinador.'
         if errores:
             raise ValidationError(errores)
@@ -273,16 +302,28 @@ class AccesoModulo(models.Model):
     membresia = models.ForeignKey(Membresia, on_delete=models.CASCADE, related_name='accesos')
     modulo = models.CharField(max_length=3, choices=Modulo.choices)
     habilitado = models.BooleanField(default=True)
-    rol_override = models.ForeignKey(
-        RolEmpresa, null=True, blank=True, on_delete=models.PROTECT, related_name='+',
-        help_text='Vacío = el rol de la membresía.',
-    )
 
     class Meta:
         verbose_name = 'Acceso por módulo'
         verbose_name_plural = 'Accesos por módulo'
         constraints = [
             models.UniqueConstraint(fields=['membresia', 'modulo'], name='cuentas_acceso_modulo_unico'),
+        ]
+
+
+class AdminPermiso(models.Model):
+    """Diferencia respecto a lo que un administrador de sistema recibe por defecto (gestión de la empresa y lecturas
+    marcadas) para una capacidad en esa empresa. Solo la define el superusuario."""
+
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='permisos_admin')
+    capacidad = models.CharField(max_length=80)
+    habilitado = models.BooleanField()
+
+    class Meta:
+        verbose_name = 'Permiso de administrador'
+        verbose_name_plural = 'Permisos de administrador'
+        constraints = [
+            models.UniqueConstraint(fields=['empresa', 'capacidad'], name='cuentas_adminpermiso_unico'),
         ]
 
 

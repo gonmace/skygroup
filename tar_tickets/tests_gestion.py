@@ -305,10 +305,19 @@ class ListadosTests(BaseChat):
 
     def test_menu_de_tareas_muestra_solo_lo_permitido(self):
         nombres = lambda u: [i['nombre'] for i in (self.client.force_login(u) or self.client.get('/embol/tareas/')).context['menu_lateral']]
-        self.assertEqual(nombres(self.ejec1), ['Tablero', 'Mis tickets', 'Archivados'])
-        self.assertEqual(nombres(self.director),
-                         ['Resumen', 'Tablero', 'Mis tickets', 'Seguimiento', 'Archivados', 'Tipos de actividad'])
-        self.assertIn('Seguimiento', nombres(self.lector))
+        # «Tickets» reúne Míos · Seguimiento · Archivados como pestañas.
+        self.assertEqual(nombres(self.ejec1), ['Tablero', 'Tickets'])
+        self.assertEqual(nombres(self.director), ['Tablero', 'Tickets', 'Resumen', 'Tipos de actividad'])
+
+        def pestanas(u):
+            self.client.force_login(u)
+            return [p['nombre'] for p in self.client.get('/embol/tareas/mis-tickets/').context['pestanas']]
+
+        self.assertEqual(pestanas(self.ejec1), ['Míos', 'Archivados'])
+        self.assertEqual(pestanas(self.director), ['Míos', 'Seguimiento', 'Archivados'])
+        self.assertEqual(pestanas(self.lector), ['Míos', 'Seguimiento', 'Archivados'])
+        self.client.force_login(self.ejec1)
+        self.assertEqual(self.client.get('/embol/tareas/seguimiento/').status_code, 403)
 
 
 class EtiquetasTests(BaseChat):

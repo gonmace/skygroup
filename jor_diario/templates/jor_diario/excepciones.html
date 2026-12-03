@@ -2,7 +2,7 @@
 {% load interfaz %}
 {% block page_title %}Excepciones de jornada{% endblock %}
 {% block content_main %}
-{% encabezado titulo="Excepciones de jornada" descripcion="Jornadas marcadas desde un equipo distinto al habitual (o, en las antiguas, fuera de la sede). Las horas solo cuentan en asistencia, estadísticas y certificado cuando se aprueban." %}{% endencabezado %}
+{% encabezado titulo="Excepciones de jornada" descripcion="Jornadas marcadas desde un equipo distinto al habitual (o, en las antiguas, fuera de la sede). Las horas solo cuentan en asistencia, estadísticas y certificado cuando se aprueban." pestanas=pestanas %}{% endencabezado %}
 <h2 class="mb-2 font-semibold">Pendientes <span class="badge badge-warning badge-sm align-middle">{{ pendientes|length }}</span></h2>
 <div class="table-card mb-6 overflow-auto">
   <table class="table tabla-fija">

@@ -23,8 +23,9 @@ from django.views.decorators.http import require_POST
 from archivos.models import TareaMigracionMedia
 from archivos.services import estado_almacenamiento
 from archivos.storage import s3_activo
+from cuentas import participacion
 from cuentas import capacidades
-from cuentas.capacidades import requiere_capacidad
+from cuentas.capacidades import requiere_capacidad, tiene_capacidad
 from cuentas import correos
 from cuentas.models import (CorreoBloqueado, CorreoConfig, CredencialesEmpresa, DominioPermitido, Membresia, NextcloudConfig, RolEmpresa,
                             User)
@@ -200,8 +201,12 @@ def administrador_editar(request, pk=None):
 def administrador_reinvitar(request, pk):
     """Reenvía el correo para elegir contraseña a un administrador que aún no se registró."""
     usuario = get_object_or_404(User, pk=pk, is_deleted=False)
-    empresa = usuario.empresas_administradas.filter(pk=request.empresa.pk).first() or usuario.empresas_administradas.first() or request.empresa
-    if usuario.has_usable_password():
+    activa = getattr(request, 'empresa', None)     # la URL de Plataforma no lleva empresa
+    empresa = ((activa and usuario.empresas_administradas.filter(pk=activa.pk).first())
+               or usuario.empresas_administradas.first() or activa)
+    if empresa is None:
+        messages.error(request, f'{usuario.email} no administra ninguna empresa.')
+    elif usuario.has_usable_password():
         messages.warning(request, f'{usuario.email} ya tiene contraseña.')
     elif not usuario.is_active:
         messages.error(request, 'La cuenta está bloqueada.')
@@ -385,7 +390,7 @@ COLUMNAS_MIEMBROS = [
 @empresa_requerida
 @requiere_capacidad('cuentas.usuarios.manage')
 def miembros(request):
-    lista = (Membresia.objects.filter(empresa=request.empresa, user__is_deleted=False)
+    lista = (Membresia.objects.filter(empresa=request.empresa, user__is_deleted=False, rol__oculto=False)
              .select_related('user', 'rol', 'contratista', 'sede', 'perfil_jor')
              .prefetch_related('user__empresas_administradas'))
     orden = request.GET.get('orden', '')
@@ -427,7 +432,7 @@ def miembros(request):
     # Administradores de ESTA empresa que no son miembros. Un superusuario sin cargo ni asignación como administrador
     # no se lista: no recibe mensajes ni tareas de la empresa.
     administradores = (User.objects.filter(is_deleted=False, empresas_administradas=empresa)
-                       .exclude(membresias__empresa=empresa).distinct().order_by('-is_superuser', 'email'))
+                       .exclude(pk__in=Membresia.objects.filter(empresa=empresa, rol__oculto=False).values('user_id')).distinct().order_by('-is_superuser', 'email'))
     administradores = list(administradores)
     ids_admin = set(User.objects.filter(empresas_administradas=empresa).values_list('pk', flat=True))
     for u in administradores:
@@ -482,7 +487,7 @@ def miembro_nuevo(request):
         if creado:
             user.set_password(clave) if clave else user.set_unusable_password()
             user.save(update_fields=['password'])
-        if Membresia.objects.filter(user=user, empresa=request.empresa).exists():
+        if Membresia.objects.filter(user=user, empresa=request.empresa, rol__oculto=False).exists():
             messages.warning(request, f'{user.email} ya pertenece a la empresa.')
             return redirect(_destino(request, 'panel:miembros'))
         membresia = agregar_miembro(user, request.empresa, d['rol'], d['contratista'], d['sede'])
@@ -520,6 +525,8 @@ def miembro_editar(request, pk):
     if request.method == 'POST' and form.is_valid():
         if not _puede_desactivar(request, membresia) and not form.cleaned_data['activa']:
             messages.error(request, 'No puedes desactivarte a ti mismo.')
+        elif not participacion.puede_cambiar_rol(request.user, membresia) and form.cleaned_data['rol'] != membresia.rol:
+            messages.error(request, participacion.SOLO_SUPERUSUARIO_ROL_ADMIN)
         elif not form.cleaned_data['rol']:
             # Cargo vacío (solo superusuario, ver el formulario): pasa a administrador de sistema y deja de ser miembro.
             persona = membresia.user
@@ -573,8 +580,11 @@ def miembro_rapido(request, pk):
                 messages.success(request, f'{membresia.user.email} ahora es administrador de {empresa}.')
             except ProtectedError:
                 messages.error(request, 'No se pudo convertir en administrador: la membresía tiene registros asociados.')
+    elif 'rol' in request.POST and not participacion.puede_cambiar_rol(request.user, membresia):
+        messages.error(request, participacion.SOLO_SUPERUSUARIO_ROL_ADMIN)
     elif 'rol' in request.POST:
-        rol = empresa.roles.filter(activo=True, pk=request.POST['rol'] or 0).first()
+        pk_rol = request.POST['rol']
+        rol = empresa.roles.filter(activo=True, pk=pk_rol).first() if pk_rol.isdigit() else None
         if rol is None:
             messages.error(request, 'Cargo no válido.')
         else:
@@ -803,10 +813,9 @@ def nextcloud_probar(request):
 
 @empresa_requerida
 @requiere_capacidad('cuentas.roles.manage')
-def roles(request):
+def cargos(request):
     lista = request.empresa.roles.all().prefetch_related('membresias')
-    from .permisos import pestanas_permisos
-    return render(request, 'panel/roles.html', {'lista': lista, 'pestanas': pestanas_permisos(request, 'general', 'principal')})
+    return render(request, 'panel/cargos.html', {'lista': lista})
 
 
 @empresa_requerida
@@ -817,7 +826,7 @@ def rol_editar(request, pk=None):
     if request.method == 'POST' and form.is_valid():
         rol = form.save()
         messages.success(request, f'Cargo «{rol.nombre}» guardado.')
-        return redirect('panel:roles')
+        return redirect('panel:cargos')
     return render(request, 'panel/rol_form.html', {'form': form, 'obj': rol})
 
 
@@ -850,7 +859,7 @@ def rol_eliminar(request, pk):
             rol.delete()
         extra = f' {n_miembros} miembro{"s" if n_miembros != 1 else ""} pasaron a «{destino.nombre}».' if n_miembros else ''
         messages.success(request, f'Cargo «{nombre}» eliminado.{extra}')
-        return redirect('panel:roles')
+        return redirect('panel:cargos')
     return render(request, 'panel/rol_eliminar.html', {
         'obj': rol, 'n_miembros': n_miembros, 'en_uso': en_uso, 'destinos': destinos})
 
@@ -864,7 +873,6 @@ def rol_matriz(request, pk):
 
 # ── Contratistas (organizaciones dentro de la empresa) ────────────────────────
 
-@empresa_requerida
 def pestanas_eliminados(request, eliminados, nombre='Activos'):
     """Pestañas «Activos / Eliminados» (solo el superusuario ve las eliminadas: `eliminados` es None para el resto).
     Devuelve (viendo_eliminados, pestanas). La lista de siempre y la papelera son dos pestañas de la misma pantalla."""
@@ -875,15 +883,20 @@ def pestanas_eliminados(request, eliminados, nombre='Activos'):
                  {'nombre': f'Eliminados ({eliminados.count()})', 'url': f'{request.path}?ver=eliminados', 'activa': ver}]
 
 
-@requiere_capacidad('empresas.contratistas.manage')
+@empresa_requerida
+@requiere_capacidad('empresas.contratistas.view')
 def contratistas(request):
     lista = (Contratista.objects.filter(empresa=request.empresa, is_deleted=False)
              .annotate(num_miembros=Count('membresias', filter=Q(membresias__activa=True))))
+    puede_editar = tiene_capacidad(request.user, 'empresas.contratistas.manage', request.empresa)
+    propia = capacidades.membresia_activa(request.user, request.empresa)
+    if not puede_editar and propia and propia.contratista_id:     # personal de un contratista: solo ve el suyo
+        lista = lista.filter(pk=propia.contratista_id)
     eliminados = None
     if request.user.is_superuser:  # papelera: solo la ve el superusuario
         eliminados = Contratista.objects.filter(empresa=request.empresa, is_deleted=True).order_by('-actualizado')
     ver_elim, pestanas = pestanas_eliminados(request, eliminados)
-    return render(request, 'panel/contratistas.html', {'lista': lista, 'eliminados': eliminados, 'ver_elim': ver_elim, 'pestanas': pestanas})
+    return render(request, 'panel/contratistas.html', {'lista': lista, 'puede_editar': puede_editar, 'eliminados': eliminados, 'ver_elim': ver_elim, 'pestanas': pestanas})
 
 
 @empresa_requerida
@@ -968,14 +981,15 @@ def contratista_restaurar(request, pk):
 # ── Sedes (opcionales; cada miembro puede tener una) ──────────────────────────
 
 @empresa_requerida
-@requiere_capacidad('cuentas.usuarios.manage')
+@requiere_capacidad('empresas.sedes.view')
 def sedes(request):
     lista = request.empresa.sedes.annotate(num_miembros=Count('membresias', filter=Q(membresias__activa=True)))
-    return render(request, 'panel/sedes.html', {'lista': lista})
+    return render(request, 'panel/sedes.html', {
+        'lista': lista, 'puede_editar': tiene_capacidad(request.user, 'empresas.sedes.manage', request.empresa)})
 
 
 @empresa_requerida
-@requiere_capacidad('cuentas.usuarios.manage')
+@requiere_capacidad('empresas.sedes.manage')
 def sede_editar(request, pk=None):
     obj = get_object_or_404(Sede, pk=pk, empresa=request.empresa) if pk else None
     form = SedeForm(request.POST or None, instance=obj, empresa=request.empresa)
@@ -987,7 +1001,7 @@ def sede_editar(request, pk=None):
 
 
 @empresa_requerida
-@requiere_capacidad('cuentas.usuarios.manage')
+@requiere_capacidad('empresas.sedes.manage')
 @require_POST
 def sede_eliminar(request, pk):
     obj = get_object_or_404(Sede, pk=pk, empresa=request.empresa)
@@ -1000,7 +1014,7 @@ def sede_eliminar(request, pk):
 
 
 @empresa_requerida
-@requiere_capacidad('cuentas.usuarios.manage')
+@requiere_capacidad('empresas.sedes.manage')
 @require_POST
 def sede_alternar(request, pk):
     obj = get_object_or_404(Sede, pk=pk, empresa=request.empresa)

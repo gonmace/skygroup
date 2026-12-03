@@ -254,9 +254,7 @@ class Command(BaseCommand):
             for off in range(len(mems) * len(modulos)):
                 m, mod = mems[(i + off) % len(mems)], modulos[((i + off) // len(mems) + i) % len(modulos)]
                 if not AccesoModulo.objects.filter(membresia=m, modulo=mod).exists():
-                    otros = [r for r in roles if r.empresa_id == m.empresa_id]
-                    self.create(AccesoModulo, membresia=m, modulo=mod, habilitado=rng.random() < .8,
-                                rol_override=rng.choice(otros) if rng.random() < .4 else None)
+                    self.create(AccesoModulo, membresia=m, modulo=mod, habilitado=rng.random() < .8)
                     break
 
     # ── Registros ────────────────────────────────────────────────────────────

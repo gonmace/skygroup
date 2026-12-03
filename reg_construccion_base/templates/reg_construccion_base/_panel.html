@@ -9,7 +9,7 @@
   <div class="card bg-base-100"><div class="card-body gap-1 p-4">
     <div class="flex items-center gap-2 text-xs text-base-content/60">{% include "components/icon.html" with name="calendar" cls="size-4" %} Visitas esta semana</div>
     <p class="text-3xl font-semibold tabular-nums">{{ kpis.visitas_semana }}</p>
-    <p class="text-xs text-base-content/60">{{ kpis.visitas_total }} en total · {{ kpis.proyectos }} {{ termino_proyectos|lower }} · {{ kpis.borradores }} en borrador</p>
+    <p class="text-xs text-base-content/60">{{ kpis.visitas_total }} en total · {{ kpis.proyectos }} {% if kpis.proyectos == 1 %}{{ termino_proyecto|lower }}{% else %}{{ termino_proyectos|lower }}{% endif %} · {{ kpis.borradores }} en borrador</p>
   </div></div>
   <div class="card bg-base-100"><div class="card-body gap-1 p-4">
     <div class="flex items-center gap-2 text-xs text-base-content/60">{% include "components/icon.html" with name="eye" cls="size-4" %} Hallazgos abiertos</div>

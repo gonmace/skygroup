@@ -45,19 +45,20 @@ y rellenan `page_title` y `content_main`. El menú viene de panel.menu (context 
     </div>
     {% endif %}
 
-    <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-1" aria-label="{{ app_activa.nombre|default:'Principal' }}">
+    <nav class="flex flex-1 flex-col overflow-y-auto px-3 pb-4 space-y-1" aria-label="{{ app_activa.nombre|default:'Principal' }}">
       {% for item in menu_lateral %}
-        {% ifchanged item.grupo item.seccion %}{% if item.grupo == "superusuario" %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">Administración</div>{% elif item.seccion %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">{{ item.seccion }}</div>{% elif not forloop.first %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10"></div>{% endif %}{% endifchanged %}
+        {% ifchanged item.grupo item.seccion %}{% if item.grupo == "pie" %}<div role="separator" class="!mt-auto mb-1 border-t border-base-content/10 pt-1"></div>{% elif item.grupo == "superusuario" %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">Administración</div>{% elif item.seccion %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">{{ item.seccion }}</div>{% elif not forloop.first %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10"></div>{% endif %}{% endifchanged %}
         <a href="{{ item.url }}" {% if item.activo %}aria-current="page"{% endif %}
-           {% if item.nivel %}title="{% if item.nivel == 'superusuario' %}Solo superusuario{% elif item.nivel == 'administrador' %}Solo administradores{% else %}Solo coordinadores{% endif %}"{% endif %}
-           class="flex min-h-9 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors{% if item.nivel == 'superusuario' %} nav-nivel badge-plat-super{% elif item.nivel == 'administrador' %} nav-nivel badge-plat-admin{% elif item.nivel == 'coordinador' %} nav-nivel badge-rol-0{% endif %} {% if item.activo %}nav-activo font-medium{% else %}text-base-content/70 hover:bg-base-content/5 hover:text-base-content{% endif %}">
+           class="flex min-h-9 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors {% if item.activo %}nav-activo font-medium{% else %}text-base-content/70 hover:bg-base-content/5 hover:text-base-content{% endif %}">
           {% include "components/icon.html" with name=item.icono %}
           <span>{{ item.nombre }}</span>
+          {% if item.marcas %}<span class="ml-auto flex shrink-0 gap-1">{% for q in item.marcas %}<span class="punto-acceso punto-{{ q.clave }}" title="Accede: {{ q.nombre }}"></span><span class="sr-only">Accede: {{ q.nombre }}.</span>{% endfor %}</span>{% endif %}
         </a>
       {% empty %}
         <p class="px-3 py-2 text-sm text-base-content/70">Sin opciones todavía.</p>
       {% endfor %}
     </nav>
+    {% if ver_accesos %}{% include "components/leyenda_roles.html" %}{% endif %}
     {% if logo_proveedor_url %}
     <div class="flex items-center gap-2 border-t border-base-content/10 px-4 py-3 text-xs text-base-content/50">
       <span>Powered by</span><img src="{{ logo_proveedor_url }}" alt="{{ nombre_proveedor|default:'Proveedor' }}" class="max-h-6 w-auto rounded bg-white px-1">
@@ -140,10 +141,10 @@ y rellenan `page_title` y `content_main`. El menú viene de panel.menu (context 
           <span data-tema-icono="moon" class="hidden dark:inline">{% include "components/icon.html" with name="sun" %}</span>
         </button>
         <details class="dropdown dropdown-end">
-          <summary class="btn btn-ghost btn-sm h-auto max-w-28 py-1 sm:max-w-56"><span class="flex min-w-0 flex-col items-start leading-tight"><span class="max-w-full truncate">{{ request.user.get_short_name|default:request.user.email }}</span>{% if mi_cargo %}<span class="badge badge-xs badge-outline badge-rol-{{ mi_cargo.jerarquia }} max-w-full" title="Cargo"><span class="truncate">{{ mi_cargo.nombre }}</span></span>{% elif papel_plataforma %}<span class="badge badge-xs badge-outline badge-plat-{{ papel_plataforma }}">{% if papel_plataforma == 'super' %}Superusuario{% else %}Administrador{% endif %}</span>{% endif %}</span></summary>
+          <summary class="btn btn-ghost btn-sm h-auto max-w-28 py-1 sm:max-w-56"><span class="flex min-w-0 flex-col items-start leading-tight"><span class="max-w-full truncate">{{ request.user.get_short_name|default:request.user.email }}</span>{% if mi_cargo %}<span class="badge badge-xs badge-outline {{ mi_cargo_clase }} max-w-full" title="Cargo"><span class="truncate">{{ mi_cargo.nombre }}</span></span>{% elif papel_plataforma %}<span class="badge badge-xs badge-outline badge-plat-{{ papel_plataforma }}">{% if papel_plataforma == 'super' %}Superusuario{% else %}Administrador{% endif %}</span>{% endif %}</span></summary>
           <ul class="menu dropdown-content z-10 bg-base-100 shadow-xl border border-base-content/10 mt-2 w-56 rounded-2xl p-2 max-sm:fixed max-sm:inset-x-2 max-sm:top-14 max-sm:mt-1 max-sm:w-auto">
             <li class="menu-title">{{ request.user.email }}</li>
-            {% if mi_cargo %}<li class="pointer-events-none -mt-1 px-3 pb-1"><span class="badge badge-sm badge-outline badge-rol-{{ mi_cargo.jerarquia }}" title="Cargo">{{ mi_cargo.nombre }}</span></li>
+            {% if mi_cargo %}<li class="pointer-events-none -mt-1 px-3 pb-1"><span class="badge badge-sm badge-outline {{ mi_cargo_clase }}" title="Cargo">{{ mi_cargo.nombre }}</span></li>
             {% elif papel_plataforma %}<li class="pointer-events-none -mt-1 px-3 pb-1"><span class="badge badge-sm badge-outline badge-plat-{{ papel_plataforma }}">{% if papel_plataforma == 'super' %}Superusuario{% else %}Administrador{% endif %}</span></li>{% endif %}
             {% if request.user.is_superuser %}<li><a href="{% url 'panel:empresas' %}">Plataforma</a></li>{% endif %}
             {% if nc_disponible %}<li>

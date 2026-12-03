@@ -161,6 +161,16 @@ class AccionesTests(TxtssBase):
     def url(self, accion):
         return f'/tekon/registros/txtss/{self.r.pk}/{accion}/'
 
+    def test_si_el_responsable_deja_la_empresa_el_registro_sigue_operable(self):
+        self.r.user.membresias.update(activa=False)
+        self.login(self.pmo)
+        self.assertEqual(self.client.post(self.url('concluir')).status_code, 302)
+        self.r.refresh_from_db()
+        self.assertTrue(self.r.concluido)
+        self.assertEqual(self.client.post(self.url('copiar')).status_code, 302)
+        copia = RegTxtss.objects.exclude(pk=self.r.pk).get()
+        self.assertEqual(copia.user, self.pmo)        # la copia queda a cargo de quien la crea
+
     def test_detalle_respeta_el_alcance(self):
         self.login(self.ito1)
         self.assertEqual(self.client.get(f'/tekon/registros/txtss/{self.r.pk}/').status_code, 200)
@@ -294,12 +304,17 @@ class AccionesTests(TxtssBase):
         self.r.soft_delete()
         ajeno = RegTxtss.objects.create(empresa=self.b, proyecto=self.pb, user=self.pmo_b)
         ajeno.soft_delete()
-        html = self.lista(raiz)
+        self.assertIn('?ver=borrados', self.lista(raiz))            # la papelera es una pestaña de la lista
+        html = self.lista(raiz, '?ver=borrados')
         self.assertIn('<h2 class="mb-1 text-lg font-semibold">Borrados</h2>', html)
         self.assertIn(f'/tekon/registros/txtss/{self.r.pk}/restaurar/', html)
         self.assertNotIn(f'/{ajeno.pk}/restaurar/', html)
         for u in (self.pmo, self.dir1, self.ito1):
-            self.assertNotIn('Borrados</h2>', self.lista(u))
+            for extra in ('', '?ver=borrados'):
+                html = self.lista(u, extra)
+                self.assertNotIn('Borrados</h2>', html)
+                self.assertNotIn('Borrados (', html)                # tampoco la pestaña
+                self.assertNotIn('/restaurar/', html)
 
     def test_restaurar_solo_el_superusuario(self):
         self.r.soft_delete()

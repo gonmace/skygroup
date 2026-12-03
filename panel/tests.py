@@ -5,7 +5,9 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from archivos.models import MediaStorageConfig, TareaMigracionMedia
+from cuentas.test_utils import permitir_gestion
 from cuentas import capacidades
+from cuentas.capacidades import tiene_capacidad
 from cuentas.models import Membresia, RolEmpresa, RolPermiso, User
 from cuentas.roles import RolBase
 from cuentas.services import agregar_miembro, crear_empresa, rol_por_base
@@ -35,6 +37,8 @@ class PanelTests(TestCase):
         cls.m_miembro = agregar_miembro(cls.miembro, cls.a, rol_por_base(cls.a, RolBase.MIEMBRO))
         cls.pmo_b = User.objects.create_user('pmob@example.com', 'x')
         cls.m_pmo_b = agregar_miembro(cls.pmo_b, cls.b, rol_por_base(cls.b, RolBase.COORDINADOR))
+        permitir_gestion(cls.a)
+        permitir_gestion(cls.b)
         cls.root = User.objects.create_superuser('root@example.com', 'x')
 
     def setUp(self):
@@ -106,13 +110,16 @@ class PanelTests(TestCase):
         self.client.force_login(self.pmo)
         rol = rol_por_base(self.a, RolBase.MIEMBRO)
         for url in ('/tekon/', '/tekon/config/marca/', '/tekon/config/miembros/', '/tekon/config/miembros/nuevo/',
-                    f'/tekon/config/miembros/{self.m_miembro.pk}/', '/tekon/config/roles/', '/tekon/config/roles/nuevo/',
-                    f'/tekon/config/roles/{rol.pk}/', f'/tekon/config/roles/{rol.pk}/permisos/'):
+                    f'/tekon/config/miembros/{self.m_miembro.pk}/', '/tekon/config/cargos/', '/tekon/config/cargos/nuevo/',
+                    f'/tekon/config/cargos/{rol.pk}/', '/tekon/config/permisos/'):
             self.assertEqual(self.client.get(url).status_code, 200, url)
+        # La URL de siempre de los permisos de un cargo lleva a la matriz general.
+        self.assertRedirects(self.client.get(f'/tekon/config/cargos/{rol.pk}/permisos/'), '/tekon/config/permisos/',
+                             fetch_redirect_response=False)
 
     def test_miembro_sin_capacidad_recibe_403(self):
         self.client.force_login(self.miembro)
-        for url in ('/tekon/config/marca/', '/tekon/config/miembros/', '/tekon/config/roles/'):
+        for url in ('/tekon/config/marca/', '/tekon/config/miembros/', '/tekon/config/cargos/'):
             self.assertEqual(self.client.get(url).status_code, 403, url)
 
     def test_campos_de_proyecto_los_define_solo_el_superusuario(self):
@@ -148,10 +155,18 @@ class PanelTests(TestCase):
         # Con el prefijo de su propia empresa, un pk ajeno no existe.
         self.assertEqual(self.client.get(f'/tekon/config/miembros/{self.m_pmo_b.pk}/').status_code, 404)
         rol_b = rol_por_base(self.b, RolBase.MIEMBRO)
-        self.assertEqual(self.client.get(f'/tekon/config/roles/{rol_b.pk}/permisos/').status_code, 404)
-        self.assertEqual(self.client.post(f'/tekon/config/roles/{rol_b.pk}/', {'nombre': 'X', 'orden': 0}).status_code, 404)
+        # La URL por cargo ya no lee el pk: redirige a la matriz de la propia empresa.
+        self.assertRedirects(self.client.get(f'/tekon/config/cargos/{rol_b.pk}/permisos/'), '/tekon/config/permisos/',
+                             fetch_redirect_response=False)
+        self.assertNotContains(self.client.get('/tekon/config/permisos/'), f'name="rol_{rol_b.pk}"')
+        self.assertEqual(self.client.post(f'/tekon/config/cargos/{rol_b.pk}/', {'nombre': 'X', 'orden': 0}).status_code, 404)
         # Y no entra a la configuración de la otra empresa.
         self.assertEqual(self.client.get('/embol/config/miembros/').status_code, 403)
+        # La matriz propia ignora un cargo ajeno que se cuele en el envío.
+        antes = (rol_b.roles_modulo, list(RolPermiso.objects.filter(rol_empresa=rol_b).values_list('capacidad', 'habilitado')))
+        self.client.post('/tekon/config/permisos/', {'cap': [f'{rol_b.pk}:cuentas.roles.manage'], f'rol_{rol_b.pk}': 'COORDINADOR'})
+        rol_b.refresh_from_db()
+        self.assertEqual((rol_b.roles_modulo, list(RolPermiso.objects.filter(rol_empresa=rol_b).values_list('capacidad', 'habilitado'))), antes)
 
     def test_config_de_empresa_no_existe_sin_prefijo(self):
         self.client.force_login(self.root)
@@ -175,16 +190,16 @@ class PanelTests(TestCase):
         self.assertFalse(next(a for a in m['apps'] if a['codigo'] == 'jor')['disponible'])  # aún sin pantallas
         self.assertEqual(m['app_activa']['codigo'], 'inicio')
         self.assertEqual([i['nombre'] for i in m['items']],
-                         ['Módulos', 'Sitios', 'Contratistas', 'Usuarios', 'Sedes', 'Alta por dominio', 'Cargos y permisos', 'Marca'])
+                         ['Inicio', 'Sitios', 'Contratistas', 'Sedes', 'Usuarios', 'Cargos', 'Permisos', 'Alta por dominio', 'Marca'])
 
     def test_inicio_reune_la_informacion_de_la_empresa(self):
         m = self._menu(self.pmo, '/tekon/config/miembros/', self.a)
         self.assertEqual(m['app_activa']['codigo'], 'inicio')
         self.assertEqual([i['nombre'] for i in m['items']],
-                         ['Módulos', 'Sitios', 'Contratistas', 'Usuarios', 'Sedes', 'Alta por dominio', 'Cargos y permisos', 'Marca'])
-        # Un Miembro no administra nada: solo ve Inicio y los proyectos.
+                         ['Inicio', 'Sitios', 'Contratistas', 'Sedes', 'Usuarios', 'Cargos', 'Permisos', 'Alta por dominio', 'Marca'])
+        # Un Miembro no administra nada: solo ve Inicio y lo que ve todo Rol (proyectos, contratistas y sedes).
         m = self._menu(self.miembro, '/tekon/', self.a)
-        self.assertEqual([i['nombre'] for i in m['items']], ['Módulos', 'Sitios'])
+        self.assertEqual([i['nombre'] for i in m['items']], ['Inicio', 'Sitios', 'Contratistas', 'Sedes'])
 
     def test_plataforma_solo_para_el_superusuario_y_fuera_de_las_empresas(self):
         root = User.objects.create_superuser('root@x.cl', 'x')
@@ -216,12 +231,17 @@ class PanelTests(TestCase):
         self.vaciar_modulo('jor')
         menu.registrar_item('jor', 'Inicio', 'home', 'clock', orden=10)
         menu.registrar_item('jor', 'Informe', 'panel:miembros', 'chart', orden=20, seccion='Informes')
-        menu.registrar_item('jor', 'Ajustes', 'panel:roles', 'settings', orden=30, seccion='Ajustes',
+        menu.registrar_item('jor', 'Resumen', 'panel:marca', 'chart', orden=21, seccion='Informes')
+        menu.registrar_item('jor', 'Sola', 'panel:sedes', 'chart', orden=25, seccion='Con una entrada')
+        menu.registrar_item('jor', 'Ajustes', 'panel:cargos', 'settings', orden=30, seccion='Ajustes',
                             capacidad=('cuentas.roles.manage', 'cuentas.usuarios.manage'),
                             activo_en=('jor_actividades:categorias',))
+        menu.registrar_item('jor', 'Otros ajustes', 'panel:acceso', 'settings', orden=31, seccion='Ajustes')
         m = self._menu(self.pmo, '/tekon/jornadas/', self.a)
+        # Una sección con una sola entrada pierde su título.
         self.assertEqual([(i['nombre'], i['seccion']) for i in m['items']],
-                         [('Inicio', ''), ('Informe', 'Informes'), ('Ajustes', 'Ajustes')])
+                         [('Inicio', ''), ('Informe', 'Informes'), ('Resumen', 'Informes'), ('Sola', ''),
+                          ('Ajustes', 'Ajustes'), ('Otros ajustes', 'Ajustes')])
         # El Miembro no tiene ninguna de las dos capacidades alternativas: la entrada no aparece.
         mm = self._menu(self.miembro, '/tekon/jornadas/', self.a)
         self.assertNotIn('Ajustes', [i['nombre'] for i in mm['items']])
@@ -254,7 +274,7 @@ class PanelTests(TestCase):
         self.client.force_login(self.root)
         self.assertIn('No habilitado para Tekon', self.client.get('/tekon/').content.decode())
         self.client.force_login(self.pmo)
-        for seccion in ('Contratistas', 'Roles', 'Usuarios'):   # la información de la empresa
+        for seccion in ('Contratistas', 'Cargos', 'Usuarios'):   # la información de la empresa
             self.assertIn(seccion, html)
         self.assertNotIn('Plataforma', html)
         self.assertNotIn('Administración', html)
@@ -439,14 +459,15 @@ class PanelTests(TestCase):
         self.client.force_login(self.pmo)
         self.a.modulos = ['tar', 'jor', 'tst']   # la matriz solo guarda las capacidades de módulos activos
         self.a.save()
-        r = self.client.post('/tekon/config/roles/nuevo/', {
+        r = self.client.post('/tekon/config/cargos/nuevo/', {
             'nombre': 'ITO', 'rol_base': RolBase.MIEMBRO, 'orden': 5, 'activo': 'on',
         })
         ito = RolEmpresa.objects.get(empresa=self.a, nombre='ITO')
-        self.assertRedirects(r, f'/tekon/config/roles/{ito.pk}/permisos/', fetch_redirect_response=False)
-        # Se desmarca una capacidad que el rol base sí tiene → queda UNA diferencia en BD.
-        marcadas = [c for c in capacidades._conjunto_rol(ito) if c != 'tst.crear']
-        self.client.post(f'/tekon/config/roles/{ito.pk}/permisos/', {'cap': marcadas})
+        self.assertRedirects(r, '/tekon/config/cargos/', fetch_redirect_response=False)
+        # En la matriz general se desmarca una capacidad que el Rol del cargo sí tiene → queda UNA diferencia en BD.
+        marcadas = [f'{rol.pk}:{c}' for rol in self.a.roles.filter(activo=True) for c in capacidades._conjunto_rol(rol)
+                    if (rol.pk, c) != (ito.pk, 'tst.crear')]
+        self.client.post('/tekon/config/permisos/', {'cap': marcadas})
         self.assertEqual(
             list(RolPermiso.objects.filter(rol_empresa=ito).values_list('capacidad', 'habilitado')),
             [('tst.crear', False)],
@@ -460,19 +481,19 @@ class PanelTests(TestCase):
         rol = rol_por_base(self.a, RolBase.MIEMBRO)
         RolPermiso.objects.create(rol_empresa=rol, capacidad='tst.crear', habilitado=False)
         # 'tst' no está en los módulos de la empresa: no aparece en la matriz y su excepción debe sobrevivir.
-        self.client.post(f'/tekon/config/roles/{rol.pk}/permisos/', {'cap': ['proyectos.view']})
+        self.client.post('/tekon/config/permisos/', {'cap': [f'{rol.pk}:proyectos.view']})
         self.assertTrue(RolPermiso.objects.filter(rol_empresa=rol, capacidad='tst.crear', habilitado=False).exists())
 
     def test_nombre_de_rol_duplicado_rechazado(self):
         self.client.force_login(self.pmo)
-        r = self.client.post('/tekon/config/roles/nuevo/', {'nombre': 'coordinador', 'rol_base': RolBase.COORDINADOR, 'orden': 0, 'activo': 'on'})
+        r = self.client.post('/tekon/config/cargos/nuevo/', {'nombre': 'coordinador', 'rol_base': RolBase.COORDINADOR, 'orden': 0, 'activo': 'on'})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.a.roles.filter(nombre__iexact='coordinador').count(), 1)
 
     def test_rol_base_no_se_cambia_al_editar(self):
         self.client.force_login(self.pmo)
         rol = rol_por_base(self.a, RolBase.MIEMBRO)
-        self.client.post(f'/tekon/config/roles/{rol.pk}/', {'nombre': 'Equipo', 'rol_base': RolBase.COORDINADOR, 'orden': 1, 'activo': 'on'})
+        self.client.post(f'/tekon/config/cargos/{rol.pk}/', {'nombre': 'Equipo', 'rol_base': RolBase.COORDINADOR, 'orden': 1, 'activo': 'on'})
         rol.refresh_from_db()
         self.assertEqual((rol.nombre, rol.rol_base), ('Equipo', RolBase.MIEMBRO))
 
@@ -509,7 +530,7 @@ class PanelTests(TestCase):
         u = User.objects.create_user('v@example.com', 'x')
         m = agregar_miembro(u, self.a, viejo)
         self.client.force_login(self.pmo)
-        url = f'/tekon/config/roles/{viejo.pk}/eliminar/'
+        url = f'/tekon/config/cargos/{viejo.pk}/eliminar/'
         self.assertEqual(self.client.get(url).status_code, 200)
         self.client.post(url)   # sin destino: no borra
         self.assertTrue(RolEmpresa.objects.filter(pk=viejo.pk).exists())
@@ -536,7 +557,7 @@ class PanelTests(TestCase):
         self.assertEqual(list(adm.empresas_administradas.all()), [self.a])
         self.client.force_login(adm)
         self.assertEqual(self.client.get('/tekon/config/miembros/').status_code, 200)
-        self.assertEqual(self.client.get('/tekon/config/roles/').status_code, 200)
+        self.assertEqual(self.client.get('/tekon/config/cargos/').status_code, 200)
         self.assertEqual(self.client.get('/embol/config/miembros/').status_code, 403)
         self.assertEqual(self.client.get('/panel/administradores/').status_code, 403)
         adm = User.objects.get(pk=adm.pk)   # sin la memoización de request
@@ -587,6 +608,7 @@ class ContratistasTests(TestCase):
         cls.b = crear_empresa(nombre='Embol', slug='embol')
         cls.pmo = User.objects.create_user('pmo@example.com', 'x')
         agregar_miembro(cls.pmo, cls.a, rol_por_base(cls.a, RolBase.COORDINADOR))
+        permitir_gestion(cls.a)
         cls.miembro = User.objects.create_user('miembro@example.com', 'x')
         agregar_miembro(cls.miembro, cls.a, rol_por_base(cls.a, RolBase.MIEMBRO))
         cls.ca = Contratista.objects.create(empresa=cls.a, nombre='Redes SA', codigo='red')
@@ -626,10 +648,27 @@ class ContratistasTests(TestCase):
         self.cb.refresh_from_db()
         self.assertFalse(self.cb.is_deleted)
 
-    def test_solo_quien_administra_accede(self):
+    def test_todo_rol_ve_la_lista_pero_solo_quien_administra_la_cambia(self):
         self.client.force_login(self.miembro)
-        self.assertEqual(self.client.get('/tekon/config/contratistas/').status_code, 403)
+        r = self.client.get('/tekon/config/contratistas/')
+        self.assertContains(r, 'Redes SA')
+        self.assertNotContains(r, 'Otra SA')
+        self.assertFalse(r.context['puede_editar'])
+        for url in ('/tekon/config/contratistas/nuevo/', f'/tekon/config/contratistas/{self.ca.pk}/'):
+            self.assertNotContains(r, f'href="{url}"')
+            self.assertEqual(self.client.get(url).status_code, 403, url)
         self.assertEqual(self.client.post('/tekon/config/contratistas/nuevo/', {'nombre': 'x', 'codigo': 'x'}).status_code, 403)
+        for accion in ('eliminar', 'alternar', 'restaurar'):
+            self.assertEqual(self.client.post(f'/tekon/config/contratistas/{self.ca.pk}/{accion}/').status_code, 403, accion)
+        self.assertEqual(list(Contratista.objects.filter(empresa=self.a).values_list('nombre', 'activo', 'is_deleted')),
+                         [('Redes SA', True, False)])
+
+    def test_quien_pertenece_a_un_contratista_solo_ve_el_suyo(self):
+        Contratista.objects.create(empresa=self.a, nombre='Torres SA', codigo='tor')
+        Membresia.objects.filter(user=self.miembro, empresa=self.a).update(contratista=self.ca)
+        self.client.force_login(self.miembro)
+        r = self.client.get('/tekon/config/contratistas/')
+        self.assertEqual([c.nombre for c in r.context['lista']], ['Redes SA'])
 
     def test_asignar_contratista_a_un_miembro(self):
         rol = rol_por_base(self.a, RolBase.MIEMBRO)
@@ -690,7 +729,17 @@ class PapeleraContratistasTests(TestCase):
     def test_superusuario_ve_eliminados_y_restaura(self):
         self.client.force_login(self.su)
         r = self.client.get('/acme/config/contratistas/')
-        self.assertContains(r, 'Borrado SA')
+        self.assertContains(r, '?ver=eliminados')                   # la papelera es una pestaña de la lista
+        self.assertNotContains(r, 'Borrado SA')
+        self.assertContains(self.client.get('/acme/config/contratistas/?ver=eliminados'), 'Borrado SA')
+        adm = User.objects.create_user('adm@x.cl', 'x')             # administrador de sistema: sin papelera
+        adm.empresas_administradas.add(self.emp)
+        self.client.force_login(adm)
+        r = self.client.get('/acme/config/contratistas/?ver=eliminados')
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, 'Borrado SA')
+        self.assertEqual((r.context['eliminados'], r.context['pestanas']), (None, []))
+        self.client.force_login(self.su)
         r = self.client.post(f'/acme/config/contratistas/{self.c.pk}/restaurar/')
         self.assertEqual(r.status_code, 302)
         self.c.refresh_from_db()
@@ -713,6 +762,7 @@ class SedesTests(TestCase):
         cls.b = crear_empresa(nombre='Embol', slug='embol')
         cls.pmo = User.objects.create_user('pmo@example.com', 'x')
         cls.m_pmo = agregar_miembro(cls.pmo, cls.a, rol_por_base(cls.a, RolBase.COORDINADOR))
+        permitir_gestion(cls.a)
         cls.otro = User.objects.create_user('otro@example.com', 'x')
         cls.m_otro = agregar_miembro(cls.otro, cls.a, rol_por_base(cls.a, RolBase.MIEMBRO))
 
@@ -764,6 +814,7 @@ class ProveedorDelServicioTests(TestCase):
                               termino_proyecto_plural='Sitios', modulos=['tar'])
         cls.pmo = User.objects.create_user('pmo@example.com', 'x')
         agregar_miembro(cls.pmo, cls.a, rol_por_base(cls.a, RolBase.COORDINADOR))
+        permitir_gestion(cls.a)
         cls.root = User.objects.create_superuser('root@example.com', 'x')
 
     def setUp(self):
@@ -834,6 +885,7 @@ class MiembrosAjaxTests(TestCase):
         cls.a = crear_empresa(nombre='Tekon', slug='tekon', modulos=['tar'])
         cls.pmo = User.objects.create_user('pmo@example.com', 'x')
         cls.m_pmo = agregar_miembro(cls.pmo, cls.a, rol_por_base(cls.a, RolBase.COORDINADOR))
+        permitir_gestion(cls.a)
         cls.otro = User.objects.create_user('otro@example.com', 'x')
         cls.m_otro = agregar_miembro(cls.otro, cls.a, rol_por_base(cls.a, RolBase.MIEMBRO))
 
@@ -919,6 +971,7 @@ class CredencialesTests(TestCase):
         agregar_miembro(cls.coord, cls.a, rol_por_base(cls.a, RolBase.COORDINADOR))
         cls.adm = User.objects.create_user(email='adm@cred.cl', password='x')
         agregar_miembro(cls.adm, cls.a, rol_por_base(cls.a, RolBase.COORDINADOR))
+        permitir_gestion(cls.a)
         cls.adm.empresas_administradas.add(cls.a)
 
     URL = '/cred-sa/config/credenciales/'
@@ -1011,3 +1064,84 @@ class CredencialesTests(TestCase):
         with mock.patch('apu_generador.ia.requests.get', side_effect=requests.ConnectionError):
             self.assertIn('No se pudo conectar', ia.probar_api_n8n('http://n8n', 'k')[1])
         self.assertFalse(ia.probar_api_n8n('', 'k')[0])
+
+
+@override_settings(**AJUSTES)
+class RolPorModuloPantallasTests(TestCase):
+    """El cargo no lleva nivel: el Rol (RACI) se fija en la matriz de cada módulo y en Participantes."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.a = crear_empresa(nombre='Tekon', slug='tekon', modulos=['tar', 'reg'])
+        cls.pmo = User.objects.create_user('pmo@example.com', 'x')
+        cls.m_pmo = agregar_miembro(cls.pmo, cls.a, rol_por_base(cls.a, RolBase.COORDINADOR))
+        permitir_gestion(cls.a)
+        cls.ejec = User.objects.create_user('ejec@example.com', 'x')
+        cls.m_ejec = agregar_miembro(cls.ejec, cls.a, rol_por_base(cls.a, RolBase.MIEMBRO))
+        cls.root = User.objects.create_superuser('root@example.com', 'x')
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_roles_de_inicio_sin_sesion_lleva_al_login(self):
+        r = self.client.get('/tekon/config/roles/')
+        self.assertEqual(r.status_code, 302)
+        self.assertIn('/acceso/login/', r.url)
+
+    def test_usuarios_y_cargos_no_muestran_nivel(self):
+        from cuentas.participacion import definir_rol_cargo
+        definir_rol_cargo(self.m_ejec.rol, 'tar', RolBase.ESPECIALISTA)   # el Rol de un módulo no pinta Usuarios
+        self.client.force_login(self.pmo)
+        r = self.client.get('/tekon/config/miembros/')
+        self.assertNotContains(r, 'Nivel de acceso')
+        # Usuarios pinta a cada persona con el color de su Rol en Inicio (ámbito «general»).
+        self.assertContains(r, 'avatar-iniciales badge-rol-0')     # Coordinador
+        self.assertContains(r, 'avatar-iniciales badge-rol-1')     # Ejecutor
+        self.assertNotContains(r, 'avatar-iniciales badge-rol-2')  # Especialista solo en Tareas
+        r = self.client.get('/tekon/config/cargos/')
+        self.assertNotContains(r, 'Nivel de acceso')
+        self.assertNotContains(r, 'badge-rol-')                    # en Cargos el cargo es neutro
+
+    def test_el_formulario_de_cargo_no_pide_nivel_y_el_cargo_nuevo_es_ejecutor_en_todo(self):
+        from cuentas.roles import AMBITOS, rol_cargo
+        self.client.force_login(self.pmo)
+        self.assertNotContains(self.client.get('/tekon/config/cargos/nuevo/'), 'rol_base')
+        self.client.post('/tekon/config/cargos/nuevo/', {'nombre': 'Buscador', 'activo': 'on'})
+        rol = RolEmpresa.objects.get(empresa=self.a, nombre='Buscador')
+        self.assertEqual({rol_cargo(rol, a) for a in AMBITOS}, {'MIEMBRO'})
+
+    def test_la_matriz_fija_el_rol_del_cargo_en_ese_modulo_y_restablece_sus_permisos(self):
+        from cuentas.roles import rol_cargo
+        ejec = self.m_ejec.rol
+        self.client.force_login(self.pmo)
+        r = self.client.get('/tekon/tareas/permisos/')
+        self.assertContains(r, f'name="rol_{ejec.pk}"')
+        self.client.post('/tekon/tareas/permisos/', {f'rol_{ejec.pk}': 'COORDINADOR'})
+        ejec.refresh_from_db()
+        self.assertEqual(rol_cargo(ejec, 'tar'), 'COORDINADOR')
+        self.assertEqual(rol_cargo(ejec, 'reg'), 'MIEMBRO')          # solo en Tareas
+        self.assertTrue(tiene_capacidad(User.objects.get(pk=self.ejec.pk), 'tar.tickets.assign', self.a))
+        self.assertFalse(tiene_capacidad(User.objects.get(pk=self.ejec.pk), 'reg.activar', self.a))
+
+    def test_participantes_cambia_el_rol_del_cargo_y_de_la_persona(self):
+        from cuentas.roles import rol_cargo, rol_en
+        self.client.force_login(self.root)
+        ejec = self.m_ejec.rol
+        for modulo, base in (('reg', '/tekon/registros/participantes'), ('tar', '/tekon/tareas/participantes')):
+            self.assertContains(self.client.get(f'{base}/'), 'Rol')
+            self.client.post(f'{base}/cargo/{ejec.pk}/rol/', {'rol': 'ESPECIALISTA'})
+            ejec.refresh_from_db()
+            self.assertEqual(rol_cargo(ejec, modulo), 'ESPECIALISTA')
+            self.client.post(f'{base}/persona/{self.m_ejec.pk}/rol/', {'rol': 'COORDINADOR'})
+            self.m_ejec.refresh_from_db()
+            self.assertEqual(rol_en(self.m_ejec, modulo), 'COORDINADOR')
+            self.client.post(f'{base}/persona/{self.m_ejec.pk}/rol/', {'rol': ''})   # vuelve a su cargo
+            self.m_ejec.refresh_from_db()
+            self.assertEqual(rol_en(self.m_ejec, modulo), 'ESPECIALISTA')
+            self.assertEqual(self.client.post(f'{base}/cargo/{ejec.pk}/rol/', {'rol': 'INVENTADO'}).status_code, 403)
+
+    def test_quien_no_administra_no_cambia_roles_en_participantes(self):
+        self.client.force_login(self.ejec)
+        r = self.client.post(f'/tekon/tareas/participantes/cargo/{self.m_ejec.rol.pk}/rol/', {'rol': 'COORDINADOR'})
+        self.assertEqual(r.status_code, 403)

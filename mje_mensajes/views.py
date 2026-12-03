@@ -1,13 +1,14 @@
 """Vistas del chat. Devuelven fragmentos HTML (o JSON) que `static/js/mensajeria.js` pinta en el panel
 lateral; la página `mensajes/` solo abre ese panel (destino de las notificaciones)."""
 from django.core.exceptions import PermissionDenied
-from django.http import FileResponse, Http404, HttpResponse, HttpResponseNotModified, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, HttpResponseNotModified, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.http import urlencode
 from django.views.decorators.http import require_GET, require_POST
 
+from cuentas.capacidades import administra
 from empresas.acceso import acceso_modulo
 
 from . import servicios
@@ -32,7 +33,8 @@ def _mensajes_qs(conv):
 
 
 def _fragmento_mensajes(request, conv, mensajes):
-    return render_to_string('mje_mensajes/_mensajes.html', {'mensajes': mensajes, 'conv': conv}, request=request)
+    return render_to_string('mje_mensajes/_mensajes.html', {'mensajes': mensajes, 'conv': conv,
+                                                         'colores': servicios.colores(request.empresa)}, request=request)
 
 
 @acceso_modulo('msj', 'msj.usar')
@@ -47,6 +49,10 @@ def bandeja(request):
 @require_GET
 def panel(request):
     datos = servicios.conversaciones_visibles(request.user, request.empresa)
+    datos['define_roles'] = request.user.is_superuser or administra(request.user, request.empresa.pk)
+    datos['colores'] = servicios.colores(request.empresa)
+    for c in datos['grupos']:
+        c.color_cargo = c.cargo.clase_en('msj')
     return render(request, 'mje_mensajes/_lista.html', datos)
 
 
@@ -68,7 +74,9 @@ def conversacion(request, pk):
         'conv': conv, 'titulo': conv.titulo(request.user), 'hay_mas': hay_mas, 'otro': conv.otro(request.user),
         'mensajes': mensajes, 'maximo': servicios.MAX_TEXTO, 'max_adjuntos': servicios.MAX_ADJUNTOS,
         'ultimo_id': mensajes[-1].pk if mensajes else 0, 'primero_id': mensajes[0].pk if mensajes else 0,
-        'es_directo': conv.tipo == Conversacion.Tipo.DIRECTO,
+        'es_directo': conv.tipo == Conversacion.Tipo.DIRECTO, 'hilos': servicios.hilos(request.user, conv),
+        'colores': servicios.colores(request.empresa),
+        'color_cargo': conv.cargo.clase_en('msj') if conv.tipo == Conversacion.Tipo.GRUPO and conv.cargo_id else '',
     })
 
 
@@ -76,7 +84,10 @@ def conversacion(request, pk):
 @require_GET
 def mas_antiguos(request, pk):
     conv = _conv(request, pk)
-    antes = int(request.GET.get('antes') or 0)
+    try:
+        antes = int(request.GET.get('antes') or 0)
+    except ValueError:
+        return HttpResponseBadRequest('El parámetro «antes» no es un número.')
     mensajes = list(_mensajes_qs(conv).filter(id__lt=antes).order_by('-id')[:servicios.POR_PAGINA + 1])
     hay_mas = len(mensajes) > servicios.POR_PAGINA
     mensajes = mensajes[:servicios.POR_PAGINA][::-1]
@@ -90,7 +101,10 @@ def mas_antiguos(request, pk):
 @require_GET
 def nuevos(request, pk):
     conv = _conv(request, pk)
-    despues = int(request.GET.get('despues') or 0)
+    try:
+        despues = int(request.GET.get('despues') or 0)
+    except ValueError:
+        return HttpResponseBadRequest('El parámetro «despues» no es un número.')
     mensajes = list(_mensajes_qs(conv).filter(id__gt=despues).order_by('id')[:100])
     respuesta = HttpResponse(_fragmento_mensajes(request, conv, mensajes))
     respuesta['X-Ultimo-Id'] = str(mensajes[-1].pk) if mensajes else ''
@@ -141,13 +155,30 @@ def de_proyecto(request, proyecto_id):
 
 
 @acceso_modulo('msj', 'msj.usar')
+@require_POST
+def hilo(request, pk, proyecto_id):
+    """Abre el hilo de un proyecto (0 = General) con la misma persona o grupo."""
+    conv = _conv(request, pk)
+    try:
+        otro = servicios.hilo(request.user, conv, proyecto_id)
+    except servicios.ErrorMensaje as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+    return JsonResponse({'ok': True, 'id': otro.pk})
+
+
+@acceso_modulo('msj', 'msj.usar')
 @require_GET
 def personas(request):
     """Autocompletado de @menciones (con `?c=`) y buscador de personas para un directo (sin `c`)."""
     conv = _conv(request, request.GET['c']) if request.GET.get('c', '').isdigit() else None
     gente = servicios.personas(request.empresa, request.user, conv, request.GET.get('q', ''))
+    grupos = servicios.buscar_grupos(request.user, request.empresa, request.GET.get('q', '')) if conv is None else []
+    colores = servicios.colores(request.empresa)
     return JsonResponse({'personas': [
-        {'id': u.pk, 'nombre': str(u), 'handle': servicios.handle(u), 'iniciales': u.iniciales} for u in gente]})
+        {'id': u.pk, 'nombre': str(u), 'handle': servicios.handle(u), 'iniciales': u.iniciales,
+         'color': colores.get(u.pk, '')} for u in gente],
+        'grupos': [{'id': c.pk, 'nombre': c.cargo.nombre, 'integrantes': c.integrantes,
+                    'color': c.cargo.clase_en('msj')} for c in grupos]})
 
 
 def _propio(request, pk):

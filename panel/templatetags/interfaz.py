@@ -69,3 +69,22 @@ def pestanas(lista):
     varias entradas del menú pasa la lista `[{nombre, url, activa}]` y deja la entrada del menú apuntando a la primera
     (`registrar_item(..., activo_en=(…))` la mantiene marcada en las demás)."""
     return mark_safe(render_to_string('components/pestanas.html', {'pestanas': lista or [], 'margen': True}).strip())
+
+
+# ── Color del Rol (RACI) dentro de un módulo ─────────────────────────────────
+# El cargo es neutro (`badge-cargo`); el Rol se pinta con `badge-rol-N` solo donde se fija: en cada módulo.
+@register.filter
+def color_rol(obj, ambito):
+    """Color del Rol de una membresía o de un cargo en el ámbito (`{{ m|color_rol:'tar' }}`). Un superusuario
+    conserva el color de su papel de plataforma."""
+    if getattr(getattr(obj, 'user', None), 'is_superuser', False):
+        return obj.clase_color
+    return obj.clase_en(ambito)
+
+
+@register.filter
+def avatar_rol(m, ambito):
+    """Clases del avatar de una membresía: color de su Rol en el ámbito y tono por cargo."""
+    if m.user.is_superuser or m.rol.oculto:
+        return m.clase_avatar
+    return f'{m.clase_en(ambito)} tono-{m.rol.tono}'

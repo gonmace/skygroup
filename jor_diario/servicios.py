@@ -14,9 +14,12 @@ CIERRES_AUTO_PARA_CORREO = 3  # desde el N.º cierre automático del mes se avis
 
 def lleva_jornada(user, empresa):
     """¿Esta persona inicia y finaliza su propia jornada en `empresa`? Los superusuarios y los administradores de
-    sistema de la empresa administran la plataforma: no tienen jornada, ausencias ni reportes propios."""
-    from cuentas.capacidades import administra
-    return not (user.is_superuser or administra(user, getattr(empresa, 'pk', None)))
+    sistema SIN cargo en la empresa administran la plataforma: no tienen jornada, ausencias ni reportes propios.
+    Un administrador que además tiene cargo (miembro activo) ficha como cualquiera: la administración se suma al cargo."""
+    from cuentas.capacidades import administra, membresia_activa
+    if user.is_superuser:
+        return False
+    return not (administra(user, getattr(empresa, 'pk', None)) and membresia_activa(user, empresa) is None)
 
 
 class ErrorJornada(Exception):
@@ -94,14 +97,16 @@ def revisores_cambio_equipo(empresa):
     from jor_empleados.models import ConfigJornadas
     quien = ConfigJornadas.de(empresa).revisa_cambio_equipo
     usuarios = {}
+    admins = User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(empresas_administradas=empresa)).distinct()
     if quien in (ConfigJornadas.RevisaEquipo.ADMIN, ConfigJornadas.RevisaEquipo.AMBOS):
-        for u in User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(empresas_administradas=empresa)).distinct():
+        for u in admins:
             usuarios[u.pk] = u
     if quien in (ConfigJornadas.RevisaEquipo.COORDINADOR, ConfigJornadas.RevisaEquipo.AMBOS):
         for u in usuarios_con_capacidad(empresa, 'jor.excepciones.gestionar'):
             if not (u.is_superuser or administra(u, empresa.pk)):     # los administradores son el otro grupo
                 usuarios[u.pk] = u
-    return list(usuarios.values())
+    # Sin ningún Coordinador con el permiso, la revisión no puede quedar huérfana: pasa a los administradores.
+    return list(usuarios.values()) or list(admins)
 
 
 def puede_revisar_equipo(user, empresa):

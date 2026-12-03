@@ -90,7 +90,7 @@
   <section class="card bg-base-100"><div class="card-body p-5">
     <h3 class="mb-2 text-sm font-semibold">Vencidos</h3>
     {% for t in vencidos %}
-    <a href="{{ t.url }}" class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-300 px-1 py-2 first:border-0 hover:bg-base-200/60">
+    <a {% if t.url %}href="{{ t.url }}"{% endif %} class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-300 px-1 py-2 first:border-0 hover:bg-base-200/60">
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-medium"><span class="font-mono text-xs text-base-content/60">{{ t.clave }}</span> {{ t.titulo }}</p>
         <p class="truncate text-xs text-base-content/60">{{ t.estado }} · {{ t.prioridad }}{% if t.proyecto %} · {{ t.proyecto }}{% endif %}</p>
@@ -103,7 +103,7 @@
   <section class="card bg-base-100"><div class="card-body p-5">
     <h3 class="mb-2 text-sm font-semibold">Próximos a vencer <span class="font-normal text-base-content/50">· {{ dias_proximos }} días</span></h3>
     {% for t in proximos %}
-    <a href="{{ t.url }}" class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-300 px-1 py-2 first:border-0 hover:bg-base-200/60">
+    <a {% if t.url %}href="{{ t.url }}"{% endif %} class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-300 px-1 py-2 first:border-0 hover:bg-base-200/60">
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-medium"><span class="font-mono text-xs text-base-content/60">{{ t.clave }}</span> {{ t.titulo }}</p>
         <p class="truncate text-xs text-base-content/60">{{ t.estado }} · {{ t.prioridad }}{% if t.proyecto %} · {{ t.proyecto }}{% endif %}</p>
@@ -116,7 +116,7 @@
   <section class="card bg-base-100"><div class="card-body p-5">
     <h3 class="mb-2 text-sm font-semibold">Por aprobar</h3>
     {% for t in por_aprobar %}
-    <a href="{{ t.url }}" class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-300 px-1 py-2 first:border-0 hover:bg-base-200/60">
+    <a {% if t.url %}href="{{ t.url }}"{% endif %} class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-300 px-1 py-2 first:border-0 hover:bg-base-200/60">
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-medium"><span class="font-mono text-xs text-base-content/60">{{ t.clave }}</span> {{ t.titulo }}</p>
         <p class="truncate text-xs text-base-content/60">{{ t.prioridad }}{% if t.proyecto %} · {{ t.proyecto }}{% endif %}</p>
@@ -129,7 +129,7 @@
   <section class="card bg-base-100"><div class="card-body p-5">
     <h3 class="mb-2 text-sm font-semibold">Actividad reciente</h3>
     {% for a in actividad %}
-    <a href="{{ a.url }}" class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-300 px-1 py-2 first:border-0 hover:bg-base-200/60">
+    <a {% if a.url %}href="{{ a.url }}"{% endif %} class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-300 px-1 py-2 first:border-0 hover:bg-base-200/60">
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-medium"><span class="font-mono text-xs text-base-content/60">{{ a.ticket }}</span> {{ a.titulo }}</p>
         <p class="truncate text-xs text-base-content/60">{{ a.actor }} {{ a.detalle }}</p>

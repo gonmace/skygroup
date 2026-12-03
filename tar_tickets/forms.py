@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.utils.text import Truncator
 
 from cuentas.models import Membresia
-from cuentas.participacion import ids_excluidos
+from cuentas.participacion import ids_con_rol, ids_excluidos
 from cuentas.roles import RolBase
 from proyectos.models import Proyecto
 
@@ -33,7 +33,7 @@ def _etiqueta_proyecto(p):
 
 def _ids_de_rol(empresa, roles_base):
     return Membresia.objects.filter(
-        empresa=empresa, activa=True, user__is_active=True, rol__rol_base__in=roles_base,
+        pk__in=ids_con_rol(empresa, 'tar', roles_base, activa=True), user__is_active=True,
     ).exclude(user_id__in=ids_excluidos(empresa, 'tar')).values_list('user_id', flat=True)
 
 

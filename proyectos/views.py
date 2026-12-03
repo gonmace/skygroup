@@ -185,7 +185,7 @@ def detalle(request, pk):
         if campos[clave]['usar'] and valor not in (None, '') and (clave != 'presupuesto' or puede_gestionar):
             datos.append((campos[clave]['nombre'], floatformat(valor, '2g') if clave == 'presupuesto' else valor))
     return render(request, 'proyectos/detalle.html', {
-        'p': proyecto, 'ubicaciones': proyecto.ubicaciones.all(), 'puede_chat': puede_chat,
+        'p': proyecto, 'ubicaciones': proyecto.ubicaciones.all(), 'puede_chat': puede_chat, 'puede_gestionar': puede_gestionar,
         'datos': datos, 'usa': {k: c['usar'] for k, c in campos.items()},
     })
 

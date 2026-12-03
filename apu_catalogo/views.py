@@ -160,8 +160,13 @@ def perfil_editar(request, pk):
 def perfil_eliminar(request, pk):
     perfil = _perfil_propio(request, pk)
     nombre = perfil.nombre
-    perfil.delete()
-    messages.success(request, f'Se eliminó el perfil «{nombre}».')
+    try:
+        perfil.delete()
+    except ProtectedError:
+        messages.error(request, f'No se puede eliminar el perfil «{nombre}»: hay proyectos habilitados que lo usan. '
+                                'Cámbiales el perfil en Incidencias y vuelve a intentarlo.')
+    else:
+        messages.success(request, f'Se eliminó el perfil «{nombre}».')
     return redirect('apu_catalogo:perfiles')
 
 

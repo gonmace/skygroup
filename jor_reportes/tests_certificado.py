@@ -9,6 +9,7 @@ from django.utils import timezone
 from cuentas.models import User
 from cuentas.roles import RolBase
 from cuentas.services import agregar_miembro, crear_empresa, rol_por_base
+from cuentas.test_utils import permitir_reportes_jornadas
 from jor_diario.models import Ausencia, Jornada, NotaCalendario
 from jor_empleados.models import ConfigJornadas, Perfil
 
@@ -41,6 +42,7 @@ class CertificadoTests(TestCase):
         cls.e = crear_empresa(nombre='Tekon', slug='tekon', modulos=['jor'])
         cls.pmo = User.objects.create_user('pmo@x.cl', 'x')
         m_pmo = agregar_miembro(cls.pmo, cls.e, rol_por_base(cls.e, RolBase.COORDINADOR))
+        permitir_reportes_jornadas(cls.e)
         # La cabeza de la empresa es Coordinador pero no va en la planilla de pago: su perfil se desactiva.
         Perfil.objects.filter(pk=Perfil.de(m_pmo).pk).update(activo=False)
         cls.ana = User.objects.create_user('ana@x.cl', 'x', first_name='Ana')

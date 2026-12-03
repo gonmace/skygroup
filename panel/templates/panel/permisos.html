@@ -3,34 +3,92 @@
 {% block page_title %}{{ titulo }}{% endblock %}
 {% block wrap_max %}max-w-none{% endblock %}
 {% block content_main %}
-{% encabezado titulo=titulo descripcion="Qué puede hacer cada cargo en esta parte de la plataforma. Las casillas marcadas son los permisos efectivos; las que difieren del nivel de acceso del cargo se resaltan." pestanas=pestanas %}{% endencabezado %}
+{% encabezado titulo=titulo descripcion="Qué puede hacer cada cargo en esta parte de la plataforma. Elige el Rol (RACI) del cargo aquí: fija sus permisos por defecto y vale solo para esta parte. Cada cambio se guarda al instante; los interruptores que difieren de los de su Rol se resaltan." pestanas=pestanas %}{% endencabezado %}
 {% if not roles %}
 <div class="table-card py-10 text-center text-base-content/60">La empresa aún no tiene cargos activos.</div>
 {% else %}
-<form method="post">{% csrf_token %}
-  <div class="table-card overflow-x-auto">
-    <table class="table">
-      <thead><tr>
-        <th class="min-w-64">Permiso</th>
-        {% for r in roles %}<th class="text-center"><span class="badge badge-outline badge-rol-{{ r.jerarquia }} whitespace-nowrap" title="{{ r.get_rol_base_display }}">{{ r.nombre }}</span></th>{% endfor %}
-      </tr></thead>
-      <tbody>
-      {% for f in filas %}
-        {% if varios_modulos %}{% ifchanged f.cap.modulo %}<tr><td colspan="{{ roles|length|add:1 }}" class="bg-base-200/60 text-xs font-semibold uppercase tracking-wide text-base-content/60">{{ f.cap.modulo }}</td></tr>{% endifchanged %}{% endif %}
-        <tr class="hover">
-          <td><div class="text-sm">{{ f.cap.etiqueta }}</div><code class="text-xs text-base-content/50">{{ f.cap.clave }}</code></td>
-          {% for c in f.celdas %}
-          <td class="text-center {% if c.activa != c.por_defecto %}bg-warning/15{% endif %}">
-            <input type="checkbox" name="cap" value="{{ c.rol.pk }}:{{ f.cap.clave }}" class="checkbox checkbox-sm" {% if c.activa %}checked{% endif %}
-                   aria-label="{{ c.rol.nombre }}: {{ f.cap.etiqueta }}">
-          </td>
-          {% endfor %}
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
+<div data-refrescar="permisos">
+<form method="post" data-ajax>{% csrf_token %}
+  <div class="mb-3 flex items-center gap-1 text-sm text-base-content/70">¿Qué es el Rol? {% include "panel/_ayuda_raci.html" with id="raci-permisos" %}</div>
+  {% if alcance == 'msj' %}<input type="hidden" name="con_grupos" value="1">{% endif %}
+  <div class="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+  {% for t in tarjetas %}
+    <section class="superficie self-start p-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <span class="badge badge-outline badge-cargo">{{ t.cargo.nombre }}</span>
+          <span class="text-xs text-base-content/60">{{ t.activos }} de {{ t.permisos|length }} permisos{% if t.cambiados %} · {{ t.cambiados }} distinto{{ t.cambiados|pluralize }} del Rol{% endif %}</span>
+        </div>
+        <div class="flex w-36 shrink-0 flex-col items-center gap-1">
+          <select name="rol_{{ t.cargo.pk }}" class="select select-sm {{ t.clase }} w-full font-medium" data-autoenviar-select aria-label="Rol de {{ t.cargo.nombre }}">
+            {% for valor, etiqueta in opciones_rol %}<option value="{{ valor }}" {% if valor == t.rol %}selected{% endif %} data-confirmar="¿Cambiar el Rol de «{{ t.cargo.nombre }}» a {{ etiqueta }}? Sus permisos de esta pantalla volverán a los de ese Rol.">{{ etiqueta }}</option>{% endfor %}
+          </select>
+          <span class="text-xs text-base-content/60">Rol</span>
+        </div>
+      </div>
+      <ul class="mt-2 divide-y divide-base-content/10 border-t border-base-content/10">
+        {% if alcance == 'msj' %}
+        <li class="flex items-center justify-between gap-3 py-2">
+          <label for="grupo-{{ t.cargo.pk }}" class="min-w-0 flex-1 cursor-pointer">
+            <div class="text-sm font-medium">Mostrar como grupo en el chat</div>
+            <div class="text-xs text-base-content/50">Un canal para las personas de este cargo; los administradores también lo ven.</div>
+          </label>
+          <input type="checkbox" role="switch" id="grupo-{{ t.cargo.pk }}" name="grupo" value="{{ t.cargo.pk }}" class="toggle toggle-success toggle-sm shrink-0"
+                 data-autoenviar {% if t.cargo.grupo_chat %}checked{% endif %} aria-label="{{ t.cargo.nombre }}: mostrar como grupo en el chat">
+        </li>
+        {% endif %}
+        {% for p in t.permisos %}
+        {% if varios_modulos %}{% ifchanged p.cap.modulo %}<li class="bg-base-200/60 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-base-content/60">{{ p.cap.modulo }}</li>{% endifchanged %}{% endif %}
+        <li class="flex items-center justify-between gap-3 py-2 {% if p.activa != p.por_defecto %}-mx-1 rounded-lg bg-warning/15 px-1{% endif %}">
+          <label for="cap-{{ t.cargo.pk }}-{{ p.cap.clave }}" class="min-w-0 flex-1 cursor-pointer">
+            <div class="text-sm">{{ p.cap.etiqueta }}</div>
+            <code class="text-xs text-base-content/50">{{ p.cap.clave }}</code>
+          </label>
+          <input type="checkbox" role="switch" id="cap-{{ t.cargo.pk }}-{{ p.cap.clave }}" name="cap" value="{{ t.cargo.pk }}:{{ p.cap.clave }}"
+                 class="toggle toggle-success toggle-sm shrink-0" data-autoenviar {% if p.activa %}checked{% endif %}
+                 aria-label="{{ t.cargo.nombre }}: {{ p.cap.etiqueta }}">
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+  {% if admin %}
+    <section class="superficie self-start p-3">
+      <div class="flex items-center gap-2">
+        <span class="badge badge-outline badge-plat-admin">Administrador</span>
+        <span class="text-xs text-base-content/60">{{ admin.activos }} de {{ admin.permisos|length }} permisos{% if admin.cambiados %} · {{ admin.cambiados }} distinto{{ admin.cambiados|pluralize }} del defecto{% endif %}{% if not admin.editable %} · solo lectura{% endif %}</span>
+      </div>
+      <ul class="mt-2 divide-y divide-base-content/10 border-t border-base-content/10">
+        {% for p in admin.permisos %}
+        {% if varios_modulos %}{% ifchanged p.cap.modulo %}<li class="bg-base-200/60 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-base-content/60">{{ p.cap.modulo }}</li>{% endifchanged %}{% endif %}
+        <li class="flex items-center justify-between gap-3 py-2 {% if p.activa != p.por_defecto %}-mx-1 rounded-lg bg-warning/15 px-1{% endif %}">
+          <label for="adm-{{ p.cap.clave }}" class="min-w-0 flex-1 cursor-pointer"><div class="text-sm">{{ p.cap.etiqueta }}</div><code class="text-xs text-base-content/50">{{ p.cap.clave }}</code></label>
+          <input type="checkbox" role="switch" id="adm-{{ p.cap.clave }}" {% if admin.editable %}name="adm" value="{{ p.cap.clave }}" data-autoenviar{% else %}disabled{% endif %}
+                 class="toggle toggle-success toggle-sm shrink-0" {% if p.activa %}checked{% endif %} aria-label="Administrador: {{ p.cap.etiqueta }}">
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  {% if superusuario %}
+    <section class="superficie self-start p-3">
+      <div class="flex items-center gap-2">
+        <span class="badge badge-outline badge-plat-super">Superusuario</span>
+        <span class="text-xs text-base-content/60">{{ superusuario.activos }} de {{ superusuario.permisos|length }} permisos · siempre todos</span>
+      </div>
+      <ul class="mt-2 divide-y divide-base-content/10 border-t border-base-content/10">
+        {% for p in superusuario.permisos %}
+        {% if varios_modulos %}{% ifchanged p.cap.modulo %}<li class="bg-base-200/60 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-base-content/60">{{ p.cap.modulo }}</li>{% endifchanged %}{% endif %}
+        <li class="flex items-center justify-between gap-3 py-2">
+          <div class="min-w-0 flex-1"><div class="text-sm">{{ p.cap.etiqueta }}</div><code class="text-xs text-base-content/50">{{ p.cap.clave }}</code></div>
+          <input type="checkbox" role="switch" class="toggle toggle-success toggle-sm shrink-0" disabled checked aria-label="Superusuario: {{ p.cap.etiqueta }}">
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
   </div>
-  <div class="mt-4 flex justify-end"><button type="submit" class="btn btn-primary">Guardar permisos</button></div>
 </form>
+</div>
 {% endif %}
 {% endblock %}

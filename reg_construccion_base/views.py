@@ -244,10 +244,11 @@ def nueva_visita(request, pk):
         messages.error(request, 'Fecha inválida.')
         return redirect('reg_construccion_base:detalle', pk=pk)
     m_es_ito = not tiene_capacidad(request.user, 'reg.alcance.todo', request.empresa) and not request.user.is_superuser
+    heredado = base.user if not base.user or base.puede_ser_responsable(base.user, base.empresa_id) else request.user
     try:
         nueva_ = RegConstruccionBase.objects.create(
             empresa=base.empresa, proyecto=base.proyecto, fecha=fecha, contratista=base.contratista,
-            user=request.user if m_es_ito else base.user)
+            user=request.user if m_es_ito else heredado)
     except ValidationError as exc:
         messages.error(request, exc.messages[0])
         return redirect('reg_construccion_base:detalle', pk=pk)

@@ -153,7 +153,7 @@ class Command(BaseCommand):
             base = RolBase.MIEMBRO   # todos los empleados entran como Ejecutor; el cargo (PM, Supervisor…) queda en el Perfil
             m = self._membresia(user, base)
             # El reporte diario es obligatorio por defecto para todos (el tipo «mobile_type» de skylog ya no decide);
-            # un coordinador lo apaga a mano en Equipo para quien no reporta (p. ej. bodega).
+            # un coordinador lo apaga a mano en Personal para quien no reporta (p. ej. bodega).
             perfil, creado = Perfil.objects.get_or_create(membresia=m, defaults=dict(
                 cargo=cargo, hora_entrada=e['hora_entrada'], exige_reporte=True,
                 haber_basico=_dec(e['haber_basico']) or 0, ciudad_catering=e['ciudad'] or 'NONE',

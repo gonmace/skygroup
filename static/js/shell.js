@@ -398,10 +398,18 @@ document.addEventListener('DOMContentLoaded', function () {
   // valen para formularios insertados por AJAX (mensajes del chat, fragmentos del tablero).
   document.addEventListener('submit', function (e) {
     var f = e.target;
-    if (!f || !f.matches || !f.matches('form[data-confirmar]') || f.dataset.confirmado) return;
-    e.preventDefault();
+    if (!f || !f.matches || f.dataset.confirmado) return;
     var boton = e.submitter;
-    window.confirmarUI(f.getAttribute('data-confirmar')).then(function (ok) {
+    // El mensaje puede ir en el botón que envía (`<button data-confirmar="…">`) o en el formulario.
+    var origen = boton && boton.hasAttribute && boton.hasAttribute('data-confirmar') ? boton
+      : (f.matches('form[data-confirmar]') ? f : null);
+    if (!origen) return;
+    e.preventDefault();
+    window.confirmarUI(origen.getAttribute('data-confirmar'), {
+      titulo: origen.getAttribute('data-confirmar-titulo') || undefined,
+      aceptar: origen.getAttribute('data-confirmar-aceptar') || undefined,
+      tipo: origen.getAttribute('data-confirmar-tipo') || undefined,
+    }).then(function (ok) {
       if (!ok) return;
       f.dataset.confirmado = '1';
       if (f.requestSubmit) f.requestSubmit(boton || undefined); else f.submit();

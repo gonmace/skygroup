@@ -152,7 +152,8 @@ def ronda(request, pk):
         request, ronda, 'evaluadores', form=form, evaluadores=evaluadores,
         n_evaluados=ronda.evaluados.filter(excluido=False).count(),
         resumen={'total': total, 'hechas': hechas, 'pct': round(100 * hechas / total) if total else 0,
-                 'sin_invitar': sum(1 for e in evaluadores if e.activo and not e.invitado_en and e.n)}))
+                 'sin_invitar': sum(1 for e in evaluadores if e.activo and not e.invitado_en and e.n),
+                 'por_recordar': sum(1 for e in evaluadores if e.activo and e.invitado_en and e.hechas < e.n)}))
 
 
 @_acceso(GESTIONA)

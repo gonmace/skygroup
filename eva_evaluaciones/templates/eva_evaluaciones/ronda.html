@@ -30,10 +30,10 @@
     {% if ronda.estado == 'abierta' and evaluadores %}
     <div class="flex flex-wrap gap-2">
       <form method="post" action="{% url 'eva_evaluaciones:invitar_todos' ronda.pk %}">{% csrf_token %}
-        <button class="btn btn-sm btn-primary" {% if not resumen.sin_invitar %}disabled{% endif %} data-confirmar="Se enviará el enlace personal a los {{ resumen.sin_invitar }} evaluadores que aún no lo recibieron.">{% include "components/icon.html" with name="send" cls="size-4" %} Enviar invitaciones{% if resumen.sin_invitar %} ({{ resumen.sin_invitar }}){% endif %}</button>
+        <button class="btn btn-sm btn-primary" {% if not resumen.sin_invitar %}disabled{% endif %} data-confirmar-titulo="¿Enviar invitaciones?" data-confirmar-aceptar="Enviar" data-confirmar="Se enviará el enlace personal a {{ resumen.sin_invitar }} evaluador{{ resumen.sin_invitar|pluralize:'es' }} que aún no lo recibi{{ resumen.sin_invitar|pluralize:'ó,eron' }}.">{% include "components/icon.html" with name="send" cls="size-4" %} Enviar invitaciones{% if resumen.sin_invitar %} ({{ resumen.sin_invitar }}){% endif %}</button>
       </form>
       <form method="post" action="{% url 'eva_evaluaciones:invitar_todos' ronda.pk %}">{% csrf_token %}<input type="hidden" name="recordar" value="1">
-        <button class="btn btn-sm" data-confirmar="Se enviará un recordatorio a los evaluadores invitados que aún tienen evaluaciones pendientes.">{% include "components/icon.html" with name="mail" cls="size-4" %} Recordar a pendientes</button>
+        <button class="btn btn-sm" {% if not resumen.por_recordar %}disabled title="Nadie invitado tiene evaluaciones pendientes"{% endif %} data-confirmar-titulo="¿Enviar recordatorios?" data-confirmar-aceptar="Enviar recordatorio{{ resumen.por_recordar|pluralize }}" data-confirmar="Se enviará un recordatorio con su enlace personal a {{ resumen.por_recordar }} evaluador{{ resumen.por_recordar|pluralize:'es' }} que ya recibi{{ resumen.por_recordar|pluralize:'ó,eron' }} la invitación y aún no termina{{ resumen.por_recordar|pluralize:'n' }}. A quienes ya completaron todo no les llega.">{% include "components/icon.html" with name="mail" cls="size-4" %} Recordar a pendientes{% if resumen.por_recordar %} ({{ resumen.por_recordar }}){% endif %}</button>
       </form>
     </div>
     {% endif %}

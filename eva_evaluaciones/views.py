@@ -205,11 +205,15 @@ def evaluador_accion(request, pk, eid):
         ev.save(update_fields=['activo'])
         messages.success(request, f'{ev.nombre_visible}: enlace {"activado" if ev.activo else "desactivado"}.')
     elif accion == 'eliminar':
-        if ev.asignaciones.filter(completada_en__isnull=False).exists():
-            messages.error(request, f'{ev.nombre_visible} ya respondió evaluaciones: desactívelo en lugar de eliminarlo.')
+        hechas = ev.asignaciones.filter(completada_en__isnull=False).count()
+        if not request.user.is_superuser:
+            raise PermissionDenied   # solo el superusuario elimina evaluadores; los demás lo desactivan
         else:
+            # Aunque haya respondido: se borran en cascada sus evaluaciones y respuestas.
+            nombre = ev.nombre_visible
             ev.delete()
-            messages.success(request, f'Se quitó a {ev.nombre_visible} de la ronda.')
+            messages.success(request, f'Se eliminó a {nombre} de la ronda' + (
+                f', con sus {hechas} evaluaci{"ón" if hechas == 1 else "ones"} y respuestas.' if hechas else '.'))
     else:
         raise PermissionDenied
     return redirect('eva_evaluaciones:ronda', ronda.pk)

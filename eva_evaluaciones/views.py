@@ -114,8 +114,12 @@ def ronda_estado(request, pk):
         raise PermissionDenied
     ronda.estado = nuevo
     ronda.save(update_fields=['estado'])
-    messages.success(request, 'La ronda está abierta: los enlaces ya aceptan respuestas.' if nuevo == Ronda.Estado.ABIERTA
-                     else 'La ronda está cerrada: los enlaces ya no aceptan respuestas.')
+    if nuevo == Ronda.Estado.ABIERTA:
+        ok, fallos = _invitar_pendientes(ronda)          # los que se agregaron en borrador reciben su invitación
+        (messages.warning if fallos else messages.success)(
+            request, 'La ronda está abierta: los enlaces ya aceptan respuestas.' + _texto_envio(ok, fallos))
+    else:
+        messages.success(request, 'La ronda está cerrada: los enlaces ya no aceptan respuestas.')
     return redirect(request.POST.get('volver') or reverse('eva_evaluaciones:ronda', args=[ronda.pk]))
 
 
@@ -156,6 +160,30 @@ def ronda(request, pk):
                  'por_recordar': sum(1 for e in evaluadores if e.activo and e.invitado_en and e.hechas < e.n)}))
 
 
+def _invitar_pendientes(ronda, evaluadores=None):
+    """Envía la invitación a los evaluadores activos aún no invitados (con al menos una persona asignada).
+    Devuelve (enviadas, fallidas). Solo con la ronda abierta."""
+    if not ronda.acepta_respuestas():
+        return 0, 0
+    destino = evaluadores if evaluadores is not None else ronda.evaluadores.all()
+    ok = fallos = 0
+    for ev in destino:
+        if not ev.activo or ev.invitado_en or not ev.asignaciones.filter(evaluado__excluido=False).exists():
+            continue
+        if correos.enviar(ev):
+            ok += 1
+        else:
+            fallos += 1
+    return ok, fallos
+
+
+def _texto_envio(ok, fallos):
+    texto = f' Se envi{"aron" if ok != 1 else "ó"} {ok} invitaci{"ones" if ok != 1 else "ón"} por correo.' if ok else ''
+    if fallos:
+        texto += f' {fallos} correo{"s" if fallos != 1 else ""} no salieron: revise las direcciones.'
+    return texto
+
+
 @_acceso(GESTIONA)
 @require_POST
 def evaluadores_agregar(request, pk):
@@ -165,7 +193,7 @@ def evaluadores_agregar(request, pk):
         for e in form.errors.get('lineas', []):
             messages.error(request, e)
         return redirect('eva_evaluaciones:ronda', ronda.pk)
-    nuevos = repetidos = 0
+    nuevos, repetidos = [], 0
     for p in form.cleaned_data['lineas']:
         try:
             with transaction.atomic():
@@ -174,11 +202,19 @@ def evaluadores_agregar(request, pk):
             repetidos += 1
             continue
         servicios.asignar_todos(ev)
-        nuevos += 1
-    texto = f'Se agregaron {nuevos} evaluador{"es" if nuevos != 1 else ""}.'
+        nuevos.append(ev)
+    # Con la ronda abierta, la invitación sale sola al agregar; en borrador, al abrir la ronda.
+    ok, fallos = _invitar_pendientes(ronda, nuevos)
+    n = len(nuevos)
+    texto = f'Se agreg{"aron" if n != 1 else "ó"} {n} evaluador{"es" if n != 1 else ""}.' + _texto_envio(ok, fallos)
+    if n and not ronda.acepta_respuestas() and ronda.estado == Ronda.Estado.BORRADOR:
+        texto += ' Recibirán la invitación al abrir la ronda.'
     if repetidos:
         texto += f' {repetidos} ya estaba{"n" if repetidos != 1 else ""} en la ronda.'
-    messages.success(request, texto) if nuevos else messages.warning(request, texto)
+    if fallos:
+        messages.warning(request, texto)
+    else:
+        messages.success(request, texto) if n else messages.warning(request, texto)
     return redirect('eva_evaluaciones:ronda', ronda.pk)
 
 

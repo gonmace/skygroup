@@ -22,8 +22,8 @@
   <form method="post" action="{% url 'eva_evaluaciones:evaluadores_agregar' ronda.pk %}" class="space-y-2 border-b border-base-content/10 pb-4">{% csrf_token %}
     <label for="{{ form.lineas.id_for_label }}" class="block text-sm font-medium">Agregar evaluadores</label>
     {{ form.lineas }}
-    <p class="text-xs text-base-content/70">{{ form.lineas.help_text }} Se pueden agregar en cualquier momento, también con la ronda abierta (luego se les envía la invitación). Cada uno evalúa de partida a todas las personas de la ronda; luego puede acotar su lista con {% include "components/icon.html" with name="users" cls="inline size-4" %}.</p>
-    <div class="flex justify-end"><button class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar</button></div>
+    <p class="text-xs text-base-content/70">{{ form.lineas.help_text }} {% if ronda.acepta_respuestas %}Al agregarlos, cada uno recibe por correo su enlace personal.{% elif ronda.estado == "borrador" %}Recibirán su enlace por correo al abrir la ronda.{% else %}Con la ronda cerrada no se envían invitaciones.{% endif %} Cada uno evalúa de partida a todas las personas de la ronda; luego puede acotar su lista con {% include "components/icon.html" with name="users" cls="inline size-4" %}.</p>
+    <div class="flex justify-end"><button class="btn btn-primary btn-sm"{% if ronda.acepta_respuestas %} data-confirmar-titulo="¿Agregar y enviar invitaciones?" data-confirmar-aceptar="Agregar y enviar" data-confirmar="Cada evaluador nuevo recibirá ahora por correo su enlace personal para evaluar. Los correos que ya están en la ronda no se repiten."{% endif %}>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar{% if ronda.acepta_respuestas %} y enviar invitación{% endif %}</button></div>
   </form>
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h3 class="font-semibold">Evaluadores agregados{% if evaluadores %} <span class="text-sm font-normal text-base-content/60">· {{ evaluadores|length }}</span>{% endif %}</h3>

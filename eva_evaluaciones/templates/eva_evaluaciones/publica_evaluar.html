@@ -18,7 +18,7 @@
 
 <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-5">{# grid-cols-1 = minmax(0,1fr): en el celular no se estira con el contenido #}
   {# ── Estadísticas del período ── #}
-  <aside class="space-y-4 lg:sticky lg:top-4 lg:col-span-2" aria-label="Lo que registró">
+  <aside id="lo-que-registro" class="scroll-mt-4 space-y-4 lg:sticky lg:top-4 lg:col-span-2" aria-label="Lo que registró">
     <section class="card bg-base-100"><div class="card-body gap-3 p-5">
       <h2 class="flex flex-wrap items-center gap-x-2 gap-y-1">{% include "eva_evaluaciones/_lo_que_registro.html" with cls="text-base" %}<span class="text-sm font-normal text-base-content/60">{{ stats.periodo.etiqueta }}</span></h2>
       <p class="-mt-2 text-xs text-base-content/60">Según sus propios reportes diarios.</p>
@@ -83,7 +83,7 @@
         <h2 class="font-semibold">{{ b.nombre }}</h2>
         {% for it in b.items %}{% with c=it.c %}
         <div class="space-y-2{% if it.error %} rounded-xl ring-1 ring-error/60 p-3 -m-3{% endif %}">
-          <p class="text-sm font-medium" id="lbl-{{ c.codigo }}">{% if b.clave != 'cierre' %}{{ forloop.counter }}. {% endif %}{% with p=c.texto|partir:"Lo que registró" %}{% if p %}{{ p.0 }}{% include "eva_evaluaciones/_lo_que_registro.html" %}{{ p.1 }}{% else %}{{ c.texto }}{% endif %}{% endwith %}{% if c.requerido %}<span class="text-error" aria-hidden="true"> *</span>{% else %} <span class="font-normal text-base-content/50">(opcional)</span>{% endif %}</p>
+          <p class="text-sm font-medium" id="lbl-{{ c.codigo }}">{% if b.clave != 'cierre' %}{{ forloop.counter }}. {% endif %}{% with p=c.texto|partir:"Lo que registró" %}{% if p %}{{ p.0 }}{% include "eva_evaluaciones/_lo_que_registro.html" with href="#lo-que-registro" %}{{ p.1 }}{% else %}{{ c.texto }}{% endif %}{% endwith %}{% if c.requerido %}<span class="text-error" aria-hidden="true"> *</span>{% else %} <span class="font-normal text-base-content/50">(opcional)</span>{% endif %}</p>
           {% if c.ayuda %}<p class="text-xs text-base-content/60">{{ c.ayuda }}</p>{% endif %}
           {% if c.tipo == 'escala' %}
             <div class="grid grid-cols-6 gap-1.5" role="radiogroup" aria-labelledby="lbl-{{ c.codigo }}">

@@ -412,6 +412,11 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mod-line, var(--color-base-content)) 60%, transparent);   /* contorno fino */
 }
 .segmentado::-webkit-scrollbar { display: none; }
+/* Variante para muchas opciones o textos largos: en el celular pasa a una grilla de 2 columnas (sin cortar ni deslizar). */
+@media (max-width: 639px) {
+  .segmentado.segmentado-grilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; border-radius: 1rem; }
+  .segmentado.segmentado-grilla > label { justify-content: center; text-align: center; }
+}
 .segmentado > * {
   display: inline-flex; flex: none; align-items: center; gap: .375rem; min-height: 2rem; padding: 0 .875rem;
   white-space: nowrap; border-radius: 9999px; font-size: .8125rem; font-weight: 500; cursor: pointer;

@@ -2,11 +2,13 @@
 {% load eva %}
 {% block title %}Evaluar a {{ evaluado.nombre }}{% endblock %}
 {% block publica_cuerpo %}
-<nav class="flex flex-wrap items-center gap-2 text-sm">
+<nav class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
   <a href="{% url 'eva_evaluaciones:publica' ev.token %}" class="link link-hover inline-flex items-center gap-1 text-base-content/70">{% include "components/icon.html" with name="arrow-left" cls="size-4" %}Volver a la lista</a>
-  <span class="ml-auto text-base-content/60">Persona {{ posicion }} de {{ avance.total }} · {{ avance.hechas }} evaluada{{ avance.hechas|pluralize }}</span>
+  <div class="flex items-center gap-1">
+  <span class="text-base-content/60">Persona {{ posicion }} de {{ avance.total }} · {{ avance.hechas }} evaluada{{ avance.hechas|pluralize }}</span>
   {% if anterior %}<a href="{% url 'eva_evaluaciones:publica_evaluar' ev.token anterior.pk %}" class="btn-icono" title="Anterior: {{ anterior.evaluado.nombre }}" aria-label="Anterior: {{ anterior.evaluado.nombre }}">{% include "components/icon.html" with name="chevron-left" cls="size-5" %}</a>{% endif %}
   {% if siguiente %}<a href="{% url 'eva_evaluaciones:publica_evaluar' ev.token siguiente.pk %}" class="btn-icono" title="Siguiente: {{ siguiente.evaluado.nombre }}" aria-label="Siguiente: {{ siguiente.evaluado.nombre }}">{% include "components/icon.html" with name="chevron-right" cls="size-5" %}</a>{% endif %}
+  </div>
 </nav>
 
 <header>
@@ -60,7 +62,7 @@
 
     <section class="card bg-base-100"><div class="card-body gap-2 p-5">
       <h2 class="font-semibold" id="lbl-frecuencia">¿Con qué frecuencia trata con {{ evaluado.nombre }}?<span class="text-error" aria-hidden="true"> *</span></h2>
-      <div class="segmentado flex-wrap" role="radiogroup" aria-labelledby="lbl-frecuencia">
+      <div class="segmentado segmentado-grilla flex-wrap" role="radiogroup" aria-labelledby="lbl-frecuencia">
         {% for v, t in frecuencias %}<label><input type="radio" class="sr-only" name="frecuencia" value="{{ v }}" {% if frecuencia == v %}checked{% endif %} data-frecuencia>{{ t }}</label>{% endfor %}
       </div>
       {% if error_frecuencia %}<p class="text-sm text-error">{{ error_frecuencia }}</p>{% endif %}
@@ -68,13 +70,13 @@
     </div></section>
 
     <div class="space-y-4" data-calificacion {% if frecuencia == 'sin_trato' %}hidden{% endif %}>
-      {# Leyenda única de la escala (las opciones de cada pregunta muestran solo el número); fija arriba en pantallas grandes. #}
-      <div class="z-10 rounded-2xl border border-base-content/10 bg-base-100/95 px-5 py-3 shadow-sm backdrop-blur lg:sticky lg:top-2">
-        <p class="mb-1.5 text-xs font-medium text-base-content/60">Escala de calificación</p>
-        <ol class="grid grid-cols-6 gap-1.5 text-center text-[10px] leading-tight hyphens-auto break-words sm:text-[11px]">
-          {% for v, t in escala %}<li><span class="block text-base font-semibold text-[var(--mod-ink)]">{{ v }}</span><span class="text-base-content/70">{{ t }}</span></li>{% endfor %}
-          <li><span class="block text-base font-semibold text-base-content/60">N/A</span><span class="text-base-content/60">No puedo evaluarlo</span></li>
-        </ol>
+      {# Referencia de la escala (no se responde): círculos y borde punteado, distinto de los botones de respuesta. Fija arriba en pantallas grandes. #}
+      <div class="z-10 rounded-2xl border border-dashed border-base-content/20 bg-base-100/95 px-4 py-2.5 backdrop-blur lg:sticky lg:top-2" role="note" aria-label="Escala de calificación">
+        <p class="flex items-center gap-1.5 text-xs font-medium text-base-content/60">{% include "components/icon.html" with name="info" cls="size-4 shrink-0" %}Escala para calificar (de referencia)</p>
+        <dl class="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:flex sm:flex-wrap">
+          {% for v, t in escala %}<div class="flex items-center gap-1.5"><dt class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--mod-soft)] text-[11px] font-semibold text-[var(--mod-ink)]">{{ v }}</dt><dd class="text-base-content/70">{{ t }}</dd></div>{% endfor %}
+          <div class="flex items-center gap-1.5"><dt class="inline-flex h-5 shrink-0 items-center justify-center rounded-full border border-dashed border-base-content/30 px-1.5 text-[10px] font-semibold text-base-content/60">N/A</dt><dd class="text-base-content/60">No puedo evaluarlo</dd></div>
+        </dl>
       </div>
       {% for b in bloques %}
       <section class="card bg-base-100"><div class="card-body gap-5 p-5">
@@ -89,8 +91,9 @@
               {% if c.admite_na %}<label class="flex h-11 cursor-pointer items-center justify-center rounded-xl border text-base font-semibold transition-colors hover:border-[var(--mod-ink)] has-focus-visible:outline-2 has-focus-visible:outline-[var(--mod-ink)] border-dashed border-base-content/25 text-base-content/60 has-checked:border-solid has-checked:border-base-content/50 has-checked:bg-base-200 has-checked:text-base-content" title="No puedo evaluarlo"><input type="radio" class="sr-only" name="c_{{ c.codigo }}" value="na" aria-label="N/A: no puedo evaluarlo" {% if it.valor == 'na' %}checked{% endif %}>N/A</label>
               {% elif not c.requerido %}<label class="flex h-11 cursor-pointer items-center justify-center rounded-xl border text-base font-semibold transition-colors hover:border-[var(--mod-ink)] has-focus-visible:outline-2 has-focus-visible:outline-[var(--mod-ink)] border-dashed border-base-content/25 text-sm text-base-content/50 has-checked:border-solid has-checked:border-base-content/50 has-checked:bg-base-200 has-checked:text-base-content" title="Sin respuesta"><input type="radio" class="sr-only" name="c_{{ c.codigo }}" value="" aria-label="Sin respuesta" {% if not it.valor %}checked{% endif %}>S/R</label>{% endif %}
             </div>
+            <div class="grid grid-cols-6 gap-1.5 text-[11px] leading-tight text-base-content/50" aria-hidden="true"><div class="col-span-5 flex justify-between gap-2 whitespace-nowrap"><span>1 · <span class="sm:hidden">Muy por debajo</span><span class="hidden sm:inline">{{ escala.0.1 }}</span></span><span>{{ escala.4.1 }} · 5</span></div></div>
           {% elif c.tipo == 'opcion' %}
-            <div class="segmentado flex-wrap" role="radiogroup" aria-labelledby="lbl-{{ c.codigo }}">
+            <div class="segmentado segmentado-grilla flex-wrap" role="radiogroup" aria-labelledby="lbl-{{ c.codigo }}">
               {% for o in c.opciones %}<label><input type="radio" class="sr-only" name="c_{{ c.codigo }}" value="{{ o }}" {% if it.valor == o %}checked{% endif %}>{{ o }}</label>{% endfor %}
               {% if not c.requerido %}<label class="text-base-content/50" title="Sin respuesta"><input type="radio" class="sr-only" name="c_{{ c.codigo }}" value="" aria-label="Sin respuesta" {% if not it.valor %}checked{% endif %}><span aria-hidden="true">S/R</span></label>{% endif %}
             </div>

@@ -16,6 +16,6 @@
   });
   aplicar();
   // Lleva la vista a la primera pregunta con error.
-  var error = form.querySelector('.ring-error\/60');
+  var error = form.querySelector('.ring-error\\/60');
   if (error) error.scrollIntoView({ block: 'center' });
 })();

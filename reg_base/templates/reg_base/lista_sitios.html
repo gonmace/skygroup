@@ -34,7 +34,7 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
           {% endif %}
         </td>
       </tr>
-    {% empty %}<tr><td colspan="{{ cfg.columnas_sitios }}" class="py-8 text-center text-base-content/60">No hay registros{% if q %} con esa búsqueda{% endif %}.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="{{ cfg.columnas_sitios }}" class="py-8 text-center text-base-content/60">No hay reportes{% if q %} con esa búsqueda{% endif %}.</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
@@ -60,7 +60,7 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
     </div>
   </li>
   {% endwith %}
-  {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-base-content/60">No hay registros{% if q %} con esa búsqueda{% endif %}.</li>{% endfor %}
+  {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-base-content/60">No hay reportes{% if q %} con esa búsqueda{% endif %}.</li>{% endfor %}
 </ul>
 
 <div class="mb-2 flex min-h-8 items-center justify-between gap-2">

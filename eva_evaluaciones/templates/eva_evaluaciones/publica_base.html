@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}Marco de las pantallas del evaluador externo (sin sesión ni barra lateral). Bloques: publica_cuerpo.{% endcomment %}
+{% block meta_description %}{% endblock %}
+{% block tema_init %}{% endblock %}{# siempre en tema claro: el evaluador externo no elige tema #}
+{% block extra_head %}<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="same-origin">{% endblock %}
+{% block body %}
+<div data-modulo="eva" class="min-h-dvh bg-base-200">
+  <header class="border-b border-base-content/10 bg-base-100">
+    <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+      {% if logo_claro_url %}
+        <img src="{{ logo_claro_url }}" alt="{{ marca }}" class="max-h-9 w-auto dark:hidden">
+        <img src="{{ logo_oscuro_url }}" alt="{{ marca }}" class="hidden max-h-9 w-auto dark:block">
+      {% else %}<span class="text-lg font-semibold">{{ marca }}</span>{% endif %}
+      <span class="ml-auto truncate text-sm text-base-content/70">{{ ronda.nombre }}</span>
+    </div>
+  </header>
+  {% if messages %}
+  <div class="toast toast-top toast-end z-50" role="region" aria-label="Avisos">
+    {% for m in messages %}
+      <div class="aviso aviso-{% if m.level_tag == 'error' %}error{% elif m.level_tag == 'success' %}success{% elif m.level_tag == 'warning' %}warning{% else %}info{% endif %}" role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}" data-autocerrar>
+        <span class="ficha ficha-{% if m.level_tag == 'error' %}error{% elif m.level_tag == 'success' %}ok{% elif m.level_tag == 'warning' %}aviso{% else %}info{% endif %}">{% if m.level_tag == 'success' %}{% include "components/icon.html" with name="check" cls="size-5" %}{% elif m.level_tag == 'error' or m.level_tag == 'warning' %}{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}{% else %}{% include "components/icon.html" with name="info" cls="size-5" %}{% endif %}</span>
+        <div class="aviso__cuerpo"><span class="aviso__titulo">{% if m.level_tag == 'error' %}No se pudo completar{% elif m.level_tag == 'success' %}Listo{% elif m.level_tag == 'warning' %}Atención{% else %}Información{% endif %}</span><span class="aviso__detalle">{{ m }}</span></div>
+        <button type="button" class="btn-icono" data-accion="cerrar-aviso" aria-label="Cerrar aviso">{% include "components/icon.html" with name="x" cls="size-4" %}</button>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <main class="mx-auto max-w-6xl space-y-5 p-4 md:p-8">{% block publica_cuerpo %}{% endblock %}</main>
+  <footer class="pb-8 text-center text-xs text-base-content/50">{{ marca }} · Plataforma {{ producto }} · © {% now "Y" %}</footer>
+</div>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/eva-evaluacion.js' %}" defer></script><script src="{% static 'js/eva-evaluacion-borrador.js' %}" defer></script>{% endblock %}

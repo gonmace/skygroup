@@ -7,7 +7,7 @@ Borra: tickets, registros (TX/TSS, Construcción, Construcción base + hallazgos
 imágenes de mapa, jornadas (con reportes y actividades), ausencias, notas de calendario, mensajes y chats
 directos, notificaciones, proyectos sin etiquetas de Jornadas y contratistas sin personas.
 
-Conserva: usuarios, membresías, cargos, perfiles, configuración de la empresa, pasos/plantillas de Registros,
+Conserva: usuarios, membresías, cargos, perfiles, configuración de la empresa, pasos/plantillas de Reportes,
 categorías y etiquetas de Jornadas (con sus fusiones y vínculos a proyecto) y el canal General del chat.
 Todo dentro de una transacción: si algo falla no se borra nada. Usa `.delete()` para que corran las
 cascadas y las señales que borran los archivos de fotos/adjuntos.

@@ -43,18 +43,18 @@ class ListaTests(TxtssBase):
         self.registro(self.t1, self.ito2)
         self.registro(self.t2, self.ito3)
         otra = RegTxtss.objects.create(empresa=self.b, proyecto=self.pb, user=self.pmo_b)
-        cuenta = lambda u: len((self.client.force_login(u) or self.client.get('/tekon/registros/txtss/')).context['pagina'])
+        cuenta = lambda u: len((self.client.force_login(u) or self.client.get('/tekon/reportes/txtss/')).context['pagina'])
         self.assertEqual([cuenta(u) for u in (self.ito1, self.dir1, self.dir2, self.pmo, self.visita)], [1, 2, 1, 3, 3])
         self.client.force_login(self.pmo)
-        self.assertNotContains(self.client.get('/tekon/registros/txtss/'), otra.proyecto.nombre)
+        self.assertNotContains(self.client.get('/tekon/reportes/txtss/'), otra.proyecto.nombre)
 
     def test_pestanas_por_tipo_y_busqueda(self):
         self.registro(self.p1, self.ito1)
         self.registro(self.t1, self.ito1)
         self.login(self.pmo)
-        r = self.client.get('/tekon/registros/txtss/')
+        r = self.client.get('/tekon/reportes/txtss/')
         self.assertEqual([t.nombre for t in r.context['tabs']], ['Poste', 'Torre'])
-        titulos = lambda q: sorted(x.proyecto.nombre for x in self.client.get('/tekon/registros/txtss/', q).context['pagina'])
+        titulos = lambda q: sorted(x.proyecto.nombre for x in self.client.get('/tekon/reportes/txtss/', q).context['pagina'])
         self.assertEqual(titulos({'tipo': self.poste.pk}), ['Poste Norte'])
         self.assertEqual(titulos({'tipo': self.torre.pk}), ['Torre Sur'])
         self.assertEqual(titulos({'q': 'sur'}), ['Torre Sur'])
@@ -64,38 +64,38 @@ class ListaTests(TxtssBase):
         a = self.registro(self.p1, self.ito1)
         b = self.registro(self.t1, self.ito1, concluido=True)
         self.login(self.pmo)
-        orden = [x.pk for x in self.client.get('/tekon/registros/txtss/').context['pagina']]
+        orden = [x.pk for x in self.client.get('/tekon/reportes/txtss/').context['pagina']]
         self.assertEqual(orden, [b.pk, a.pk])   # el orden lo fija orden_estado: concluido (2) antes que vacío (3)
-        verdes = [x.pk for x in self.client.get('/tekon/registros/txtss/', {'estado': 'verde'}).context['pagina']]
+        verdes = [x.pk for x in self.client.get('/tekon/reportes/txtss/', {'estado': 'verde'}).context['pagina']]
         self.assertEqual(verdes, [b.pk])
-        rojos = [x.pk for x in self.client.get('/tekon/registros/txtss/', {'estado': 'rojo'}).context['pagina']]
+        rojos = [x.pk for x in self.client.get('/tekon/reportes/txtss/', {'estado': 'rojo'}).context['pagina']]
         self.assertEqual(rojos, [a.pk])
 
     def test_una_pestana_por_tipo_de_la_empresa_y_ninguna_si_no_hay(self):
         self.login(self.pmo)
-        tabs = self.client.get('/tekon/registros/txtss/').context['tabs']
+        tabs = self.client.get('/tekon/reportes/txtss/').context['tabs']
         self.assertEqual([t.nombre for t in tabs], sorted(t.nombre for t in self.a.tipos_proyecto.all()))
         from proyectos.models import Proyecto
         Proyecto.objects.filter(empresa=self.a).update(tipo=None)
         self.a.tipos_proyecto.all().delete()
-        self.assertEqual(self.client.get('/tekon/registros/txtss/').context['tabs'], [])
+        self.assertEqual(self.client.get('/tekon/reportes/txtss/').context['tabs'], [])
 
     def test_paginacion(self):
         for i in range(30):
             RegTxtss.objects.create(empresa=self.a, proyecto=self.p1, user=self.ito1, fecha=date(2026, 1, 1 + i % 28), alternativa='ABCDE'[i // 28 % 5] if i >= 28 else 'A')
         self.login(self.pmo)
-        self.assertEqual(len(self.client.get('/tekon/registros/txtss/').context['pagina']), 25)
+        self.assertEqual(len(self.client.get('/tekon/reportes/txtss/').context['pagina']), 25)
 
     def test_el_select_de_proyectos_lista_los_de_la_empresa(self):
         self.login(self.pmo)
-        html = self.client.get('/tekon/registros/txtss/activar/').content.decode()
+        html = self.client.get('/tekon/reportes/txtss/activar/').content.decode()
         self.assertIn(f'name="proyectos" value="{self.p1.pk}"', html)
         self.assertNotIn(f'name="proyectos" value="{self.pb.pk}"', html)      # de otra empresa
 
     def test_visibilidad_del_boton_activar(self):
         for u, espera in ((self.pmo, True), (self.dir1, True), (self.ito1, False), (self.visita, False)):
             self.login(u)
-            self.assertEqual(self.client.get('/tekon/registros/txtss/').context['puede_activar'], espera, u.email)
+            self.assertEqual(self.client.get('/tekon/reportes/txtss/').context['puede_activar'], espera, u.email)
 
 
 class ActivarTests(TxtssBase):
@@ -106,21 +106,21 @@ class ActivarTests(TxtssBase):
 
     def test_activa_varios_proyectos_de_una_vez(self):
         self.login(self.dir1)
-        r = self.client.post('/tekon/registros/txtss/activar/', self.datos())
-        self.assertRedirects(r, '/tekon/registros/txtss/', fetch_redirect_response=False)
+        r = self.client.post('/tekon/reportes/txtss/activar/', self.datos())
+        self.assertRedirects(r, '/tekon/reportes/txtss/', fetch_redirect_response=False)
         self.assertEqual(RegTxtss.objects.filter(user=self.ito1, fecha=date(2026, 3, 10)).count(), 2)
 
     def test_uno_solo_lleva_directo_al_detalle(self):
         self.login(self.dir1)
-        r = self.client.post('/tekon/registros/txtss/activar/', self.datos(proyectos=[self.p1.pk]))
-        self.assertRedirects(r, f'/tekon/registros/txtss/{RegTxtss.objects.get().pk}/', fetch_redirect_response=False)
+        r = self.client.post('/tekon/reportes/txtss/activar/', self.datos(proyectos=[self.p1.pk]))
+        self.assertRedirects(r, f'/tekon/reportes/txtss/{RegTxtss.objects.get().pk}/', fetch_redirect_response=False)
 
     def test_omite_los_que_ya_existen_y_no_reactiva_los_borrados(self):
         self.registro(self.p1, self.ito1, fecha=date(2026, 3, 10))
         borrado = self.registro(self.t1, self.ito1, fecha=date(2026, 3, 10))
         borrado.soft_delete()
         self.login(self.dir1)
-        r = self.client.post('/tekon/registros/txtss/activar/', self.datos(), follow=True)
+        r = self.client.post('/tekon/reportes/txtss/activar/', self.datos(), follow=True)
         self.assertContains(r, 'ya existía')
         # el borrado sigue en la papelera (solo el superusuario restaura) y se creó uno nuevo
         borrado.refresh_from_db()
@@ -130,26 +130,26 @@ class ActivarTests(TxtssBase):
 
     def test_el_director_solo_puede_asignar_a_gente_de_su_contratista(self):
         self.login(self.dir1)
-        r = self.client.post('/tekon/registros/txtss/activar/', self.datos(user=self.ito3.pk))
+        r = self.client.post('/tekon/reportes/txtss/activar/', self.datos(user=self.ito3.pk))
         self.assertEqual(r.status_code, 200)
         self.assertFalse(RegTxtss.objects.exists())
 
     def test_no_acepta_proyectos_de_otra_empresa(self):
         self.login(self.pmo)
-        r = self.client.post('/tekon/registros/txtss/activar/', self.datos(proyectos=[self.pb.pk]))
+        r = self.client.post('/tekon/reportes/txtss/activar/', self.datos(proyectos=[self.pb.pk]))
         self.assertEqual(r.status_code, 200)
         self.assertFalse(RegTxtss.objects.exists())
 
     def test_sin_permiso_no_activa(self):
         for u in (self.ito1, self.visita, self.patro):
             self.login(u)
-            self.assertEqual(self.client.get('/tekon/registros/txtss/activar/').status_code, 403, u.email)
-            self.assertEqual(self.client.post('/tekon/registros/txtss/activar/', self.datos()).status_code, 403)
+            self.assertEqual(self.client.get('/tekon/reportes/txtss/activar/').status_code, 403, u.email)
+            self.assertEqual(self.client.post('/tekon/reportes/txtss/activar/', self.datos()).status_code, 403)
         self.assertFalse(RegTxtss.objects.exists())
 
     def test_responsable_obligatorio_cuando_puede_elegir(self):
         self.login(self.pmo)
-        self.assertEqual(self.client.post('/tekon/registros/txtss/activar/', self.datos(user='')).status_code, 200)
+        self.assertEqual(self.client.post('/tekon/reportes/txtss/activar/', self.datos(user='')).status_code, 200)
         self.assertFalse(RegTxtss.objects.exists())
 
 
@@ -159,7 +159,7 @@ class AccionesTests(TxtssBase):
         self.r = self.registro()
 
     def url(self, accion):
-        return f'/tekon/registros/txtss/{self.r.pk}/{accion}/'
+        return f'/tekon/reportes/txtss/{self.r.pk}/{accion}/'
 
     def test_si_el_responsable_deja_la_empresa_el_registro_sigue_operable(self):
         self.r.user.membresias.update(activa=False)
@@ -173,15 +173,15 @@ class AccionesTests(TxtssBase):
 
     def test_detalle_respeta_el_alcance(self):
         self.login(self.ito1)
-        self.assertEqual(self.client.get(f'/tekon/registros/txtss/{self.r.pk}/').status_code, 200)
+        self.assertEqual(self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/').status_code, 200)
         self.login(self.ito2)                      # misma contratista, pero Miembro: solo ve lo propio
-        self.assertEqual(self.client.get(f'/tekon/registros/txtss/{self.r.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/').status_code, 404)
         self.login(self.dir1)
-        self.assertEqual(self.client.get(f'/tekon/registros/txtss/{self.r.pk}/').status_code, 200)
+        self.assertEqual(self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/').status_code, 200)
         self.login(self.dir2)                      # otra contratista
-        self.assertEqual(self.client.get(f'/tekon/registros/txtss/{self.r.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/').status_code, 404)
         self.login(self.pmo_b)                     # otra empresa
-        self.assertEqual(self.client.get(f'/otra/registros/txtss/{self.r.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'/otra/reportes/txtss/{self.r.pk}/').status_code, 404)
 
     def test_concluir_y_reabrir_segun_permiso(self):
         self.login(self.ito1)
@@ -206,12 +206,12 @@ class AccionesTests(TxtssBase):
         self.login(self.ito1)
         r = self.client.post(self.url('copiar'))
         nuevo = RegTxtss.objects.get(alternativa='B')
-        self.assertRedirects(r, f'/tekon/registros/txtss/{nuevo.pk}/', fetch_redirect_response=False)
+        self.assertRedirects(r, f'/tekon/reportes/txtss/{nuevo.pk}/', fetch_redirect_response=False)
         self.assertEqual((nuevo.proyecto, nuevo.user, nuevo.fecha), (self.r.proyecto, self.r.user, self.r.fecha))
         self.client.post(self.url('copiar'))               # B ya existe
         self.assertEqual(RegTxtss.objects.filter(alternativa='B').count(), 1)
         e = self.registro(self.t1, self.ito1, alternativa='E')
-        self.client.post(f'/tekon/registros/txtss/{e.pk}/copiar/')    # no hay después de E
+        self.client.post(f'/tekon/reportes/txtss/{e.pk}/copiar/')    # no hay después de E
         self.assertFalse(RegTxtss.objects.filter(proyecto=self.t1).exclude(pk=e.pk).exists())
 
     def test_cambiar_fecha_solo_si_se_puede_escribir(self):
@@ -261,25 +261,25 @@ class AccionesTests(TxtssBase):
         self.client.post(self.url('eliminar'))
         self.r.refresh_from_db()
         self.assertTrue(self.r.is_deleted)
-        self.assertEqual(self.client.get(f'/tekon/registros/txtss/{self.r.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/').status_code, 404)
 
     def test_el_detalle_ofrece_las_acciones_segun_rol(self):
         self.login(self.ito1)
-        html = self.client.get(f'/tekon/registros/txtss/{self.r.pk}/').content.decode()
+        html = self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/').content.decode()
         self.assertIn('Concluir', html)
         self.assertIn('Cambiar fecha', html)
         self.assertNotIn('Responsable y alternativa', html)
         self.login(self.dir1)
-        self.assertIn('Responsable y alternativa', self.client.get(f'/tekon/registros/txtss/{self.r.pk}/').content.decode())
+        self.assertIn('Responsable y alternativa', self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/').content.decode())
         self.login(self.visita)
-        html = self.client.get(f'/tekon/registros/txtss/{self.r.pk}/').content.decode()
+        html = self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/').content.decode()
         self.assertNotIn('Cambiar fecha', html)
         self.assertNotIn('>Concluir<', html)
 
     # --- columna de acciones y papelera ---
     def lista(self, user, extra=''):
         self.login(user)
-        return self.client.get('/tekon/registros/txtss/' + extra).content.decode()
+        return self.client.get('/tekon/reportes/txtss/' + extra).content.decode()
 
     def test_la_columna_de_acciones_depende_del_rol(self):
         raiz = User.objects.create_superuser('root@x.cl', 'x')
@@ -291,7 +291,7 @@ class AccionesTests(TxtssBase):
             html = self.lista(u)
             self.assertIn('Generar PDF', html)
             self.assertEqual('Copiar con la siguiente alternativa' in html, copiar, u)
-            self.assertEqual('aria-label="Editar registro"' in html, editar, u)
+            self.assertEqual('aria-label="Editar reporte"' in html, editar, u)
             self.assertEqual('aria-label="Eliminar"' in html, eliminar, u)
 
     def test_editar_no_aparece_en_concluidos(self):
@@ -307,7 +307,7 @@ class AccionesTests(TxtssBase):
         self.assertIn('?ver=borrados', self.lista(raiz))            # la papelera es una pestaña de la lista
         html = self.lista(raiz, '?ver=borrados')
         self.assertIn('<h2 class="mb-1 text-lg font-semibold">Borrados</h2>', html)
-        self.assertIn(f'/tekon/registros/txtss/{self.r.pk}/restaurar/', html)
+        self.assertIn(f'/tekon/reportes/txtss/{self.r.pk}/restaurar/', html)
         self.assertNotIn(f'/{ajeno.pk}/restaurar/', html)
         for u in (self.pmo, self.dir1, self.ito1):
             for extra in ('', '?ver=borrados'):
@@ -342,7 +342,7 @@ class AccionesTests(TxtssBase):
         ajeno = RegTxtss.objects.create(empresa=self.b, proyecto=self.pb, user=self.pmo_b)
         ajeno.soft_delete()
         self.login(User.objects.create_superuser('root@x.cl', 'x'))
-        self.assertEqual(self.client.post(f'/tekon/registros/txtss/{ajeno.pk}/restaurar/').status_code, 404)
+        self.assertEqual(self.client.post(f'/tekon/reportes/txtss/{ajeno.pk}/restaurar/').status_code, 404)
 
     def test_formatear_borra_los_datos_y_es_del_superusuario(self):
         from django.contrib.contenttypes.models import ContentType
@@ -367,9 +367,9 @@ class AccionesTests(TxtssBase):
     def test_next_externo_se_ignora(self):
         self.login(self.dir1)
         r = self.client.post(self.url('responsable'), {'user': self.ito1.pk, 'alternativa': 'B', 'next': 'https://evil.example/'})
-        self.assertRedirects(r, f'/tekon/registros/txtss/{self.r.pk}/', fetch_redirect_response=False)
-        r = self.client.post(self.url('responsable'), {'user': self.ito1.pk, 'alternativa': 'C', 'next': '/tekon/registros/txtss/?q=a'})
-        self.assertRedirects(r, '/tekon/registros/txtss/?q=a', fetch_redirect_response=False)
+        self.assertRedirects(r, f'/tekon/reportes/txtss/{self.r.pk}/', fetch_redirect_response=False)
+        r = self.client.post(self.url('responsable'), {'user': self.ito1.pk, 'alternativa': 'C', 'next': '/tekon/reportes/txtss/?q=a'})
+        self.assertRedirects(r, '/tekon/reportes/txtss/?q=a', fetch_redirect_response=False)
 
 
 class PdfTxtssTests(TestCase):
@@ -389,7 +389,7 @@ class PdfTxtssTests(TestCase):
         p = Proyecto.objects.create(empresa=empresa, nombre='Sitio 1', codigo='S1')
         r = RegTxtss.objects.create(empresa=empresa, proyecto=p, user=u)
         self.client.force_login(u)
-        resp = self.client.get(f'/tekon/registros/txtss/{r.pk}/pdf/')
+        resp = self.client.get(f'/tekon/reportes/txtss/{r.pk}/pdf/')
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.content.startswith(b'%PDF'))
         self.assertIn('BORRADOR', resp['Content-Disposition'])

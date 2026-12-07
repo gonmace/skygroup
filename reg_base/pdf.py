@@ -161,7 +161,7 @@ def _cabecera(registro):
             ('Coordenadas', ', '.join(str(c) for c in p.coordenada_principal) if p and p.coordenada_principal[0] is not None else '')]
 
 
-def generar_pdf(registro, clave, user, titulo_tipo='Registro'):
+def generar_pdf(registro, clave, user, titulo_tipo='Reporte'):
     """Bytes del PDF del registro. «BORRADOR» como marca de agua si no está concluido."""
     p = registro.proyecto
     datos_pasos = servicios._datos_por_paso(registro)

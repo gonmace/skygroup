@@ -1,4 +1,4 @@
-"""Importador de datos de Registros desde reg.tekon-rl.cl (producción) hacia una empresa de skygroup.
+"""Importador de datos de Reportes desde reg.tekon-rl.cl (producción) hacia una empresa de skygroup.
 
 Lee los JSONL que deja `scripts/traer_legacy_reg.sh` (una línea = una fila de la tabla original, vía `row_to_json`) y
 los archivos de media. Es idempotente: lo que ya trae `legacy_source='reg'` + `legacy_id` se reutiliza; la

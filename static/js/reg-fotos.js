@@ -1,4 +1,4 @@
-// Galería de fotos de un registro (Registros). CSP-safe: sin inline. Sube al elegir (cámara o galería) y reordena
+// Galería de fotos de un reporte (módulo Reportes). CSP-safe: sin inline. Sube al elegir (cámara o galería) y reordena
 // arrastrando (SortableJS vendorizado) guardando el orden por fetch; el CSRF viene de <meta name="csrf-token">.
 
 // «Capturar Imágenes» / «Elegir de la galería»: al elegir el archivo se envía el formulario. Solo viaja el input usado.

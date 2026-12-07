@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Refresca en PRODUCCIÓN los datos de Registros (reg → empresa PTI) y Jornadas (skylog → empresa EMBOL):
+# Refresca en PRODUCCIÓN los datos de Reportes (reg → empresa PTI) y Jornadas (skylog → empresa EMBOL):
 # backup → vaciar datos operativos → reimportar. NO toca usuarios ni su contraseña.
 #
 # Se ejecuta EN EL VPS, con los datos legacy ya copiados a ./media/_legacy (la carpeta ./media está montada

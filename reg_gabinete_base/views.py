@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from cuentas.capacidades import tiene_capacidad
+from proyectos.eleccion_servicio import con_varios_servicios, nombre_con_servicio
 from reg_actividades import servicios as pasos
 from reg_actividades.models import DatoPaso
 from reg_actividades.terminos import terminos
@@ -46,7 +47,7 @@ def _visibles(request):
 
 
 def _obtener(request, pk):
-    return acciones.obtener_registro(request, RegGabineteBase, pk, 'proyecto__tipo')
+    return acciones.obtener_registro(request, RegGabineteBase, pk, 'proyecto__tipo', 'servicio')
 
 
 @_acceso()
@@ -54,20 +55,22 @@ def lista(request):
     empresa, user = request.empresa, request.user
     qs = _visibles(request).vigentes()
     habilitados = list(ProyectoGabinete.objects.filter(empresa=empresa, habilitado_en__isnull=False)
-                       .select_related('proyecto'))
-    try:
-        sel = int(request.GET.get('proyecto', ''))
+                       .select_related('proyecto', 'servicio'))
+    try:     # el filtro es por servicio; `?proyecto=` (enlaces de antes) elige el primero del proyecto
+        sel = int(request.GET.get('servicio', ''))
     except ValueError:
-        sel = None
+        sel = next((pg.servicio_id for pg in habilitados if str(pg.proyecto_id) == request.GET.get('proyecto')), None)
     if sel is not None:
-        qs = qs.filter(proyecto_id=sel)
-    pagina = Paginator(qs.with_estado().select_related('proyecto', 'user').order_by('-fecha', '-id'),
+        qs = qs.filter(servicio_id=sel)
+    pagina = Paginator(qs.with_estado().select_related('proyecto', 'servicio', 'user').order_by('-fecha', '-id'),
                        POR_PAGINA).get_page(request.GET.get('page'))
     for r in pagina:
         r.color = color_estado(r)
     puede_gestionar = tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa)
     return render(request, 'reg_gabinete_base/lista.html', {
         'pestanas': pestanas('informes', puede_gestionar), 'pagina': pagina, 'habilitados': habilitados, 'sel': sel,
+        'varios': con_varios_servicios(empresa),
+        'sel_proyecto': next((pg.proyecto_id for pg in habilitados if pg.servicio_id == sel), None),
         'puede_nuevo': tiene_capacidad(user, 'reg.cargar_datos', empresa),
         'puede_gestionar': puede_gestionar})
 
@@ -81,16 +84,18 @@ def nuevo(request):
                                'contra qué medir el avance.')
         return redirect('reg_gabinete_base:proyectos')
     try:
-        pg = habilitados.filter(proyecto_id=int(request.GET.get('proyecto', ''))).first()
+        pg = habilitados.filter(proyecto_id=int(request.GET.get('proyecto', ''))).order_by('servicio__orden', 'pk')
+        pg = pg.filter(servicio_id=int(request.GET['servicio'])).first() if request.GET.get('servicio') else pg.first()
     except ValueError:
         pg = None
-    inicial = {'proyecto': pg.proyecto_id, 'fecha': servicios.proximo_corte(empresa, pg)} if pg else {}
+    inicial = ({'proyecto': pg.proyecto_id, 'servicio': pg.servicio_id, 'fecha': servicios.proximo_corte(empresa, pg)}
+               if pg else {})
     form = NuevoInformeForm(request.POST or None, initial=inicial, empresa=empresa, usuario=user,
                             puede_elegir_responsable=tiene_capacidad(user, 'reg.cambiar_responsable', empresa))
     if request.method == 'POST' and form.is_valid():
         d = form.cleaned_data
-        pg = habilitados.get(proyecto=d['proyecto'])
-        ultimo = (RegGabineteBase.objects.filter(empresa=empresa, proyecto=d['proyecto'], is_deleted=False)
+        pg = habilitados.get(servicio=d['servicio'])
+        ultimo = (RegGabineteBase.objects.filter(empresa=empresa, servicio=d['servicio'], is_deleted=False)
                   .order_by('-fecha').first())
         if d['fecha'] < pg.fecha_inicio:
             form.add_error('fecha', f'El contrato empieza el {pg.fecha_inicio:%d/%m/%Y}.')
@@ -99,14 +104,14 @@ def nuevo(request):
         else:
             try:
                 r = RegGabineteBase.objects.create(
-                    empresa=empresa, proyecto=d['proyecto'], fecha=d['fecha'], user=d.get('user') or user,
-                    periodo_desde=servicios.inicio_de_periodo(pg, d['fecha']))
+                    empresa=empresa, proyecto=d['proyecto'], servicio=d['servicio'], fecha=d['fecha'],
+                    user=d.get('user') or user, periodo_desde=servicios.inicio_de_periodo(pg, d['fecha']))
             except ValidationError as exc:
                 form.add_error(None, exc.messages[0])
             except IntegrityError:
-                form.add_error(None, 'Otra persona acaba de crear un informe de este proyecto: vuelve a intentarlo.')
+                form.add_error(None, 'Otra persona acaba de crear un informe de este servicio: vuelve a intentarlo.')
             else:
-                messages.success(request, f'Informe semanal {r.numero} de {r.proyecto.nombre} creado.')
+                messages.success(request, f'Informe semanal {r.numero} de {nombre_con_servicio(r.proyecto, r.servicio)} creado.')
                 return redirect('reg_gabinete_base:detalle', pk=r.pk)
     return render(request, 'reg_gabinete_base/nuevo.html', {'form': form})
 
@@ -164,7 +169,8 @@ def _pantalla(request, r, nombre, errores=None, post=None, status=200):
         'confirmar_incompleta': (f'Faltan datos en: {", ".join(faltan)}. Si emites ahora quedará incompleto y de solo '
                                  'lectura; para completarlo tendrás que crear una revisión.') if faltan else '',
         'puede_reabrir': r.concluido and (user.is_superuser or tiene_capacidad(user, 'reg.reabrir', empresa)),
-        'informes': _visibles(request).vigentes().filter(proyecto_id=r.proyecto_id).order_by('numero'),
+        'informes': _visibles(request).vigentes().filter(servicio_id=r.servicio_id).order_by('numero'),
+        'nombre_servicio': nombre_con_servicio(r.proyecto, r.servicio),
         **revisiones.contexto(user, r, tipo(CLAVE)),
     }, status=status)
 
@@ -252,7 +258,7 @@ def pdf(request, pk):
     from .pdf import reporte
     r = _obtener(request, pk)
     if servicios.medicion(r) is None:
-        messages.error(request, 'El proyecto ya no está habilitado: no se puede generar el informe.')
+        messages.error(request, 'El servicio ya no está habilitado: no se puede generar el informe.')
         return redirect('reg_gabinete_base:detalle', pk=pk)
     resp = HttpResponse(reporte.generar(r), content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{reporte.nombre_archivo(r)}"'

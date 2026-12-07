@@ -18,8 +18,8 @@ from .alcance import registros_visibles
 
 @acceso_modulo('reg')
 def inicio(request):
-    """Resumen del módulo: cuántos registros hay en cada estado, dentro del alcance de la persona. Solo de los
-    tipos de registro activos en la empresa."""
+    """Resumen del módulo: cuántos reportes hay en cada estado, dentro del alcance de la persona. Solo de los
+    tipos de reporte activos en la empresa."""
     user, empresa = request.user, request.empresa
     activos = {t.clave: t for t in tipos.habilitados(empresa)}
 
@@ -109,10 +109,10 @@ def inicio(request):
 
 
 def pestanas_config(activa):
-    """Pestañas de la configuración de Registros (una sola entrada del menú, `Configuración`)."""
+    """Pestañas de la configuración de Reportes (una sola entrada del menú, `Configuración`)."""
     from django.urls import reverse
     return [{'nombre': n, 'url': reverse(u), 'activa': c == activa} for c, n, u in (
-        ('tipos_registro', 'Tipos de registro', 'reg_base:tipos'),
+        ('tipos_registro', 'Tipos de reporte', 'reg_base:tipos'),
         ('pasos', 'Pasos', 'reg_actividades:pasos_config'), ('plantillas', 'Plantillas', 'reg_actividades:plantillas'),
         ('tipos_proyecto', 'Tipos de proyecto', 'proyectos:tipos'))]    # se gestionan en Proyectos (una sola pantalla)
 
@@ -125,7 +125,7 @@ def config(request):
 
 @acceso_modulo('reg', 'reg.config.manage')
 def tipos_registro(request):
-    """Catálogo de TODOS los tipos de registro de la plataforma, con el interruptor que los activa en la empresa."""
+    """Catálogo de TODOS los tipos de reporte de la plataforma, con el interruptor que los activa en la empresa."""
     empresa = request.empresa
     activos = {t.clave for t in tipos.habilitados(empresa)}
     filas = [{'tipo': t, 'activo': t.clave in activos,
@@ -139,7 +139,7 @@ def tipo_alternar(request, clave):
     t = tipos.tipo(clave)
     if tipos.esta_habilitado(request.empresa, clave):
         tipos.deshabilitar(request.empresa, clave)
-        messages.success(request, f'«{t.nombre}» desactivado: se oculta, pero sus registros se conservan.')
+        messages.success(request, f'«{t.nombre}» desactivado: se oculta, pero sus reportes se conservan.')
     else:
         tipos.habilitar(request.empresa, clave)
         messages.success(request, f'«{t.nombre}» activado.')
@@ -201,3 +201,15 @@ def revision_vigente(request, clave, pk):
 def _url_detalle(tipo, registro):
     from django.urls import reverse
     return reverse(tipo.url_detalle, kwargs={'pk': registro.pk})
+
+
+def redirigir_registros(request, resto=''):
+    """El módulo se llamaba «Registros» y vivía en /registros/…: los enlaces guardados (notificaciones, correos,
+    marcadores) se envían con 301 a la misma ruta bajo /reportes/, conservando la empresa y la consulta."""
+    from django.http import HttpResponsePermanentRedirect
+    from django.urls import get_script_prefix
+    resto = resto.replace('config/tipos-de-registro/', 'config/tipos-de-reporte/', 1)
+    destino = f'{get_script_prefix()}reportes/{resto}'
+    if request.META.get('QUERY_STRING'):
+        destino += '?' + request.META['QUERY_STRING']
+    return HttpResponsePermanentRedirect(destino)

@@ -1,0 +1,14 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content_main %}
+{% encabezado titulo=titulo volver_url=volver_url %}{% endencabezado %}
+<form method="post" class="card bg-base-100 max-w-3xl"><div class="card-body gap-4">
+  {% csrf_token %}
+  {% include "components/campos.html" %}
+  <div class="flex justify-end gap-2">
+    <a href="{{ volver_url }}" class="btn btn-ghost">Cancelar</a>
+    <button type="submit" class="btn btn-primary">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+  </div>
+</div></form>
+{% endblock %}

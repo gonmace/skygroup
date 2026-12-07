@@ -1,7 +1,7 @@
 {# Widgets mapa_1p y mapa_2_puntos. El mapa lo dibuja static/js/reg-mapa.js (Leaflet) con los puntos de `data-puntos`. #}
 <div data-mapa data-puntos="{{ b.puntos_json }}"{% if b.save_url and b.hay_clave and b.puntos %} data-save-url="{{ b.save_url }}"{% endif %} class="space-y-3">
   {% if b.puntos %}
-    <div data-mapa-lienzo role="img" aria-label="Mapa con {{ b.puntos|length }} punto{{ b.puntos|length|pluralize }} del registro" class="reg-mapa-lienzo aspect-square w-full max-w-xl overflow-hidden rounded-box bg-base-200"></div>
+    <div data-mapa-lienzo role="img" aria-label="Mapa con {{ b.puntos|length }} punto{{ b.puntos|length|pluralize }} del reporte" class="reg-mapa-lienzo aspect-square w-full max-w-xl overflow-hidden rounded-box bg-base-200"></div>
     {% if b.leyenda %}
       <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" aria-label="Leyenda del mapa">
         {% for l in b.leyenda %}<li class="flex items-center gap-2"><span class="reg-mapa-pin !size-6 !text-xs" data-leyenda-color="{{ l.color }}">{{ l.letra }}</span>{{ l.nombre|default:l.letra }}</li>{% endfor %}

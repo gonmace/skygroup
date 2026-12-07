@@ -91,7 +91,7 @@ class AvanceBase(MotorBase):
 
     def post(self, user, v, datos, paso='obra_avance'):
         self.client.force_login(user)
-        return self.client.post(f'/tekon/registros/construccion/{v.pk}/paso/{paso}/guardar/', datos)
+        return self.client.post(f'/tekon/reportes/construccion/{v.pk}/paso/{paso}/guardar/', datos)
 
     def tabla(self, v):
         d = DatoPaso.objects.get(object_id=v.pk, paso_nombre='obra_avance')
@@ -210,11 +210,11 @@ class ValidacionTests(AvanceBase):
 
     def test_la_pagina_muestra_los_controles_segun_el_rol(self):
         self.client.force_login(self.pmo)
-        html = self.client.get(f'/tekon/registros/construccion/{self.v.pk}/paso/obra_avance/').content.decode()
+        html = self.client.get(f'/tekon/reportes/construccion/{self.v.pk}/paso/obra_avance/').content.decode()
         for texto in ('Aplicar plantilla', 'Agregar ítem', 'data-quitar-fila'):
             self.assertIn(texto, html)
         self.client.force_login(self.ito1)
-        html = self.client.get(f'/tekon/registros/construccion/{self.v.pk}/paso/obra_avance/').content.decode()
+        html = self.client.get(f'/tekon/reportes/construccion/{self.v.pk}/paso/obra_avance/').content.decode()
         for texto in ('Aplicar plantilla', 'Agregar ítem', 'data-quitar-fila'):
             self.assertNotIn(texto, html)
         self.assertIn('readonly', html)                    # nombre e incidencia no editables para el ITO
@@ -245,7 +245,7 @@ class AcumuladoYSenalesTests(AvanceBase):
         self.carga(self.v1, 50, 20)
         v2 = self.crear_visita(date(2026, 4, 1))
         self.client.force_login(self.ito1)
-        filas = self.client.get(f'/tekon/registros/construccion/{v2.pk}/paso/obra_avance/').context['bloques'][0]['filas']
+        filas = self.client.get(f'/tekon/reportes/construccion/{v2.pk}/paso/obra_avance/').context['bloques'][0]['filas']
         self.assertEqual([(f['nombre'], f['anterior'], f['actual']) for f in filas], [('Civil', 50.0, 0.0), ('Montaje', 20.0, 0.0)])
 
     def test_editar_una_visita_antigua_se_propaga_a_las_siguientes(self):
@@ -293,8 +293,8 @@ class AcumuladoYSenalesTests(AvanceBase):
     def test_la_lista_y_el_detalle_muestran_el_avance(self):
         self.carga(self.v1, 50, 0)
         self.client.force_login(self.pmo)
-        self.assertContains(self.client.get('/tekon/registros/construccion/'), '20%')
-        self.assertContains(self.client.get(f'/tekon/registros/construccion/{self.v1.pk}/'), 'Avance 20.0%')
+        self.assertContains(self.client.get('/tekon/reportes/construccion/'), '20%')
+        self.assertContains(self.client.get(f'/tekon/reportes/construccion/{self.v1.pk}/'), 'Avance 20.0%')
 
     def test_completo_requiere_todos_los_elementos_obligatorios(self):
         flag = lambda: RegConstruccion.objects.get(pk=self.v1.pk).completo
@@ -303,18 +303,18 @@ class AcumuladoYSenalesTests(AvanceBase):
         self.post(self.ito1, self.v1, {f'{SLUG}__id': self.ids, f'{SLUG}__actual': ['10', '0'], 'comentario_widget__comentario': 'ok'})
         self.assertFalse(flag())                                                    # faltan las 2 fotos
         self.client.force_login(self.ito1)
-        self.client.post(f'/tekon/registros/construccion/{self.v1.pk}/fotos/obra_avance/subir/', {'fotos': [con_metadatos()]})
+        self.client.post(f'/tekon/reportes/construccion/{self.v1.pk}/fotos/obra_avance/subir/', {'fotos': [con_metadatos()]})
         self.assertFalse(flag())
-        self.client.post(f'/tekon/registros/construccion/{self.v1.pk}/fotos/obra_avance/subir/', {'fotos': [con_metadatos('b.jpg', (1, 2, 3))]})
+        self.client.post(f'/tekon/reportes/construccion/{self.v1.pk}/fotos/obra_avance/subir/', {'fotos': [con_metadatos('b.jpg', (1, 2, 3))]})
         self.assertTrue(flag())                                                     # el libro de obras es opcional
-        self.client.post(f'/tekon/registros/construccion/{self.v1.pk}/paso/obra_avance/guardar/', {'comentario_widget__comentario': ''})
+        self.client.post(f'/tekon/reportes/construccion/{self.v1.pk}/paso/obra_avance/guardar/', {'comentario_widget__comentario': ''})
         self.assertFalse(flag())                                                    # vaciar el comentario lo apaga
         self.client.force_login(self.pmo)
-        self.assertContains(self.client.get('/tekon/registros/construccion/'), 'Avance')
+        self.assertContains(self.client.get('/tekon/reportes/construccion/'), 'Avance')
 
     def test_solo_la_visita_concluida_se_resalta_como_concluida_en_la_lista(self):
         RegConstruccion.objects.filter(pk=self.v1.pk).update(completo=True)       # lleno, pero sin concluir
         self.client.force_login(self.pmo)
-        self.assertNotContains(self.client.get('/tekon/registros/construccion/'), 'fila-estado-ok')
+        self.assertNotContains(self.client.get('/tekon/reportes/construccion/'), 'fila-estado-ok')
         RegConstruccion.objects.filter(pk=self.v1.pk).update(concluido=True)
-        self.assertContains(self.client.get('/tekon/registros/construccion/'), 'fila-estado-ok')
+        self.assertContains(self.client.get('/tekon/reportes/construccion/'), 'fila-estado-ok')

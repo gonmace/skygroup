@@ -81,7 +81,7 @@ class PasoWidgetForm(EstiloMixin, forms.Form):
 
 
 class PlantillaForm(EstiloMixin, forms.ModelForm):
-    tipo_registro = forms.ChoiceField(label='Tipo de registro')
+    tipo_registro = forms.ChoiceField(label='Tipo de reporte')
 
     class Meta:
         model = Plantilla
@@ -98,7 +98,7 @@ class PlantillaForm(EstiloMixin, forms.ModelForm):
         self.fields['tipo_proyecto'].queryset = empresa.tipos_proyecto.all()
         self.fields['tipo_proyecto'].required = False
         for campo in ('accion_cierre', 'documento'):
-            self.fields[campo].choices = [('', 'Predeterminado del tipo de registro')] + [c for c in self.fields[campo].choices if c[0]]
+            self.fields[campo].choices = [('', 'Predeterminado del tipo de reporte')] + [c for c in self.fields[campo].choices if c[0]]
         _estilizar(self)
 
     def validate_constraints(self, *args, **kwargs):
@@ -112,5 +112,5 @@ class PlantillaForm(EstiloMixin, forms.ModelForm):
             if self.instance.pk:
                 otras = otras.exclude(pk=self.instance.pk)
             if otras.exists():
-                raise forms.ValidationError('Ya hay una plantilla activa para ese tipo de registro y de proyecto: desactívala primero.')
+                raise forms.ValidationError('Ya hay una plantilla activa para ese tipo de reporte y de proyecto: desactívala primero.')
         return data

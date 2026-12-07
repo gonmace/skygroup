@@ -1,6 +1,6 @@
 {% extends "shell.html" %}
 {% load static interfaz %}
-{% block page_title %}Registros{% endblock %}
+{% block page_title %}Reportes{% endblock %}
 {% block extra_head %}{% if hay_mapa %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endif %}{% endblock %}
 {% block extra_scripts %}{% if hay_mapa %}<script src="{% static 'vendor/leaflet/leaflet.js' %}" defer></script>
 <script src="{% static 'js/proyectos-mapa.js' %}" defer></script>{% endif %}{% endblock %}

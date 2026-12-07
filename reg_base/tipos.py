@@ -14,7 +14,7 @@ from django.http import Http404
 
 @dataclass(frozen=True)
 class Tipo:
-    clave: str            # va en la URL: /registros/<clave>/<pk>/…
+    clave: str            # va en la URL: /reportes/<clave>/<pk>/…
     modelo: type
     capacidad_ver: str    # capacidad que da acceso al reporte
     url_detalle: str      # nombre de URL del detalle (recibe pk)
@@ -22,7 +22,7 @@ class Tipo:
     descripcion: str = ''
     # Gancho al activar el tipo en una empresa (p. ej. sembrar su plantilla de pasos): fn(empresa).
     al_habilitar: Optional[Callable] = None
-    # Panel del Resumen de Registros: fn(user, empresa) -> dict de contexto (o None) y plantilla que lo pinta.
+    # Panel del Resumen de Reportes: fn(user, empresa) -> dict de contexto (o None) y plantilla que lo pinta.
     panel: Optional[Callable] = None
     plantilla_panel: str = ''
     # Restaura la plantilla de pasos estándar del tipo en una empresa: fn(empresa). Solo si el tipo tiene una.
@@ -44,7 +44,7 @@ def tipo(clave):
     try:
         return _TIPOS[clave]
     except KeyError:
-        raise Http404(f'Tipo de registro desconocido: {clave}')
+        raise Http404(f'Tipo de reporte desconocido: {clave}')
 
 
 def tipo_de_modelo(modelo):
@@ -95,7 +95,7 @@ def habilitar(empresa, clave):
 
 
 def deshabilitar(empresa, clave):
-    """Desactiva el tipo: se oculta, pero sus registros, fotos y plantillas NO se borran."""
+    """Desactiva el tipo: se oculta, pero sus reportes, fotos y plantillas NO se borran."""
     from .models import TipoHabilitado
     TipoHabilitado.objects.filter(empresa=empresa, clave=clave).delete()
     empresa._tipos_habilitados = None
@@ -105,5 +105,5 @@ def tipo_de_request(request, clave):
     """El tipo de la URL, solo si está activo en la empresa de la petición; si no, 404."""
     t = tipo(clave)
     if not esta_habilitado(getattr(request, 'empresa', None), t.clave):
-        raise Http404(f'El tipo de registro «{clave}» no está activo en esta empresa.')
+        raise Http404(f'El tipo de reporte «{clave}» no está activo en esta empresa.')
     return t

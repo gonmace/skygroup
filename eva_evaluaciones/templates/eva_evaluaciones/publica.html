@@ -1,0 +1,57 @@
+{% extends "eva_evaluaciones/publica_base.html" %}
+{% block title %}{{ ronda.nombre }}{% endblock %}
+{% block publica_cuerpo %}
+<section>
+  <h1 class="text-2xl font-semibold">Hola{% if ev.nombre %}, {{ ev.nombre }}{% endif %}</h1>
+  {% if abierta %}
+  <p class="mt-1 max-w-3xl text-sm text-base-content/70">Evalúe el desempeño de cada persona entre el {{ ronda.desde|date:"d/m/Y" }} y el {{ ronda.hasta|date:"d/m/Y" }}. Junto al formulario verá un resumen de lo que esa persona registró en sus reportes diarios del período. Puede hacerlo en varias sesiones con este mismo enlace y corregir una evaluación mientras la ronda siga abierta{% if ronda.vence %} (hasta el {{ ronda.vence|date:"d/m/Y" }}){% endif %}.</p>
+  {% else %}
+  <div role="alert" class="alert mt-3 text-sm">{% include "components/icon.html" with name="lock" cls="size-5" %}<span>Esta evaluación ya no acepta respuestas. Gracias por su participación.</span></div>
+  {% endif %}
+</section>
+
+{% if not ev.nombre %}{% if abierta %}
+<section class="card border border-amber-300 bg-amber-50"><div class="card-body gap-3 p-5">
+  <h2 class="font-semibold">Antes de empezar, escriba sus iniciales</h2>
+  <form method="post" action="{% url 'eva_evaluaciones:publica_datos' ev.token %}" class="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end">{% csrf_token %}
+    <label class="space-y-1 text-sm"><span>{{ datos.nombre.label }} <span class="text-error" aria-hidden="true">*</span></span>{{ datos.nombre }}</label>
+    <label class="space-y-1 text-sm"><span>{{ datos.cargo.label }} <span class="text-base-content/50">(opcional)</span></span>{{ datos.cargo }}</label>
+    <button class="btn btn-primary">Comenzar</button>
+  </form>
+  <p class="text-xs text-base-content/60">En el informe para {{ ronda.empresa.nombre }} no se indica quién dio cada respuesta.</p>
+</div></section>
+{% endif %}{% else %}
+<details class="card bg-base-100">
+  <summary class="cursor-pointer list-none p-4 text-sm font-medium">Sus datos <span class="font-normal text-base-content/60">· {{ ev.nombre }}{% if ev.cargo %}, {{ ev.cargo }}{% endif %} · cambiar</span></summary>
+  <form method="post" action="{% url 'eva_evaluaciones:publica_datos' ev.token %}" class="grid gap-3 px-4 pb-4 sm:grid-cols-[10rem_1fr_auto] sm:items-end">{% csrf_token %}
+    <label class="space-y-1 text-sm"><span>{{ datos.nombre.label }} <span class="text-error" aria-hidden="true">*</span></span>{{ datos.nombre }}</label>
+    <label class="space-y-1 text-sm"><span>{{ datos.cargo.label }} <span class="text-base-content/50">(opcional)</span></span>{{ datos.cargo }}</label>
+    <button class="btn btn-outline btn-sm">Guardar</button>
+  </form>
+</details>
+{% endif %}
+
+<div class="dato-tile max-w-md"><p class="text-xs text-base-content/60">Su avance</p>
+  <p class="text-2xl font-bold tabular-nums">{{ avance.hechas }}<span class="text-sm font-normal text-base-content/60"> de {{ avance.total }} evaluaciones</span></p>
+  <progress class="progress progress-success mt-1 w-full" value="{{ avance.pct }}" max="100"></progress></div>
+
+<section class="space-y-2">
+  {% for a in asignaciones %}
+  {% if abierta and ev.nombre %}<a href="{% url 'eva_evaluaciones:publica_evaluar' ev.token a.pk %}" class="card card-enlace bg-base-100 {% if a.completada %}fila-estado fila-estado-ok tarjeta-franja{% endif %}" data-borrador="{{ a.pk }}">{% else %}<div class="card bg-base-100">{% endif %}
+    <div class="card-body flex-row items-center gap-3 p-4">
+      <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-base-200 text-sm font-semibold" aria-hidden="true">{{ a.evaluado.nombre|slice:":1" }}</span>
+      <div class="min-w-0 flex-1"><p class="font-medium">{{ a.evaluado.nombre }}</p><p class="truncate text-xs text-base-content/60">{{ a.evaluado.cargo_completo }}</p></div>
+      {% if a.completada %}<span class="badge badge-success gap-1" data-estado-guardado>{% include "components/icon.html" with name="check-circle" cls="size-3.5" %}{% if a.sin_trato %}Sin trato{% else %}Evaluada{% endif %}</span>
+      {% else %}<span class="badge badge-ghost" data-estado-guardado>Pendiente</span>{% endif %}
+      {% if abierta %}<span class="badge badge-warning gap-1" data-estado-borrador hidden>{% include "components/icon.html" with name="pencil" cls="size-3.5" %}{% if a.completada %}Cambios sin guardar{% else %}En curso{% endif %}</span>{% endif %}
+      {% if abierta and ev.nombre %}{% include "components/icon.html" with name="chevron-right" cls="size-5 text-base-content/40" %}{% endif %}
+    </div>
+  {% if abierta and ev.nombre %}</a>{% else %}</div>{% endif %}
+  {% empty %}
+  <p class="text-sm text-base-content/60">No tiene personas asignadas.</p>
+  {% endfor %}
+</section>
+{% if avance.total and avance.hechas == avance.total %}
+<div role="status" class="alert alert-success text-sm">{% include "components/icon.html" with name="check-circle" cls="size-5" %}<span>Completó todas sus evaluaciones. ¡Muchas gracias!</span></div>
+{% endif %}
+{% endblock %}

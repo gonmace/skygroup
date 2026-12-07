@@ -1,12 +1,12 @@
-"""Registros → Roles: la pantalla y sus acciones viven en `panel.roles_modulo`."""
+"""Reportes → Roles: la pantalla y sus acciones viven en `panel.roles_modulo`."""
 from django.views.decorators.http import require_POST
 
 from empresas.acceso import acceso_modulo
 from panel import roles_modulo as pantalla_roles
 
 MODULO = 'reg'
-DESCRIPCION = ('Elige quién participa en Registros en la empresa. Quien no participa no ve el módulo ni se le puede poner como responsable; sus registros anteriores se conservan. El cargo marca la regla y puedes hacer excepciones por persona.')
-AYUDA = ('Un Coordinador puede ver todos los registros, activarlos, cambiar el responsable, concluir y reabrir, y habilitar la línea base de Gabinete. Cambiarlo aquí no afecta a otros módulos; cada cargo tiene su Rol en cada uno, y una persona puede tener uno propio solo en Registros. Quien pertenece a un contratista solo alcanza los registros de ese contratista.')
+DESCRIPCION = ('Elige quién participa en Reportes en la empresa. Quien no participa no ve el módulo ni se le puede poner como responsable; sus reportes anteriores se conservan. El cargo marca la regla y puedes hacer excepciones por persona.')
+AYUDA = ('Un Coordinador puede ver todos los reportes, activarlos, cambiar el responsable, concluir y reabrir, y habilitar la línea base de Gabinete. Cambiarlo aquí no afecta a otros módulos; cada cargo tiene su Rol en cada uno, y una persona puede tener uno propio solo en Reportes. Quien pertenece a un contratista solo alcanza los reportes de ese contratista.')
 
 
 @acceso_modulo(MODULO)

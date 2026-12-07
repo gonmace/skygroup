@@ -1,0 +1,29 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}Evaluaciones{% endblock %}
+{% block content_main %}
+{% url 'eva_evaluaciones:ronda_nueva' as url_nueva %}
+{% encabezado titulo="Evaluaciones de desempeño" descripcion="Evaluadores externos (por ejemplo, el cliente) califican al personal activo de Asistencia. Cada evaluador entra con un enlace personal que recibe por correo y ve las estadísticas de actividad de cada persona mientras la evalúa." %}{% if gestiona %}<a href="{{ url_nueva }}" class="btn btn-primary">{% include "components/icon.html" with name="plus" cls="size-4" %} Nueva evaluación</a>{% endif %}{% endencabezado %}
+<div class="table-card overflow-auto">
+  <table class="table tabla-fija">
+    <thead><tr><th>Evaluación</th><th>Período</th><th>Estado</th><th class="text-right">Evaluados</th><th class="text-right">Evaluadores</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+    <tbody>
+    {% for r in rondas %}
+      <tr class="hover">
+        <td class="font-medium"><a class="link link-hover" href="{% url 'eva_evaluaciones:ronda' r.pk %}">{{ r.nombre }}</a></td>
+        <td class="whitespace-nowrap">{{ r.desde|date:"d/m/Y" }} — {{ r.hasta|date:"d/m/Y" }}</td>
+        <td>{% include "eva_evaluaciones/_estado.html" with ronda=r %}</td>
+        <td class="text-right tabular-nums">{{ r.n_evaluados }}</td>
+        <td class="text-right tabular-nums">{{ r.n_evaluadores }}</td>
+        <td class="whitespace-nowrap text-right">
+          <a href="{% url 'eva_evaluaciones:ronda' r.pk %}" class="btn-icono icono-ver" title="Abrir" aria-label="Abrir {{ r.nombre }}">{% include "components/icon.html" with name="eye" cls="size-5" %}</a>
+          <a href="{% url 'eva_evaluaciones:resultados' r.pk %}" class="btn-icono icono-ver" title="Resultados" aria-label="Resultados de {{ r.nombre }}">{% include "components/icon.html" with name="chart" cls="size-5" %}</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="py-10 text-center text-base-content/60">Aún no hay evaluaciones.{% if gestiona %} <a class="link" href="{{ url_nueva }}">Cree la primera</a>.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

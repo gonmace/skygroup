@@ -1,0 +1,16 @@
+{# Encabezado común de una ronda: estado, período y acciones (abrir / cerrar / editar). #}
+{% load interfaz %}
+{% encabezado titulo=ronda.nombre descripcion=descripcion volver_url=volver_url volver_texto="Evaluaciones" pestanas=pestanas %}
+  {% include "eva_evaluaciones/_estado.html" %}
+  {% if gestiona %}
+    <a href="{% url 'eva_evaluaciones:ronda_editar' ronda.pk %}" class="btn btn-sm">{% include "components/icon.html" with name="pencil" cls="size-4" %} Editar</a>
+    <form method="post" action="{% url 'eva_evaluaciones:ronda_estado' ronda.pk %}" class="contents">{% csrf_token %}
+      <input type="hidden" name="volver" value="{{ request.get_full_path }}">
+      {% if ronda.estado == 'abierta' %}
+        <button name="estado" value="cerrada" class="btn btn-sm" data-confirmar="Al cerrar la ronda, los enlaces dejan de aceptar respuestas. Puede volver a abrirla después.">{% include "components/icon.html" with name="lock" cls="size-4" %} Cerrar ronda</button>
+      {% else %}
+        <button name="estado" value="abierta" class="btn btn-sm btn-primary" {% if ronda.estado == 'borrador' %}data-confirmar="Al abrir la ronda, los enlaces aceptan respuestas y el cuestionario ya no se puede editar."{% endif %}>{% include "components/icon.html" with name="unlock" cls="size-4" %} {% if ronda.estado == 'borrador' %}Abrir ronda{% else %}Reabrir{% endif %}</button>
+      {% endif %}
+    </form>
+  {% endif %}
+{% endencabezado %}

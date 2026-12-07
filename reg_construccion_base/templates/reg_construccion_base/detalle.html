@@ -16,7 +16,7 @@
     <div class="flex items-center gap-3">
       <span class="ficha">{% include "components/icon.html" with name="clipboard" cls="size-5" %}</span>
       <div class="min-w-0"><h2 class="card-title text-base leading-tight">Datos de la visita</h2>
-        <p class="text-sm text-base-content/70">{{ r.proyecto.nombre|default:"Sin proyecto" }}</p></div>
+        <p class="text-sm text-base-content/70">{{ r.proyecto.nombre|default:"Sin proyecto" }}{% if r.servicio and r.proyecto.servicios.count > 1 %} · {{ r.servicio.nombre }}{% endif %}</p></div>
     </div>
     {% if r.rev_numero and r.rev_comentario %}<div class="rounded-box bg-base-200 p-3 text-sm"><p class="text-xs font-semibold uppercase tracking-wide text-base-content/60">Motivo de la {{ r.rev_etiqueta }}</p><p>{{ r.rev_comentario }}</p></div>{% endif %}
     {% if puede_escribir %}

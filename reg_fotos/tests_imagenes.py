@@ -39,7 +39,7 @@ class ImagenesBase(FotosBase):
 
     def post(self, user, accion, ids, **extra):
         self.client.force_login(user)
-        return self.client.post(f'/tekon/registros/imagenes/{accion}/', json.dumps({'ids': ids, **extra}),
+        return self.client.post(f'/tekon/reportes/imagenes/{accion}/', json.dumps({'ids': ids, **extra}),
                                 content_type='application/json')
 
 
@@ -47,35 +47,35 @@ class AccesoTests(ImagenesBase):
     def test_superusuario_y_administrador_entran(self):
         for u in (self.root, self.admin):
             self.client.force_login(u)
-            r = self.client.get('/tekon/registros/imagenes/')
+            r = self.client.get('/tekon/reportes/imagenes/')
             self.assertEqual(r.status_code, 200, u.email)
             self.assertContains(r, 'Descargar ZIP')
 
     def test_los_demas_no_entran_ni_siquiera_el_coordinador(self):
         for u in (self.pmo, self.dir_solo, self.ito1, self.patro, self.visita):
             self.client.force_login(u)
-            self.assertEqual(self.client.get('/tekon/registros/imagenes/').status_code, 403, u.email)
+            self.assertEqual(self.client.get('/tekon/reportes/imagenes/').status_code, 403, u.email)
             for accion in ('descargar', 'comprimir', 'eliminar'):
                 self.assertEqual(self.post(u, accion, [self.f1.pk]).status_code, 403, (u.email, accion))
-            self.assertEqual(self.client.get(f'/tekon/registros/imagenes/{self.f1.pk}/archivo/').status_code, 403)
+            self.assertEqual(self.client.get(f'/tekon/reportes/imagenes/{self.f1.pk}/archivo/').status_code, 403)
         self.assertEqual(Foto.objects.count(), 2)
 
     def test_administrador_de_otra_empresa_no_entra(self):
         otro = User.objects.create_user('otro@x.cl', 'x')
         otro.empresas_administradas.add(self.b)
         self.client.force_login(otro)
-        self.assertEqual(self.client.get('/tekon/registros/imagenes/').status_code, 403)
+        self.assertEqual(self.client.get('/tekon/reportes/imagenes/').status_code, 403)
 
     def test_el_menu_solo_lo_muestra_a_administradores(self):
         self.client.force_login(self.admin)
-        self.assertContains(self.client.get('/tekon/registros/imagenes/'), 'href="/tekon/registros/imagenes/"')
+        self.assertContains(self.client.get('/tekon/reportes/imagenes/'), 'href="/tekon/reportes/imagenes/"')
         self.client.force_login(self.pmo)
-        self.assertNotContains(self.client.get('/tekon/registros/'), 'href="/tekon/registros/imagenes/"')
+        self.assertNotContains(self.client.get('/tekon/reportes/'), 'href="/tekon/reportes/imagenes/"')
 
     def test_un_proyecto_sin_codigo_se_muestra_con_su_nombre(self):
         type(self.p1).objects.filter(pk=self.p1.pk).update(codigo='', nombre='Obra sin código')
         self.client.force_login(self.admin)
-        r = self.client.get('/tekon/registros/imagenes/')
+        r = self.client.get('/tekon/reportes/imagenes/')
         self.assertContains(r, '>Obra sin código</span>', count=2)       # el pie de cada ficha
         self.assertContains(r, 'data-info="Obra sin código · ', count=2)   # la foto ampliada
         self.assertNotContains(r, 'Sin proyecto')
@@ -83,14 +83,14 @@ class AccesoTests(ImagenesBase):
         self.assertContains(self.client.get(self.url()), '· Obra sin código ·')   # subtítulo de la galería
 
     def test_anonimo_va_al_login(self):
-        self.assertEqual(self.client.get('/tekon/registros/imagenes/').status_code, 302)
+        self.assertEqual(self.client.get('/tekon/reportes/imagenes/').status_code, 302)
 
     def test_no_sirve_fotos_de_otra_empresa(self):
         from reg_txtss.models import RegTxtss as T
         rb = T.objects.create(empresa=self.b, proyecto=self.pb, user=self.pmo_b)
         ajena = servicios.guardar_foto(subida(), autor=self.pmo_b, registro=rb, etapa='general')
         self.client.force_login(self.root)
-        self.assertEqual(self.client.get(f'/tekon/registros/imagenes/{ajena.pk}/archivo/').status_code, 404)
+        self.assertEqual(self.client.get(f'/tekon/reportes/imagenes/{ajena.pk}/archivo/').status_code, 404)
         self.assertEqual(self.post(self.root, 'eliminar', [ajena.pk]).json()['eliminadas'], 0)
         self.assertTrue(Foto.objects.filter(pk=ajena.pk).exists())
 
@@ -98,7 +98,7 @@ class AccesoTests(ImagenesBase):
 class ListaTests(ImagenesBase):
     def test_filtros_y_orden(self):
         self.client.force_login(self.admin)
-        get = lambda q='': self.client.get('/tekon/registros/imagenes/' + q)   # noqa: E731
+        get = lambda q='': self.client.get('/tekon/reportes/imagenes/' + q)   # noqa: E731
         self.assertEqual(get().context['total'], 2)
         self.assertEqual(get('?etapa=sitio').context['total'], 1)
         self.assertEqual(get('?proyecto=%d' % self.p1.pk).context['total'], 2)
@@ -111,9 +111,9 @@ class ListaTests(ImagenesBase):
 
     def test_sirve_original_y_miniatura(self):
         self.client.force_login(self.admin)
-        r = self.client.get(f'/tekon/registros/imagenes/{self.f1.pk}/archivo/')
+        r = self.client.get(f'/tekon/reportes/imagenes/{self.f1.pk}/archivo/')
         self.assertEqual((r.status_code, r['Content-Type']), (200, 'image/jpeg'))
-        self.assertEqual(self.client.get(f'/tekon/registros/imagenes/{self.f1.pk}/miniatura/').status_code, 200)
+        self.assertEqual(self.client.get(f'/tekon/reportes/imagenes/{self.f1.pk}/miniatura/').status_code, 200)
 
 
 class DescargarTests(ImagenesBase):
@@ -321,11 +321,11 @@ class EliminarTests(ImagenesBase):
 
     def test_solo_post(self):
         self.client.force_login(self.admin)
-        self.assertEqual(self.client.get('/tekon/registros/imagenes/eliminar/').status_code, 405)
+        self.assertEqual(self.client.get('/tekon/reportes/imagenes/eliminar/').status_code, 405)
 
     def test_json_invalido(self):
         self.client.force_login(self.admin)
-        r = self.client.post('/tekon/registros/imagenes/eliminar/', 'no es json', content_type='application/json')
+        r = self.client.post('/tekon/reportes/imagenes/eliminar/', 'no es json', content_type='application/json')
         self.assertEqual(r.status_code, 400)
 
     def test_recalcula_lo_completo_de_construccion(self):

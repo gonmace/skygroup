@@ -1,4 +1,4 @@
-"""Pantalla «Imágenes» de Registros: todas las fotos de la empresa para borrarlas, comprimirlas o descargarlas.
+"""Pantalla «Imágenes» de Reportes: todas las fotos de la empresa para borrarlas, comprimirlas o descargarlas.
 
 Solo la usan el superusuario y los administradores de sistema de la empresa (se definen en Plataforma, fuera de la
 matriz de cargos). Trabaja sobre el almacenamiento privado (puede ser S3), nunca con rutas de disco."""
@@ -70,7 +70,7 @@ def solo_administracion(vista):
 # ── Consulta ──────────────────────────────────────────────────────────────────
 
 def _modelos():
-    """{content_type_id: Tipo} de los tipos de registro que existen en la plataforma."""
+    """{content_type_id: Tipo} de los tipos de reporte que existen en la plataforma."""
     return {ContentType.objects.get_for_model(t.modelo).pk: t for t in tipos.todos()}
 
 
@@ -459,4 +459,4 @@ def eliminar(request):
     logger.info('imágenes: %s eliminó %s foto(s) de %s', request.user.pk, borradas, request.empresa.slug)
     return JsonResponse({'success': True, 'eliminadas': borradas, 'omitidas': omitidas,
                          'message': f'{borradas} foto(s) eliminada(s).'
-                                    + (f' {omitidas} omitida(s) (registro concluido o error de almacenamiento).' if omitidas else '')})
+                                    + (f' {omitidas} omitida(s) (reporte concluido o error de almacenamiento).' if omitidas else '')})

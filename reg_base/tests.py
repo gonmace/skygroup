@@ -177,18 +177,18 @@ class ConfigYModuloTests(BaseRegistros):
     def test_solo_el_superusuario_configura(self):
         for u in (self.pmo, self.dir1, self.ito1, self.visita):
             self.client.force_login(u)
-            for url in ('/tekon/registros/config/', '/tekon/registros/config/tipos-de-registro/'):
+            for url in ('/tekon/reportes/config/', '/tekon/reportes/config/tipos-de-reporte/'):
                 self.assertEqual(self.client.get(url).status_code, 403, (u.email, url))
         self.client.force_login(self.root)
-        self.assertEqual(self.client.get('/tekon/registros/config/tipos-de-registro/').status_code, 200)
+        self.assertEqual(self.client.get('/tekon/reportes/config/tipos-de-reporte/').status_code, 200)
         # La URL de siempre lleva a los tipos de proyecto, que se gestionan solo en Proyectos.
-        self.assertRedirects(self.client.get('/tekon/registros/config/'), '/tekon/proyectos/tipos/')
+        self.assertRedirects(self.client.get('/tekon/reportes/config/'), '/tekon/proyectos/tipos/')
 
     def test_el_administrador_no_configura_registros(self):
         adm = User.objects.create_user('adm@example.com', 'x')
         adm.empresas_administradas.add(self.a)
         self.client.force_login(adm)
-        for url in ('/tekon/registros/config/tipos-de-registro/', '/tekon/registros/config/pasos/'):
+        for url in ('/tekon/reportes/config/tipos-de-reporte/', '/tekon/reportes/config/pasos/'):
             self.assertEqual(self.client.get(url).status_code, 403, url)
 
     def test_tipos_de_proyecto_titula_por_el_nombre_del_campo_de_la_empresa(self):
@@ -226,7 +226,7 @@ class ConfigYModuloTests(BaseRegistros):
         sin = crear_empresa(nombre='Sin', slug='sinreg', modulos=['tar'])
         u = persona('x@sin.cl', sin, RolBase.COORDINADOR)
         self.client.force_login(u)
-        for url in ('/sinreg/registros/', '/sinreg/registros/txtss/', '/sinreg/registros/construccion/'):
+        for url in ('/sinreg/reportes/', '/sinreg/reportes/txtss/', '/sinreg/reportes/construccion/'):
             self.assertEqual(self.client.get(url).status_code, 404, url)
 
     def test_inicio_resume_solo_lo_que_ve_cada_rol(self):
@@ -234,25 +234,25 @@ class ConfigYModuloTests(BaseRegistros):
         RegTxtss.objects.create(empresa=self.a, proyecto=self.p1, user=self.ito1)
         RegTxtss.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito3, concluido=True)
         self.client.force_login(self.ito1)
-        tarjetas = {t['nombre']: t for t in self.client.get('/tekon/registros/').context['tarjetas']}
+        tarjetas = {t['nombre']: t for t in self.client.get('/tekon/reportes/').context['tarjetas']}
         self.assertEqual((tarjetas['TX/TSS Poste']['reportes'], tarjetas['TX/TSS Poste']['vacios'], tarjetas['TX/TSS Poste']['sitios']), (1, 1, 1))
         self.client.force_login(self.pmo)
-        tarjetas = {t['nombre']: t for t in self.client.get('/tekon/registros/').context['tarjetas']}
+        tarjetas = {t['nombre']: t for t in self.client.get('/tekon/reportes/').context['tarjetas']}
         poste, torre = tarjetas['TX/TSS Poste'], tarjetas['TX/TSS Torre']   # una tarjeta por tipo de proyecto
         self.assertEqual((poste['reportes'], poste['vacios'], poste['concluidos'], poste['sitios']), (1, 1, 0, 1))
         self.assertEqual((torre['reportes'], torre['vacios'], torre['concluidos'], torre['sitios']), (1, 0, 1, 1))
         self.assertFalse(tarjetas['Construcción']['con_estados'])   # construcción no usa vacío/en proceso/concluido
 
     def test_menu_del_modulo_segun_capacidades(self):
-        nombres = lambda u: [i['nombre'] for i in (self.client.force_login(u) or self.client.get('/tekon/registros/')).context['menu_lateral']]
+        nombres = lambda u: [i['nombre'] for i in (self.client.force_login(u) or self.client.get('/tekon/reportes/')).context['menu_lateral']]
         for u in (self.pmo, self.ito1):   # Configuración, Pasos y Plantillas son solo del superusuario
-            for admin in ('Configuración', 'Tipos de registro', 'Pasos', 'Plantillas'):
+            for admin in ('Configuración', 'Tipos de reporte', 'Pasos', 'Plantillas'):
                 self.assertNotIn(admin, nombres(u), (u.email, admin))
         root = nombres(self.root)
         self.assertIn('Configuración', root)          # una sola entrada: Pasos y Plantillas son sus pestañas
         self.assertNotIn('Pasos', root)
         self.assertNotIn('Plantillas', root)
-        self.assertEqual(root[-1], 'Roles-Registros')                                # «Roles» va siempre al pie
+        self.assertEqual(root[-1], 'Roles-Reportes')                                # «Roles» va siempre al pie
         self.assertEqual(nombres(self.ito1), ['Resumen', 'TX/TSS', 'Construcción',
                                               'Supervisión Campo', 'Hallazgos'])   # los tipos de proyecto son pestañas; solo los tipos activos
 
@@ -290,7 +290,7 @@ class PanelConstruccionTests(BaseRegistros):
 
     def contexto(self, user):
         self.client.force_login(user)
-        return self.client.get('/tekon/registros/').context
+        return self.client.get('/tekon/reportes/').context
 
     def test_kpis_y_listas_para_quien_ve_todo(self):
         c = self.contexto(self.pmo)
@@ -325,7 +325,7 @@ class PanelConstruccionTests(BaseRegistros):
 
     def test_otra_empresa_no_ve_datos_ajenos(self):
         self.client.force_login(self.pmo_b)
-        c = self.client.get('/otra/registros/').context
+        c = self.client.get('/otra/reportes/').context
         self.assertEqual(c['kpis']['proyectos'], 0)
         self.assertEqual(c['puntos'], [])
         self.assertEqual(c['actividad'], [])
@@ -346,18 +346,18 @@ class AdministradorSoloLecturaTests(BaseRegistros):
 
     def get(self, ruta, user=None):
         self.client.force_login(user or self.adm)
-        return self.client.get(f'/tekon/registros/{ruta}')
+        return self.client.get(f'/tekon/reportes/{ruta}')
 
     def post(self, ruta):
         self.client.force_login(self.adm)
-        return self.client.post(f'/tekon/registros/{ruta}')
+        return self.client.post(f'/tekon/reportes/{ruta}')
 
     def test_ve_resumen_listas_detalle_y_pdf_de_toda_la_empresa(self):
         for ruta in ('', 'txtss/', 'construccion/', f'txtss/{self.tx.pk}/', f'construccion/{self.co.pk}/',
                      f'txtss/{self.tx.pk}/pdf/', f'construccion/{self.co.pk}/pdf/', f'txtss/{self.tx.pk}/fotos/general/',
                      'imagenes/'):
             self.assertEqual(self.get(ruta).status_code, 200, ruta)
-        for ruta in ('config/', 'config/tipos-de-registro/'):      # la configuración es solo del superusuario
+        for ruta in ('config/', 'config/tipos-de-reporte/'):      # la configuración es solo del superusuario
             self.assertEqual(self.get(ruta).status_code, 403, ruta)
 
     def test_no_ve_registros_de_otra_empresa(self):
@@ -391,4 +391,4 @@ class AdministradorSoloLecturaTests(BaseRegistros):
         """La lectura para administradores no altera lo que tienen los cargos: el Observador sigue sin editar."""
         self.assertEqual(self.get('txtss/', self.patro).status_code, 200)
         self.client.force_login(self.patro)
-        self.assertEqual(self.client.post(f'/tekon/registros/txtss/{self.tx.pk}/concluir/').status_code, 403)
+        self.assertEqual(self.client.post(f'/tekon/reportes/txtss/{self.tx.pk}/concluir/').status_code, 403)

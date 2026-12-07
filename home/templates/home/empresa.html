@@ -18,7 +18,7 @@
 <h2 class="mb-4 text-sm font-medium uppercase tracking-wider text-base-content/60">Módulos</h2>
 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
   {% for m in lanzador_modulos %}
-    {% if m.estado != "no_habilitado" or request.user.is_superuser %}
+    {% if m.estado == "disponible" or m.estado == "proximamente" or request.user.is_superuser %}{# sin acceso o no habilitado: no se muestra #}
     {% if m.estado == "disponible" %}<a href="{{ m.url }}" aria-label="Abrir {{ m.nombre }}" {% if m.accion %}data-accion="{{ m.accion }}" aria-haspopup="dialog" aria-controls="msj" {% endif %}class="mod-card group {{ m.clases|cut:'mod-chip' }}">
     {% else %}<div aria-disabled="true" class="mod-card {% if m.estado == 'proximamente' %}mod-card-pronto{% else %}mod-card-off{% endif %} {{ m.clases|cut:'mod-chip' }}">{% endif %}
       {% if m.estado == "proximamente" %}<span class="mod-cinta">Próximamente</span>{% elif m.beta and m.estado == "disponible" %}<span class="mod-cinta">Beta</span>{% endif %}

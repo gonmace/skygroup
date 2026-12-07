@@ -1,0 +1,26 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}A quién evalúa {{ evaluador.nombre_visible }}{% endblock %}
+{% block content_main %}
+{% encabezado titulo="A quién evalúa "|add:evaluador.nombre descripcion="Marque a las personas con quienes trabaja. Si las marca a todas, también recibirá a quienes se sumen a la ronda después." volver_url=volver_url volver_texto=ronda.nombre %}{% endencabezado %}
+<form method="post" class="table-card overflow-auto">{% csrf_token %}
+  <table class="table tabla-fija">
+    <thead><tr><th class="w-10"><span class="sr-only">Evalúa</span></th><th>Persona</th><th>Cargo</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr class="hover">
+        <td><input type="checkbox" class="checkbox checkbox-sm" name="evaluados" value="{{ f.e.pk }}" id="ev-{{ f.e.pk }}" {% if f.marcado %}checked{% endif %}></td>
+        <td><label for="ev-{{ f.e.pk }}" class="font-medium">{{ f.e.nombre }}</label></td>
+        <td class="text-sm">{{ f.e.cargo_completo }}</td>
+        <td>{% if f.respondida %}<span class="badge badge-success badge-sm gap-1">{% include "components/icon.html" with name="check-circle" cls="size-3.5" %}Respondida</span>{% elif f.marcado %}<span class="badge badge-ghost badge-sm">Pendiente</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="4" class="py-8 text-center text-base-content/60">La ronda no tiene personas para evaluar.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <div class="flex justify-end gap-2 border-t border-base-content/10 p-4">
+    <a href="{{ volver_url }}" class="btn btn-ghost">Cancelar</a>
+    <button class="btn btn-primary">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+  </div>
+</form>
+<p class="mt-2 text-xs text-base-content/60">Una evaluación ya respondida se conserva aunque la desmarque.</p>
+{% endblock %}

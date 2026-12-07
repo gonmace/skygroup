@@ -18,7 +18,7 @@ class IntegridadTests(AvanceBase):
         RegConstruccion.objects.filter(pk=self.v2.pk).update(concluido=True)
 
     def url(self, v, accion):
-        return f'/tekon/registros/construccion/{v.pk}/{accion}/'
+        return f'/tekon/reportes/construccion/{v.pk}/{accion}/'
 
     # ── regla base ─────────────────────────────────────────────────────────────
     def test_posterior_concluida_solo_cuenta_visitas_de_fechas_posteriores_del_mismo_proyecto(self):
@@ -109,7 +109,7 @@ class IntegridadTests(AvanceBase):
         self.client.force_login(self.pmo)
         r = self.client.post(self.url(self.v1, 'nueva-visita'), {'fecha': '2026-05-01'})
         nueva = RegConstruccion.objects.get(fecha=date(2026, 5, 1))
-        self.assertRedirects(r, f'/tekon/registros/construccion/{nueva.pk}/')
+        self.assertRedirects(r, f'/tekon/reportes/construccion/{nueva.pk}/')
         self.assertEqual((nueva.revision, nueva.estado_obra, nueva.nombre_obra, nueva.descripcion, nueva.contratista_id),
                          (2, 'SIN_INICIAR', 'Torre Sur II', 'Ampliación', self.c1.pk))
         self.assertEqual(nueva.user_id, self.v1.user_id)                  # el coordinador no se vuelve responsable
@@ -138,7 +138,7 @@ class IntegridadTests(AvanceBase):
     def test_activar_una_visita_anterior_a_una_concluida_se_rechaza(self):
         self.concluir_v2()
         self.client.force_login(self.pmo)
-        self.client.post('/tekon/registros/construccion/activar/',
+        self.client.post('/tekon/reportes/construccion/activar/',
                          {'proyecto': self.t1.pk, 'fecha': '2026-03-20', 'user': self.ito1.pk})
         self.assertFalse(RegConstruccion.objects.filter(fecha=date(2026, 3, 20)).exists())
 

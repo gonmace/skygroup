@@ -1,4 +1,4 @@
-"""Pantalla «Roles» de un módulo (Asistencia, Registros y Tareas comparten arquitectura): una tarjeta por cargo, la del
+"""Pantalla «Roles» de un módulo (Asistencia, Reportes y Tareas comparten arquitectura): una tarjeta por cargo, la del
 Administrador (con el Rol del grupo) y la del Superusuario. Cada app declara sus vistas y URLs (`participantes`,
 `participantes_cargo`, `…_cargo_rol`, `…_persona`, `…_persona_rol`, `…_administrador`, `…_administradores`,
 `…_administradores_rol`) y llama aquí. La regla vive en `cuentas.participacion`."""
@@ -13,7 +13,7 @@ from cuentas.capacidades import administra, capacidades_de
 from cuentas.models import Membresia, RolEmpresa
 from cuentas.roles import RolBase, jerarquia_de, opciones_rol, rol_cargo, rol_de_administradores
 
-NOMBRES = {'jor': 'Asistencia', 'reg': 'Registros', 'tar': 'Tareas', 'msj': 'Mensajería'}
+NOMBRES = {'jor': 'Asistencia', 'reg': 'Reportes', 'tar': 'Tareas', 'msj': 'Mensajería'}
 URLS = {'jor': 'jor_diario', 'reg': 'reg_base', 'tar': 'tar_tickets', 'msj': 'mje_mensajes'}
 
 

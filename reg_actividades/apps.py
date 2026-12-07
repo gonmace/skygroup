@@ -4,7 +4,7 @@ from django.apps import AppConfig
 class RegActividadesConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'reg_actividades'
-    verbose_name = 'Pasos de Registros'
+    verbose_name = 'Pasos de Reportes'
 
     def ready(self):
         from reg_base.estado import registrar_fuente

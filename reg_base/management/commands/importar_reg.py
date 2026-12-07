@@ -15,7 +15,7 @@ class Command(BaseCommand):
         parser.add_argument('--media', default='backups/legacy/reg_media', help='Carpeta con photos/ y google_maps/.')
         parser.add_argument('--sin-archivos', action='store_true', help='No importar fotos ni imágenes de mapa.')
         parser.add_argument('--limpiar', action='store_true', help='Antes, borrar los datos de ejemplo de la empresa.')
-        parser.add_argument('--desde', help='AAAA-MM-DD: solo crea registros con esa fecha en adelante.')
+        parser.add_argument('--desde', help='AAAA-MM-DD: solo crea reportes con esa fecha en adelante.')
         parser.add_argument('--dry-run', action='store_true', help='Ejecuta todo y revierte al final (muestra los conteos). No copia fotos ni mapas.')
 
     def handle(self, *args, slug, dir, media, sin_archivos, limpiar, dry_run, desde=None, **opts):

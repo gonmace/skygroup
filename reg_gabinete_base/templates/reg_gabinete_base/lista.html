@@ -10,15 +10,15 @@
     <h2 class="text-2xl font-semibold">Supervisión Gabinete</h2>
     <p class="text-sm text-base-content/70">Informe semanal: avance programado frente a real, hitos, avance financiero, cambios y calidad.</p>
   </div>
-  {% if puede_nuevo and habilitados %}<a href="{% url 'reg_gabinete_base:nuevo' %}{% if sel %}?proyecto={{ sel }}{% endif %}" class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo informe</a>{% endif %}
+  {% if puede_nuevo and habilitados %}<a href="{% url 'reg_gabinete_base:nuevo' %}{% if sel %}?proyecto={{ sel_proyecto }}&amp;servicio={{ sel }}{% endif %}" class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo informe</a>{% endif %}
 </div>
 {% if not habilitados %}
 <div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="calendar" cls="size-5" %}</span>Para crear informes primero hay que habilitar un {{ termino_proyecto|lower }} con su línea base.{% if puede_gestionar %} <a class="link" href="{% url 'reg_gabinete_base:habilitar' %}">Habilitar uno</a>.{% endif %}</div>
 {% else %}
 <form method="get" class="mb-3 flex flex-wrap items-center gap-2">
   <label for="gb-filtro" class="text-sm font-medium">{{ termino_proyecto }}</label>
-  <select id="gb-filtro" name="proyecto" class="select select-sm w-auto max-w-full">
-    <option value="">Todos</option>{% for pg in habilitados %}<option value="{{ pg.proyecto_id }}"{% if pg.proyecto_id == sel %} selected{% endif %}>{% if pg.proyecto.codigo %}{{ pg.proyecto.codigo }} · {% endif %}{{ pg.proyecto.nombre }}</option>{% endfor %}
+  <select id="gb-filtro" name="servicio" class="select select-sm w-auto max-w-full">
+    <option value="">Todos</option>{% for pg in habilitados %}<option value="{{ pg.servicio_id }}"{% if pg.servicio_id == sel %} selected{% endif %}>{% if pg.proyecto.codigo %}{{ pg.proyecto.codigo }} · {% endif %}{{ pg.proyecto.nombre }}{% if pg.proyecto_id in varios %} · {{ pg.servicio.nombre }}{% endif %}</option>{% endfor %}
   </select>
   <button class="btn btn-sm gap-1">{% include "components/icon.html" with name="search" cls="size-4" %} Filtrar</button>
 </form>
@@ -29,7 +29,7 @@
   {% for r in pagina %}
     <tr class="fila-estado {% if r.color == 'verde' %}fila-estado-ok{% elif r.color == 'amarillo' %}fila-estado-parcial{% else %}fila-estado-vacio{% endif %}">
       <td class="whitespace-nowrap font-medium">Semana {{ r.numero }}{% if r.rev_numero %} <span class="text-xs font-normal text-base-content/60">{{ r.rev_etiqueta }}</span>{% endif %}</td>
-      <td>{{ r.proyecto.nombre|default:"—" }}</td>
+      <td>{{ r.proyecto.nombre|default:"—" }}{% if r.proyecto_id in varios and r.servicio %}<span class="block text-xs text-base-content/60">{{ r.servicio.nombre }}</span>{% endif %}</td>
       <td class="whitespace-nowrap tabular-nums">{{ r.periodo_desde|date:"d/m/Y" }} – {{ r.fecha|date:"d/m/Y" }}</td>
       <td>{{ r.responsable_nombre }}</td>
       <td>{% if r.concluido %}<span class="badge badge-success badge-soft badge-sm gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Emitido</span>{% elif r.color == 'amarillo' %}<span class="badge badge-warning badge-soft badge-sm gap-1">{% include "components/icon.html" with name="pencil" cls="size-3" %} En borrador</span>{% else %}<span class="badge badge-error badge-soft badge-sm gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Sin datos</span>{% endif %}</td>
@@ -42,9 +42,9 @@
   </tbody>
 </table></div>
 {% if pagina.has_other_pages %}<div class="mt-3 flex items-center justify-center gap-2">
-  {% if pagina.has_previous %}<a class="btn btn-sm" href="?proyecto={{ sel|default:'' }}&page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+  {% if pagina.has_previous %}<a class="btn btn-sm" href="?servicio={{ sel|default:'' }}&page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
   <span class="text-sm tabular-nums">{{ pagina.number }} / {{ pagina.paginator.num_pages }}</span>
-  {% if pagina.has_next %}<a class="btn btn-sm" href="?proyecto={{ sel|default:'' }}&page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+  {% if pagina.has_next %}<a class="btn btn-sm" href="?servicio={{ sel|default:'' }}&page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
 </div>{% endif %}
 {% else %}<div class="reg-vacio">Todavía no hay informes.</div>{% endif %}
 {% endif %}

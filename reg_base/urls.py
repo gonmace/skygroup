@@ -1,23 +1,25 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from . import views, views_participantes
 
 app_name = 'reg_base'
 
 urlpatterns = [
-    path('registros/', views.inicio, name='inicio'),
-    path('registros/participantes/', views_participantes.participantes, name='participantes'),
-    path('registros/participantes/administrador/<int:pk>/', views_participantes.administrador, name='participantes_administrador'),
-    path('registros/participantes/administradores/', views_participantes.administradores, name='participantes_administradores'),
-    path('registros/participantes/administradores/rol/', views_participantes.administradores_rol, name='participantes_administradores_rol'),
-    path('registros/participantes/cargo/<int:pk>/', views_participantes.cargo, name='participantes_cargo'),
-    path('registros/participantes/cargo/<int:pk>/rol/', views_participantes.cargo_rol, name='participantes_cargo_rol'),
-    path('registros/participantes/persona/<int:pk>/', views_participantes.persona, name='participantes_persona'),
-    path('registros/participantes/persona/<int:pk>/rol/', views_participantes.persona_rol, name='participantes_persona_rol'),
-    path('registros/config/', views.config, name='config'),
-    path('registros/config/tipos-de-registro/', views.tipos_registro, name='tipos'),
-    path('registros/config/tipos-de-registro/<slug:clave>/alternar/', views.tipo_alternar, name='tipo_alternar'),
-    path('registros/config/tipos-de-registro/<slug:clave>/restaurar/', views.tipo_restaurar, name='tipo_restaurar'),
-    path('registros/<slug:clave>/<int:pk>/revisiones/nueva/', views.revision_nueva, name='revision_nueva'),
-    path('registros/<slug:clave>/<int:pk>/revisiones/vigente/', views.revision_vigente, name='revision_vigente'),
+    path('reportes/', views.inicio, name='inicio'),
+    path('reportes/participantes/', views_participantes.participantes, name='participantes'),
+    path('reportes/participantes/administrador/<int:pk>/', views_participantes.administrador, name='participantes_administrador'),
+    path('reportes/participantes/administradores/', views_participantes.administradores, name='participantes_administradores'),
+    path('reportes/participantes/administradores/rol/', views_participantes.administradores_rol, name='participantes_administradores_rol'),
+    path('reportes/participantes/cargo/<int:pk>/', views_participantes.cargo, name='participantes_cargo'),
+    path('reportes/participantes/cargo/<int:pk>/rol/', views_participantes.cargo_rol, name='participantes_cargo_rol'),
+    path('reportes/participantes/persona/<int:pk>/', views_participantes.persona, name='participantes_persona'),
+    path('reportes/participantes/persona/<int:pk>/rol/', views_participantes.persona_rol, name='participantes_persona_rol'),
+    path('reportes/config/', views.config, name='config'),
+    path('reportes/config/tipos-de-reporte/', views.tipos_registro, name='tipos'),
+    path('reportes/config/tipos-de-reporte/<slug:clave>/alternar/', views.tipo_alternar, name='tipo_alternar'),
+    path('reportes/config/tipos-de-reporte/<slug:clave>/restaurar/', views.tipo_restaurar, name='tipo_restaurar'),
+    path('reportes/<slug:clave>/<int:pk>/revisiones/nueva/', views.revision_nueva, name='revision_nueva'),
+    path('reportes/<slug:clave>/<int:pk>/revisiones/vigente/', views.revision_vigente, name='revision_vigente'),
+    # Rutas de antes del cambio de nombre (Registros → Reportes): 301 a la misma ruta bajo /reportes/.
+    re_path(r'^registros/(?P<resto>.*)$', views.redirigir_registros, name='redirigir_registros'),
 ]

@@ -25,6 +25,7 @@
 @source "../../../jor_diario";
 @source "../../../jor_actividades";
 @source "../../../jor_reportes";
+@source "../../../eva_evaluaciones";
 @source "../../../jor_visitas";
 @source "../../../static/js";
 /* Spinner estándar: los tamaños se arman dinámicamente (components/spinner.html, shell.js) */
@@ -110,7 +111,7 @@
 
 /* ── Color por módulo ────────────────────────────────────────────────────────
    Cada módulo tiene su pastel FIJO (no sigue al color de marca de la empresa, que queda para botones,
-   enlaces y foco): Registros = cielo, Tareas = lavanda, Asistencia = menta. Se evitan verde, ámbar y rojo
+   enlaces y foco): Reportes = cielo, Tareas = lavanda, Asistencia = menta. Se evitan verde, ámbar y rojo
    porque ya significan estado. --mod-soft: fondo · --mod-ink: icono/texto (≥ 4.5:1 sobre el pastel y las
    superficies) · --mod-line: filete de la cabecera. `.mod-*` pinta un chip; `[data-modulo]` en el shell
    hereda las variables a la barra lateral y la cabecera. */
@@ -120,6 +121,7 @@
   --mod-jor-soft: oklch(.95 .055 78);  --mod-jor-ink: oklch(.42 .10 62);   --mod-jor-line: oklch(.82 .10 78);
   --mod-msj-soft: oklch(.94 .06 152);  --mod-msj-ink: oklch(.40 .11 152);  --mod-msj-line: oklch(.80 .10 152);
   --mod-apu-soft: oklch(.955 .028 355); --mod-apu-ink: oklch(.44 .12 355);  --mod-apu-line: oklch(.86 .06 355);
+  --mod-eva-soft: oklch(.94 .045 195);  --mod-eva-ink: oklch(.40 .09 195);  --mod-eva-line: oklch(.80 .08 195);
 }
 [data-theme="dark"] {
   --mod-reg-soft: oklch(.30 .05 235); --mod-reg-ink: oklch(.85 .09 235); --mod-reg-line: oklch(.55 .09 235);
@@ -127,12 +129,14 @@
   --mod-jor-soft: oklch(.32 .06 78);  --mod-jor-ink: oklch(.88 .10 85);  --mod-jor-line: oklch(.58 .10 78);
   --mod-msj-soft: oklch(.30 .06 152); --mod-msj-ink: oklch(.86 .11 152); --mod-msj-line: oklch(.55 .10 152);
   --mod-apu-soft: oklch(.30 .06 355); --mod-apu-ink: oklch(.86 .10 355); --mod-apu-line: oklch(.55 .10 355);
+  --mod-eva-soft: oklch(.30 .05 195); --mod-eva-ink: oklch(.86 .09 195); --mod-eva-line: oklch(.55 .09 195);
 }
 .mod-reg, [data-modulo="reg"] { --mod-soft: var(--mod-reg-soft); --mod-ink: var(--mod-reg-ink); --mod-line: var(--mod-reg-line); }
 .mod-tar, [data-modulo="tar"] { --mod-soft: var(--mod-tar-soft); --mod-ink: var(--mod-tar-ink); --mod-line: var(--mod-tar-line); }
 .mod-jor, [data-modulo="jor"] { --mod-soft: var(--mod-jor-soft); --mod-ink: var(--mod-jor-ink); --mod-line: var(--mod-jor-line); }
 .mod-msj, [data-modulo="msj"] { --mod-soft: var(--mod-msj-soft); --mod-ink: var(--mod-msj-ink); --mod-line: var(--mod-msj-line); }
 .mod-apu, [data-modulo="apu"] { --mod-soft: var(--mod-apu-soft); --mod-ink: var(--mod-apu-ink); --mod-line: var(--mod-apu-line); }
+.mod-eva, [data-modulo="eva"] { --mod-soft: var(--mod-eva-soft); --mod-ink: var(--mod-eva-ink); --mod-line: var(--mod-eva-line); }
 .mod-chip { background: var(--mod-soft); color: var(--mod-ink); }
 /* Tarjetas de módulo del inicio: invitan al clic. Fondo con el pastel del módulo que se enciende al pasar,
    icono grande, descripción y llamada «Abrir →» que avanza. Respeta reduced-motion. */
@@ -281,7 +285,7 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
   }
 }
 .btn:is(.btn-primary, .btn-secondary, .btn-accent, .btn-neutral, .btn-info, .btn-success, .btn-warning, .btn-error):focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
-/* Mapas de Registros (Leaflet): marcador circular con la letra del punto; el color llega por CSSOM (--pin) y el
+/* Mapas de Reportes (Leaflet): marcador circular con la letra del punto; el color llega por CSSOM (--pin) y el
    lienzo crea su propio contexto de apilamiento para no pasar por encima de la cabecera ni de los menús. */
 .reg-mapa-lienzo { isolation: isolate; }
 /* Controles del mapa más pequeños que los de Leaflet (30 px en táctil). */
@@ -303,7 +307,7 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 .badge-azul { --badge-color: #2563eb; }
 [data-theme="dark"] .badge-violeta { --badge-color: #a78bfa; }
 [data-theme="dark"] .badge-azul { --badge-color: #60a5fa; }
-/* Mismos colores para las barras del panel de Registros (barra de estados en SVG y puntos de la leyenda). */
+/* Mismos colores para las barras del panel de Reportes (barra de estados en SVG y puntos de la leyenda). */
 .bg-violeta { background-color: #7c3aed; }
 .bg-azul { background-color: #2563eb; }
 .fill-violeta { fill: #7c3aed; }
@@ -475,7 +479,7 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; animation-duration: 0s !important; } }
 
-/* Registros · pasos como app móvil: título a la izquierda, primer botón en una columna central unida por una línea
+/* Reportes · pasos como app móvil: título a la izquierda, primer botón en una columna central unida por una línea
    vertical y el resto de botones a la derecha (≥ 56 px, táctiles). El color del botón indica el estado. */
 /* Elección de 2–4 opciones dentro de un formulario de paso: botones a la vista, 2 por fila. La elegida = pastel + tinta
    + contorno del color del módulo, con check (nunca solo color). */

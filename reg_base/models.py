@@ -1,4 +1,4 @@
-"""Base común del módulo Registros: modelo abstracto del registro."""
+"""Base común del módulo Reportes (código `reg`): modelo abstracto del reporte («registro» en el código)."""
 import uuid
 from datetime import date
 
@@ -10,15 +10,15 @@ from django.utils import timezone
 
 
 class TipoHabilitado(models.Model):
-    """Un tipo de registro (clave definida en código, ver `reg_base.tipos`) activo en una empresa."""
+    """Un tipo de reporte (clave definida en código, ver `reg_base.tipos`) activo en una empresa."""
 
     empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='tipos_registro_activos')
-    clave = models.SlugField('Tipo de registro', max_length=50)
+    clave = models.SlugField('Tipo de reporte', max_length=50)
     creado = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = 'Tipo de registro activo'
-        verbose_name_plural = 'Tipos de registro activos'
+        verbose_name = 'Tipo de reporte activo'
+        verbose_name_plural = 'Tipos de reporte activos'
         constraints = [models.UniqueConstraint(fields=['empresa', 'clave'], name='reg_tipo_habilitado_unico')]
 
     def __str__(self):
@@ -77,7 +77,7 @@ class RegistroBase(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name='%(app_label)s_%(class)s', verbose_name='Responsable',
     )
-    fecha = models.DateField('Fecha de registro', default=date.today)
+    fecha = models.DateField('Fecha del reporte', default=date.today)
     is_active = models.BooleanField('Activo', default=True)
     is_deleted = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -117,7 +117,7 @@ class RegistroBase(models.Model):
         self.save(update_fields=['is_deleted', 'is_active', 'updated_at'])
 
     def restore(self):
-        """Deshace `soft_delete`. Lanza ValidationError si ya existe otro registro activo con la misma clave."""
+        """Deshace `soft_delete`. Lanza ValidationError si ya existe otro reporte activo con la misma clave."""
         self.is_deleted = False
         self.is_active = True
         self.updated_at = timezone.now()

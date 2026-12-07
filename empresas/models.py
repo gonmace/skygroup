@@ -15,19 +15,20 @@ hex_color_validator = RegexValidator(r'^#[0-9A-Fa-f]{6}$', 'Color hexadecimal de
 # o del urlconf raíz sin prefijo (ver empresas.tenancy.EmpresaMiddleware).
 RESERVED_SLUGS = frozenset({
     'static', 'media', 'ws', 'api', 'panel', 'acceso', 'archivos', 'notificaciones', 'healthz',
-    'config', 'proyectos', 'registros', 'tareas', 'jornadas', 'admin', 'marca',
-    'robots.txt', 'sitemap.xml', '__reload__',
+    'config', 'proyectos', 'reportes', 'registros', 'tareas', 'jornadas', 'admin', 'marca',
+    'robots.txt', 'sitemap.xml', '__reload__', 'evaluaciones', 'evaluacion',
 })
 
 EMPRESA_CACHE_KEY = 'empresa:slug:{}'
 
 
 class Modulo(models.TextChoices):
-    REGISTROS = 'reg', 'Registros'
+    REGISTROS = 'reg', 'Reportes'   # el código y el nombre de la constante no cambian
     TAREAS = 'tar', 'Tareas'
     JORNADAS = 'jor', 'Asistencia'
     MENSAJERIA = 'msj', 'Mensajería'
     APU = 'apu', 'APU IA'
+    EVALUACIONES = 'eva', 'Evaluaciones'
 
 
 def _validate_logo_size(value):
@@ -89,7 +90,7 @@ class Empresa(models.Model):
 
     modulos = models.JSONField(
         'Módulos habilitados', default=modulos_default, blank=True,
-        help_text='Lista de códigos: reg (Registros), tar (Tareas), jor (Asistencia), msj (Mensajería), apu (Análisis de Precios Unitarios con IA).',
+        help_text='Lista de códigos: reg (Reportes), tar (Tareas), jor (Asistencia), msj (Mensajería), apu (Análisis de Precios Unitarios con IA).',
     )
 
     # ── Término para «Proyecto» ──

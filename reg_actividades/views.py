@@ -36,7 +36,7 @@ def _asignado(registro, clave, nombre):
     for a in servicios.asignados_de(registro, clave):
         if a.paso.nombre == nombre:
             return a
-    raise Http404('Ese paso no pertenece a la plantilla del registro.')
+    raise Http404('Ese paso no pertenece a la plantilla del reporte.')
 
 
 def _bloqueo_de_paso(registro, clave, paso):

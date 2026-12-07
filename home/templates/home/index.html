@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
 
 {% block title %}Inicio{% endblock %}
-{% block meta_description %}Registros de campo, tareas y jornadas del equipo en una sola plataforma.{% endblock %}
+{% block meta_description %}Reportes de campo, tareas y jornadas del equipo en una sola plataforma.{% endblock %}
 
 {% block content %}
 <main class="min-h-screen bg-base-200">
   <div class="mx-auto max-w-5xl px-6 py-16">
     <header class="mb-12 text-center">
       <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">{{ producto }}</h1>
-      <p class="mx-auto mt-3 max-w-xl text-base-content/70">Registros de campo, tareas y jornadas del equipo en una sola plataforma, separada por empresa.</p>
+      <p class="mx-auto mt-3 max-w-xl text-base-content/70">Reportes de campo, tareas y jornadas del equipo en una sola plataforma, separada por empresa.</p>
       <a href="{% url 'cuentas:login' %}" class="btn btn-primary mt-6">Iniciar sesión</a>
     </header>
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

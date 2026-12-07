@@ -1,0 +1,56 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}Servicios · {{ p.nombre }}{% endblock %}
+{% block content_main %}
+{% encabezado titulo="Servicios" descripcion="Cada servicio tiene su propio contrato: contratista, monto, plazo y línea base en Supervisión Gabinete. Con uno solo, los Reportes no lo muestran." %}
+  {% if volver %}<a href="{{ volver }}" class="btn btn-primary gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Volver a Reportes</a>
+  {% else %}<a href="{% url 'proyectos:detalle' p.pk %}" class="btn btn-ghost">Volver a {{ p.nombre }}</a>{% endif %}
+{% endencabezado %}
+<div class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+  <section class="table-card">
+    <table class="table">
+      <thead><tr><th>Nombre</th><th>Contratista</th><th class="text-center">Activo</th><th></th></tr></thead>
+      <tbody>
+      {% for s, en_uso in filas %}
+        <tr>
+          <td><input type="text" name="s{{ s.pk }}-nombre" value="{{ s.nombre }}" maxlength="120" required form="fs{{ s.pk }}"
+                     class="input input-sm w-full" aria-label="Nombre del servicio"></td>
+          <td><select name="s{{ s.pk }}-contratista" form="fs{{ s.pk }}" class="select select-sm w-full" aria-label="Contratista de {{ s.nombre }}">
+                <option value="">—</option>
+                {% for c in contratistas %}<option value="{{ c.pk }}" {% if c.pk == s.contratista_id %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+                {% if s.contratista and s.contratista not in contratistas %}<option value="{{ s.contratista_id }}" selected>{{ s.contratista.nombre }}</option>{% endif %}
+              </select></td>
+          <td class="text-center">
+            <form method="post" action="{% url 'proyectos:servicio_alternar' p.pk s.pk %}">{% csrf_token %}
+              {% if volver %}<input type="hidden" name="next" value="{{ volver }}">{% endif %}
+              <input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" {% if s.activo %}checked{% endif %}
+                     title="{% if s.activo %}Desactivar{% else %}Activar{% endif %}" aria-label="{% if s.activo %}Desactivar{% else %}Activar{% endif %} el servicio {{ s.nombre }}"
+                     data-autoenviar="{% if s.activo %}¿Desactivar el servicio «{{ s.nombre }}»? No se podrá elegir en reportes nuevos.{% endif %}">
+            </form>
+          </td>
+          <td class="whitespace-nowrap text-right">
+            <form id="fs{{ s.pk }}" method="post" action="{% url 'proyectos:servicio_editar' p.pk s.pk %}" class="inline">{% csrf_token %}
+              {% if volver %}<input type="hidden" name="next" value="{{ volver }}">{% endif %}
+              <button type="submit" class="btn-icono icono-ok" title="Guardar" aria-label="Guardar {{ s.nombre }}">{% include "components/icon.html" with name="check" cls="size-5" %}</button>
+            </form>
+            {% if not en_uso %}
+            <form method="post" action="{% url 'proyectos:servicio_eliminar' p.pk s.pk %}" class="inline" data-confirmar="¿Eliminar el servicio «{{ s.nombre }}»?">{% csrf_token %}
+              {% if volver %}<input type="hidden" name="next" value="{{ volver }}">{% endif %}
+              <button type="submit" class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar {{ s.nombre }}">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="4" class="text-center text-base-content/60">Sin servicios. Al habilitarlo en Reportes se crea «Servicio 1»; agrega aquí los demás.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <form method="post" class="card bg-base-100"><div class="card-body gap-3">
+    {% csrf_token %}
+    {% if volver %}<input type="hidden" name="next" value="{{ volver }}">{% endif %}
+    <h2 class="card-title text-base">Agregar servicio</h2>
+    {% include "components/campos.html" %}
+    <div class="card-actions justify-end"><button type="submit" class="btn btn-primary">Agregar</button></div>
+  </div></form>
+</div>
+{% endblock %}

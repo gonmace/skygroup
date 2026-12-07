@@ -16,4 +16,8 @@ urlpatterns = [
     path('proyectos/<int:pk>/', views.detalle, name='detalle'),
     path('proyectos/<int:pk>/editar/', views.editar, name='editar'),
     path('proyectos/<int:pk>/eliminar/', views.eliminar, name='eliminar'),
+    path('proyectos/<int:pk>/servicios/', views.servicios, name='servicios'),
+    path('proyectos/<int:pk>/servicios/<int:sid>/', views.servicio_editar, name='servicio_editar'),
+    path('proyectos/<int:pk>/servicios/<int:sid>/alternar/', views.servicio_alternar, name='servicio_alternar'),
+    path('proyectos/<int:pk>/servicios/<int:sid>/eliminar/', views.servicio_eliminar, name='servicio_eliminar'),
 ]

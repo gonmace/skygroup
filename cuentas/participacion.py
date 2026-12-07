@@ -102,7 +102,7 @@ def definir_persona(membresia, modulo, habilitado):
 
 def sin_participantes(request):
     """Condición de menú: quien gestiona cargos pero no es administrador no ve «Roles» (pestaña hermana de
-    «Permisos» en Tareas y Registros), así que «Permisos» le sale como entrada propia."""
+    «Permisos» en Tareas y Reportes), así que «Permisos» le sale como entrada propia."""
     from .capacidades import administra
     return not (request.user.is_superuser or administra(request.user, request.empresa.pk))
 

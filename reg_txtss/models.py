@@ -22,14 +22,14 @@ class RegTxtss(RegistroBase):
 
     class Meta:
         ordering = ['-created_at']
-        verbose_name = 'Registro TX/TSS'
-        verbose_name_plural = 'Registros TX/TSS'
+        verbose_name = 'Reporte TX/TSS'
+        verbose_name_plural = 'Reportes TX/TSS'
         constraints = [
             # Único solo entre activos: tras un borrado lógico se puede volver a crear.
             models.UniqueConstraint(
                 fields=['proyecto', 'user', 'fecha', 'alternativa'], condition=Q(is_deleted=False),
                 name='unique_proyecto_user_fecha_alternativa_regtxtss',
-                violation_error_message='Ya existe un registro de este proyecto, responsable, fecha y alternativa.',
+                violation_error_message='Ya existe un reporte de este proyecto, responsable, fecha y alternativa.',
             ),
         ]
         indexes = [models.Index(fields=['empresa', 'fecha'], name='regtxtss_emp_fecha_idx')]

@@ -34,7 +34,7 @@ for _app in ('cuentas', 'empresas', 'proyectos', 'notificaciones', 'mje_mensajes
 # Índice del admin agrupado por módulo (en vez de una sección por app de Django).
 GRUPOS_ADMIN = [
     ('Plataforma', ('cuentas', 'empresas', 'proyectos', 'archivos', 'notificaciones')),
-    ('Registros', ('reg_txtss', 'reg_construccion', 'reg_fotos', 'reg_actividades')),
+    ('Reportes', ('reg_txtss', 'reg_construccion', 'reg_fotos', 'reg_actividades')),
     ('Tareas', ('tar_tickets', 'tar_adjuntos')),
     ('Asistencia', ('jor_empleados', 'jor_diario', 'jor_actividades')),
     ('Mensajería', ('mje_mensajes',)),

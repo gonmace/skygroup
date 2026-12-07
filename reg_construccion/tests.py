@@ -62,41 +62,41 @@ class ActivarYListaTests(ConstruccionBase):
 
     def test_activar_crea_la_visita_y_va_al_detalle(self):
         self.login(self.dir1)
-        r = self.client.post('/tekon/registros/construccion/activar/', self.datos())
+        r = self.client.post('/tekon/reportes/construccion/activar/', self.datos())
         v = RegConstruccion.objects.get()
-        self.assertRedirects(r, f'/tekon/registros/construccion/{v.pk}/', fetch_redirect_response=False)
+        self.assertRedirects(r, f'/tekon/reportes/construccion/{v.pk}/', fetch_redirect_response=False)
         self.assertEqual((v.user, v.contratista, v.nombre_obra, v.fecha), (self.ito1, self.c1, 'Torre Sur', date(2026, 3, 10)))
 
     def test_ofrece_todos_los_proyectos_de_la_empresa(self):
         self.login(self.pmo)
-        form = self.client.get('/tekon/registros/construccion/activar/').context['form']
+        form = self.client.get('/tekon/reportes/construccion/activar/').context['form']
         self.assertEqual(sorted(p.codigo for p in form.fields['proyecto'].queryset), ['P1', 'T1', 'T2'])
 
     def test_fecha_duplicada_se_rechaza_y_borrada_se_reactiva(self):
         v = self.crear_visita(fecha=date(2026, 3, 10))
         self.login(self.dir1)
-        r = self.client.post('/tekon/registros/construccion/activar/', self.datos())
+        r = self.client.post('/tekon/reportes/construccion/activar/', self.datos())
         self.assertContains(r, 'Ya existe una visita')
         v.soft_delete()
-        self.client.post('/tekon/registros/construccion/activar/', self.datos(user=self.ito2.pk))
+        self.client.post('/tekon/reportes/construccion/activar/', self.datos(user=self.ito2.pk))
         v.refresh_from_db()
         self.assertEqual((v.is_deleted, v.user), (False, self.ito2))
 
     def test_sin_permiso_no_activa(self):
         for u in (self.ito1, self.visita, self.patro):
             self.login(u)
-            self.assertEqual(self.client.post('/tekon/registros/construccion/activar/', self.datos()).status_code, 403)
+            self.assertEqual(self.client.post('/tekon/reportes/construccion/activar/', self.datos()).status_code, 403)
 
     def test_lista_filtra_por_alcance_obra_y_estado(self):
         self.crear_visita(self.t1, self.ito1)
         Proyecto.objects.filter(pk=self.t2.pk).update(estado='PARALIZADO')
         self.crear_visita(self.t2, self.ito3, concluido=True)
         self.login(self.ito1)
-        ctx = self.client.get('/tekon/registros/construccion/').context
+        ctx = self.client.get('/tekon/reportes/construccion/').context
         self.assertEqual(len(ctx['sitios']), 1)
         self.assertEqual(len(ctx['pagina']), 1)   # un solo sitio visible: queda seleccionado
         self.login(self.pmo)
-        url = '/tekon/registros/construccion/'
+        url = '/tekon/reportes/construccion/'
         sitios = lambda q: sorted(s['proyecto__codigo'] for s in self.client.get(url, q).context['sitios'])
         self.assertEqual(sitios({}), ['T1', 'T2'])
         self.assertEqual(sitios({'q': 'sur'}), ['T1'])
@@ -112,7 +112,7 @@ class NuevoReporteDesdeLaListaTests(ConstruccionBase):
         self.crear_visita(fecha=date(2026, 3, 1))
         ultima = self.crear_visita(fecha=date(2026, 4, 1))
         self.crear_visita(self.t2, self.ito3)
-        url = '/tekon/registros/construccion/'
+        url = '/tekon/reportes/construccion/'
         accion = f'{url}{ultima.pk}/nueva-visita/'
         self.login(self.pmo)
         self.assertNotContains(self.client.get(url), 'nueva-visita')          # sin sitio elegido no hay botón
@@ -128,7 +128,7 @@ class VolverALaListaTests(ConstruccionBase):
         v = self.crear_visita()
         otro = self.crear_visita(self.t2, self.ito3)
         self.login(self.pmo)
-        lista = '/tekon/registros/construccion/'
+        lista = '/tekon/reportes/construccion/'
         detalle = f'{lista}{v.pk}/'
         self.assertEqual(self.client.get(detalle).context['url_lista'], lista)
         self.client.get(lista, {'q': 'sur'})
@@ -147,7 +147,7 @@ class ReporteConcluidoTests(ConstruccionBase):
         self.login(self.pmo)
 
         def lista():
-            return self.client.get('/tekon/registros/construccion/', {'proyecto': self.t1.pk}).content.decode()
+            return self.client.get('/tekon/reportes/construccion/', {'proyecto': self.t1.pk}).content.decode()
 
         RegConstruccion.objects.filter(pk=v.pk).update(completo=True)     # todos los pasos obligatorios llenos
         html = lista()
@@ -162,7 +162,7 @@ class ReporteConcluidoTests(ConstruccionBase):
 class DiasDeObraTests(ConstruccionBase):
     def dias(self, **filtro):
         self.login(self.pmo)
-        sitios = self.client.get('/tekon/registros/construccion/', filtro).context['sitios']
+        sitios = self.client.get('/tekon/reportes/construccion/', filtro).context['sitios']
         return next(s['dias'] for s in sitios if s['proyecto__codigo'] == 'T2')
 
     def test_cuenta_desde_la_primera_visita_y_se_detiene_al_concluir(self):
@@ -182,7 +182,7 @@ class DetalleYDatosTests(ConstruccionBase):
         self.v = self.crear_visita()
 
     def url(self, accion=''):
-        return f'/tekon/registros/construccion/{self.v.pk}/{accion + "/" if accion else ""}'
+        return f'/tekon/reportes/construccion/{self.v.pk}/{accion + "/" if accion else ""}'
 
     def test_pdf_borrador_y_concluido(self):
         self.login(self.ito1)
@@ -196,7 +196,7 @@ class DetalleYDatosTests(ConstruccionBase):
 
     def test_lista_dibuja_filas_con_sitio_seleccionado(self):
         self.login(self.ito1)
-        r = self.client.get(f'/tekon/registros/construccion/?proyecto={self.t1.pk}')
+        r = self.client.get(f'/tekon/reportes/construccion/?proyecto={self.t1.pk}')
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, '<progress')
 
@@ -270,7 +270,7 @@ class DetalleYDatosTests(ConstruccionBase):
 
     def test_otra_empresa_no_ve_la_visita(self):
         self.login(self.pmo_b)
-        self.assertEqual(self.client.get(f'/otra/registros/construccion/{self.v.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'/otra/reportes/construccion/{self.v.pk}/').status_code, 404)
 
 
 

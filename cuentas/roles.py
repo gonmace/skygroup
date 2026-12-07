@@ -33,7 +33,7 @@ RACI_LETRA = {
 AMBITOS = ('general', 'reg', 'tar', 'jor', 'apu', 'msj')
 # Ámbitos que, mientras no se fije su Rol, usan el de otro (Mensajería sigue al de Inicio).
 HEREDA = {'msj': 'general'}
-NOMBRE_AMBITO = {'general': 'General', 'reg': 'Registros', 'tar': 'Tareas', 'jor': 'Asistencia', 'apu': 'APU', 'msj': 'Mensajería'}
+NOMBRE_AMBITO = {'general': 'General', 'reg': 'Reportes', 'tar': 'Tareas', 'jor': 'Asistencia', 'apu': 'APU', 'msj': 'Mensajería'}
 
 
 def ambito_de(modulo):

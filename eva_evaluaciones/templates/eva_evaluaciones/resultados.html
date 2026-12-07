@@ -1,0 +1,70 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}Resultados · {{ ronda.nombre }}{% endblock %}
+{% block wrap_class %}space-y-5{% endblock %}
+{% block wrap_max %}max-w-7xl{% endblock %}
+{% block content_main %}
+{% include "eva_evaluaciones/_cabecera.html" %}
+{% with p=r.participacion %}
+<div class="flex flex-wrap items-center justify-end gap-2">
+  <a href="{% url 'eva_evaluaciones:resultados_excel' ronda.pk %}" class="btn btn-sm">{% include "components/icon.html" with name="file-text" cls="size-4" %} Respuestas (Excel)</a>
+  <a href="{% url 'eva_evaluaciones:resultados_pdf' ronda.pk %}" class="btn btn-sm btn-primary">{% include "components/icon.html" with name="pdf" cls="size-4" %} Informe para el cliente (PDF)</a>
+</div>
+
+<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <div class="dato-tile dato-tile-fuerte"><p class="text-xs text-base-content/60">Promedio del equipo</p><p class="text-2xl font-bold tabular-nums">{{ r.prom_equipo|default:"—" }}<span class="text-sm font-normal text-base-content/60"> / 5</span></p>{% if anterior and anterior.prom_equipo %}<p class="text-xs text-base-content/60">Ronda anterior: {{ anterior.prom_equipo }}</p>{% endif %}</div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Evaluaciones con calificación</p><p class="text-2xl font-bold tabular-nums">{{ p.calificadas }}</p><p class="text-xs text-base-content/60">{{ p.completadas }} de {{ p.asignaciones }} respondidas</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Evaluadores que respondieron</p><p class="text-2xl font-bold tabular-nums">{{ p.respondieron }}<span class="text-sm font-normal text-base-content/60"> / {{ p.evaluadores }}</span></p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Personas evaluadas</p><p class="text-2xl font-bold tabular-nums">{{ p.evaluados }}</p>{% if p.no_representativos %}<p class="text-xs text-warning">{{ p.no_representativos }} con menos de 3 evaluaciones</p>{% endif %}</div>
+</div>
+{% endwith %}
+
+{% if ficha %}{% include "eva_evaluaciones/_ficha.html" with f=ficha %}{% endif %}
+
+<section class="table-card overflow-auto">
+  <h3 class="px-4 pt-4 font-semibold">Consolidado por persona <span class="font-normal text-base-content/50">· clic en un nombre para ver su ficha</span></h3>
+  <table class="table tabla-fija">
+    <thead><tr><th>Persona</th><th class="text-right">Eval.</th><th class="text-right">Competencias</th>{% if anterior %}<th class="text-right">Anterior</th>{% endif %}<th class="text-right">Propias del cargo</th><th class="text-right">General</th><th>Continuidad</th><th>¿Datos coinciden?</th></tr></thead>
+    <tbody>
+    {% for f in r.filas %}
+      <tr class="hover{% if f.alerta %} fila-estado fila-estado-vacio{% endif %}">
+        <td><a class="link link-hover font-medium" href="?persona={{ f.id }}">{{ f.nombre }}</a><span class="block text-xs text-base-content/60">{{ f.cargo_completo }}</span></td>
+        <td class="text-right tabular-nums">{% if f.representativo %}{{ f.n }}{% else %}<span class="badge badge-warning badge-sm" title="Menos de 3 evaluaciones: no representativo">{{ f.n }}</span>{% endif %}</td>
+        <td class="text-right whitespace-nowrap"><span class="font-semibold tabular-nums">{{ f.prom_comun|default:"—" }}</span> <span class="badge badge-sm {{ f.nivel.clase }}">{{ f.nivel.texto }}</span></td>
+        {% if anterior %}<td class="text-right tabular-nums text-base-content/70">{{ f.anterior|default:"—" }}</td>{% endif %}
+        <td class="text-right tabular-nums">{{ f.prom_cargo|default:"—" }}</td>
+        <td class="text-right tabular-nums">{{ f.general|default:"—" }}{% if f.difiere %} <span class="badge badge-warning badge-sm" title="Difiere en más de 1 punto del promedio de competencias">≠</span>{% endif %}</td>
+        <td class="whitespace-nowrap text-xs">{% for c in f.continuidad %}{% if c.n %}<span class="badge badge-sm {% if c.opcion == 'No' %}badge-error{% elif c.opcion == 'Sí' %}badge-success{% else %}badge-warning{% endif %}">{{ c.opcion }} {{ c.n }}</span> {% endif %}{% endfor %}</td>
+        <td class="whitespace-nowrap text-xs">{% for c in f.coinciden %}{% if c.n %}<span class="badge badge-ghost badge-sm">{{ c.opcion }} {{ c.n }}</span> {% endif %}{% empty %}{% endfor %}{% if not f.n_coinciden %}<span class="text-base-content/50">—</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="8" class="py-8 text-center text-base-content/60">Aún no hay personas en la ronda.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if r.filas %}
+<section class="table-card overflow-auto">
+  <h3 class="px-4 pt-4 font-semibold">Mapa de competencias <span class="font-normal text-base-content/50">· promedio por persona (1 a 5)</span></h3>
+  <table class="table table-sm tabla-fija">
+    <thead><tr><th>Persona</th>{% for c in r.comunes %}<th class="text-center" title="{{ c.texto }}">{{ forloop.counter }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for f in r.filas %}
+      <tr><td class="whitespace-nowrap font-medium">{{ f.nombre }}</td>
+        {% for x in f.competencias %}<td class="text-center tabular-nums {{ x.clase }}" title="{{ x.texto }}: {{ x.prom|default:'sin datos' }} ({{ x.n }})">{{ x.prom|default:"—" }}</td>{% endfor %}</tr>
+    {% endfor %}
+      <tr class="font-semibold"><td>Equipo</td>{% for x in r.equipo %}<td class="text-center tabular-nums">{{ x.prom|default:"—" }}</td>{% endfor %}</tr>
+    </tbody>
+  </table>
+  <ol class="grid gap-x-6 gap-y-0.5 px-4 pb-4 text-xs text-base-content/70 sm:grid-cols-2">{% for c in r.comunes %}<li>{{ forloop.counter }}. {{ c.texto }}</li>{% endfor %}</ol>
+</section>
+
+<section class="table-card overflow-auto">
+  <h3 class="px-4 pt-4 font-semibold">Por cargo</h3>
+  <table class="table tabla-fija">
+    <thead><tr><th>Cargo</th><th class="text-right">Personas</th><th class="text-right">Competencias</th><th>Propias del cargo</th></tr></thead>
+    <tbody>{% for c in r.por_cargo %}<tr><td class="font-medium">{{ c.cargo }}</td><td class="text-right tabular-nums">{{ c.personas }}</td><td class="text-right tabular-nums">{{ c.prom_comun|default:"—" }}</td>
+      <td class="text-xs">{% for x in c.propios %}<span class="block">{{ x.texto }} <strong class="tabular-nums">{{ x.prom|default:"—" }}</strong></span>{% empty %}<span class="text-base-content/50">Solo bloque común</span>{% endfor %}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

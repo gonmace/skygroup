@@ -3,6 +3,7 @@ from datetime import date
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
@@ -10,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from proyectos.eleccion_servicio import servicio_para
 from cuentas.capacidades import tiene_capacidad
 from proyectos.models import Proyecto
 from reg_actividades.servicios import contexto_pasos
@@ -110,13 +112,18 @@ def _fecha(valor):
 def nueva(request):
     empresa, user = request.empresa, request.user
     puede_elegir = tiene_capacidad(user, 'reg.cambiar_responsable', empresa)
-    form = NuevaVisitaForm(request.POST or None, empresa=empresa, usuario=user, puede_elegir_responsable=puede_elegir)
+    inicial = {k: request.GET[k] for k in ('proyecto', 'servicio') if request.GET.get(k, '').isdigit()}
+    form = NuevaVisitaForm(request.POST or None, initial=inicial, empresa=empresa, usuario=user,
+                           puede_elegir_responsable=puede_elegir,
+                           puede_gestionar_servicios=tiene_capacidad(user, 'proyectos.manage', empresa))
     if request.method == 'POST' and form.is_valid():
         d = form.cleaned_data
         try:
-            r = RegConstruccionBase.objects.create(
-                empresa=empresa, proyecto=d['proyecto'], fecha=d['fecha'], contratista=d.get('contratista'),
-                user=d.get('user') or user)
+            with transaction.atomic():
+                servicio = servicio_para(d['proyecto'], d.get('servicio'))
+                r = RegConstruccionBase.objects.create(
+                    empresa=empresa, proyecto=d['proyecto'], servicio=servicio, fecha=d['fecha'],
+                    contratista=d.get('contratista') or servicio.contratista, user=d.get('user') or user)
         except ValidationError as exc:
             form.add_error(None, exc.messages[0])
         else:
@@ -247,7 +254,7 @@ def nueva_visita(request, pk):
     heredado = base.user if not base.user or base.puede_ser_responsable(base.user, base.empresa_id) else request.user
     try:
         nueva_ = RegConstruccionBase.objects.create(
-            empresa=base.empresa, proyecto=base.proyecto, fecha=fecha, contratista=base.contratista,
+            empresa=base.empresa, proyecto=base.proyecto, servicio=base.servicio, fecha=fecha, contratista=base.contratista,
             user=request.user if m_es_ito else heredado)
     except ValidationError as exc:
         messages.error(request, exc.messages[0])

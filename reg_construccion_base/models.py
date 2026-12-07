@@ -29,6 +29,9 @@ class RegConstruccionBaseQuerySet(EstadoQuerySet, models.QuerySet):
 class RegConstruccionBase(RegistroBase, RevisionesMixin):
     """Una visita de supervisión a un proyecto. `concluido` significa EMITIDO: queda de solo lectura."""
 
+    # Servicio del proyecto al que corresponde (con uno solo no se pregunta; vacío = anterior a los servicios).
+    servicio = models.ForeignKey('proyectos.ServicioProyecto', null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name='+', verbose_name='Servicio')
     contratista = models.ForeignKey(
         'empresas.Contratista', null=True, blank=True, on_delete=models.SET_NULL,
         related_name='reg_construccion_base', verbose_name='Contratista',

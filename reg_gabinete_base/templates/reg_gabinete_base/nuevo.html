@@ -1,5 +1,5 @@
 {% extends "shell.html" %}
-{% load interfaz %}
+{% load interfaz static %}
 {% block page_title %}Nuevo informe semanal{% endblock %}
 {% block content_main %}
 {% encabezado titulo="Nuevo informe semanal" %}{% endencabezado %}
@@ -9,4 +9,5 @@
   {% include "components/campos.html" %}
   <div class="card-actions justify-end"><a href="{% url 'reg_gabinete_base:lista' %}" class="btn btn-ghost">Cancelar</a><button type="submit" class="btn btn-primary">Crear informe</button></div>
 </div></form>
+<script src="{% static 'js/servicio-proyecto.js' %}" defer></script>
 {% endblock %}

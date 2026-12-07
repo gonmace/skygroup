@@ -4,7 +4,7 @@ from . import views, views_base
 
 app_name = 'reg_gabinete_base'
 
-BASE = 'registros/gabinete-base/'
+BASE = 'reportes/gabinete-base/'
 PROYECTO = BASE + 'proyectos/<int:pk>/'
 
 urlpatterns = [
@@ -26,6 +26,7 @@ urlpatterns = [
     path(PROYECTO + 'items/importar/', views_base.importar, name='importar'),
     path(PROYECTO + 'items/apu/', views_base.importar_apu, name='importar_apu'),
     path(PROYECTO + 'cronograma/', views_base.cronograma, name='cronograma'),
+    path(PROYECTO + 'cronograma/project/', views_base.importar_project, name='importar_project'),
     path(PROYECTO + 'hitos/', views_base.hitos, name='hitos'),
     path(PROYECTO + 'hitos/<int:hito_id>/eliminar/', views_base.hito_eliminar, name='hito_eliminar'),
     path(PROYECTO + 'linea-base/', views_base.linea_base, name='linea_base'),

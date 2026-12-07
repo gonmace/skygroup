@@ -1,0 +1,117 @@
+{% extends "eva_evaluaciones/publica_base.html" %}
+{% load eva %}
+{% block title %}Evaluar a {{ evaluado.nombre }}{% endblock %}
+{% block publica_cuerpo %}
+<nav class="flex flex-wrap items-center gap-2 text-sm">
+  <a href="{% url 'eva_evaluaciones:publica' ev.token %}" class="link link-hover inline-flex items-center gap-1 text-base-content/70">{% include "components/icon.html" with name="arrow-left" cls="size-4" %}Volver a la lista</a>
+  <span class="ml-auto text-base-content/60">Persona {{ posicion }} de {{ avance.total }} · {{ avance.hechas }} evaluada{{ avance.hechas|pluralize }}</span>
+  {% if anterior %}<a href="{% url 'eva_evaluaciones:publica_evaluar' ev.token anterior.pk %}" class="btn-icono" title="Anterior: {{ anterior.evaluado.nombre }}" aria-label="Anterior: {{ anterior.evaluado.nombre }}">{% include "components/icon.html" with name="chevron-left" cls="size-5" %}</a>{% endif %}
+  {% if siguiente %}<a href="{% url 'eva_evaluaciones:publica_evaluar' ev.token siguiente.pk %}" class="btn-icono" title="Siguiente: {{ siguiente.evaluado.nombre }}" aria-label="Siguiente: {{ siguiente.evaluado.nombre }}">{% include "components/icon.html" with name="chevron-right" cls="size-5" %}</a>{% endif %}
+</nav>
+
+<header>
+  <h1 class="text-2xl font-semibold">{{ evaluado.nombre }}</h1>
+  <p class="text-sm text-base-content/70">{{ evaluado.cargo_completo }}{% if a.completada %} · <span class="text-success">ya evaluada: puede corregir sus respuestas</span>{% endif %}</p>
+</header>
+
+<div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-5">{# grid-cols-1 = minmax(0,1fr): en el celular no se estira con el contenido #}
+  {# ── Estadísticas del período ── #}
+  <aside class="space-y-4 lg:sticky lg:top-4 lg:col-span-2" aria-label="Lo que registró">
+    <section class="card bg-base-100"><div class="card-body gap-3 p-5">
+      <h2 class="flex flex-wrap items-center gap-x-2 gap-y-1">{% include "eva_evaluaciones/_lo_que_registro.html" with cls="text-base" %}<span class="text-sm font-normal text-base-content/60">{{ stats.periodo.etiqueta }}</span></h2>
+      <p class="-mt-2 text-xs text-base-content/60">Según sus propios reportes diarios.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="dato-tile"><p class="text-xs text-base-content/60">Actividades</p><p class="text-2xl font-bold tabular-nums">{{ stats.total }}</p>
+          {% if stats.grupo %}<p class="text-xs text-base-content/60">Prom. {{ stats.grupo.rol }}: {{ stats.grupo.promedio }}</p>{% endif %}</div>
+        <div class="dato-tile"><p class="text-xs text-base-content/60">Reportes diarios</p><p class="text-2xl font-bold tabular-nums">{{ stats.reportes }}</p><p class="text-xs text-base-content/60">{{ stats.promedio_por_reporte }} actividades c/u</p></div>
+        {% if stats.asistencia %}{% with s=stats.asistencia %}
+        <div class="dato-tile"><p class="text-xs text-base-content/60">Días trabajados</p><p class="text-2xl font-bold tabular-nums">{{ s.dias }}</p>{% if s.ausencias %}<p class="text-xs text-base-content/60">{{ s.ausencias }} día{{ s.ausencias|pluralize }} de ausencia</p>{% endif %}</div>
+        <div class="dato-tile"><p class="text-xs text-base-content/60">Horas netas</p><p class="text-2xl font-bold tabular-nums">{{ s.horas }}</p>{% if s.no_cerro %}<p class="text-xs text-base-content/60">{{ s.no_cerro }} jornada{{ s.no_cerro|pluralize }} sin cerrar</p>{% endif %}</div>
+        {% endwith %}{% endif %}
+      </div>
+      {% if stats.dif_grupo is not None %}<p class="text-xs text-base-content/60">{% if stats.dif_grupo >= 0 %}+{% endif %}{{ stats.dif_grupo }} actividades respecto del promedio de su cargo ({{ stats.grupo.personas }} persona{{ stats.grupo.personas|pluralize }}).</p>{% endif %}
+    </div></section>
+
+    {% if stats.total %}
+    <section class="card bg-base-100"><div class="card-body gap-3 p-5">
+      <h3 class="text-sm">{% include "eva_evaluaciones/_lo_que_registro.html" with texto="En qué registró su actividad" icono="chart" %}</h3>
+      <div class="flex items-center gap-4">
+        <svg class="size-28 shrink-0 -rotate-0" viewBox="0 0 42 42" role="img" aria-label="Actividades por categoría">
+          <circle cx="21" cy="21" r="15.9155" fill="none" class="text-base-200" stroke="currentColor" stroke-width="6"></circle>
+          {% for t in stats.donut %}<circle cx="21" cy="21" r="15.9155" fill="none" stroke="{{ t.color }}" stroke-width="6" stroke-dasharray="{{ t.dash }}" stroke-dashoffset="{{ t.offset }}"><title>{{ t.titulo }}</title></circle>{% endfor %}
+          <text x="21" y="23" text-anchor="middle" font-size="7" font-weight="600" fill="currentColor">{{ stats.total }}</text>
+        </svg>
+        <ul class="min-w-0 flex-1 space-y-1 text-xs">
+          {% for t in stats.donut|slice:":7" %}<li class="flex items-center gap-2"><svg class="size-2.5 shrink-0" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="{{ t.color }}"></circle></svg><span class="min-w-0 flex-1 truncate">{{ t.etiqueta }}</span><span class="whitespace-nowrap tabular-nums text-base-content/60">{{ t.pct }}%</span></li>{% endfor %}
+        </ul>
+      </div>
+      {% if stats.proyectos %}<h3 class="pt-1 text-sm font-semibold">Proyectos mencionados</h3>{% include "jor_reportes/_barras.html" with filas=stats.proyectos %}{% endif %}
+      {% if stats.horas_proyecto %}<h3 class="pt-1 text-sm font-semibold">Horas por proyecto</h3>{% include "jor_reportes/_barras.html" with filas=stats.horas_proyecto %}{% endif %}
+    </div></section>
+    {% else %}
+    <p class="rounded-2xl bg-base-100 p-5 text-sm text-base-content/60">No registró actividades en el período.</p>
+    {% endif %}
+  </aside>
+
+  {# ── Formulario ── #}
+  <form method="post" class="space-y-4 lg:col-span-3" novalidate data-evaluacion data-asignacion="{{ a.pk }}"{% if hay_errores %} data-hay-errores{% endif %}>{% csrf_token %}
+    <div role="status" class="alert alert-warning text-sm" data-aviso-borrador hidden>{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}<span class="flex-1">Recuperamos respuestas que no alcanzó a guardar en este navegador. Revíselas y guarde.</span><button type="button" class="btn btn-ghost btn-sm" data-descartar-borrador>Descartar</button></div>
+    {% if hay_errores %}<div role="alert" class="alert alert-error text-sm">{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}<span>Faltan respuestas o hay valores no válidos: revise las preguntas marcadas.</span></div>{% endif %}
+
+    <section class="card bg-base-100"><div class="card-body gap-2 p-5">
+      <h2 class="font-semibold" id="lbl-frecuencia">¿Con qué frecuencia trata con {{ evaluado.nombre }}?<span class="text-error" aria-hidden="true"> *</span></h2>
+      <div class="segmentado flex-wrap" role="radiogroup" aria-labelledby="lbl-frecuencia">
+        {% for v, t in frecuencias %}<label><input type="radio" class="sr-only" name="frecuencia" value="{{ v }}" {% if frecuencia == v %}checked{% endif %} data-frecuencia>{{ t }}</label>{% endfor %}
+      </div>
+      {% if error_frecuencia %}<p class="text-sm text-error">{{ error_frecuencia }}</p>{% endif %}
+      <p class="text-xs text-base-content/60" data-aviso-sin-trato {% if frecuencia != 'sin_trato' %}hidden{% endif %}>Con «No tengo trato» no se le pide calificar a esta persona y no cuenta en sus resultados.</p>
+    </div></section>
+
+    <div class="space-y-4" data-calificacion {% if frecuencia == 'sin_trato' %}hidden{% endif %}>
+      {# Leyenda única de la escala (las opciones de cada pregunta muestran solo el número); fija arriba en pantallas grandes. #}
+      <div class="z-10 rounded-2xl border border-base-content/10 bg-base-100/95 px-5 py-3 shadow-sm backdrop-blur lg:sticky lg:top-2">
+        <p class="mb-1.5 text-xs font-medium text-base-content/60">Escala de calificación</p>
+        <ol class="grid grid-cols-6 gap-1.5 text-center text-[10px] leading-tight hyphens-auto break-words sm:text-[11px]">
+          {% for v, t in escala %}<li><span class="block text-base font-semibold text-[var(--mod-ink)]">{{ v }}</span><span class="text-base-content/70">{{ t }}</span></li>{% endfor %}
+          <li><span class="block text-base font-semibold text-base-content/60">N/A</span><span class="text-base-content/60">No puedo evaluarlo</span></li>
+        </ol>
+      </div>
+      {% for b in bloques %}
+      <section class="card bg-base-100"><div class="card-body gap-5 p-5">
+        <h2 class="font-semibold">{{ b.nombre }}</h2>
+        {% for it in b.items %}{% with c=it.c %}
+        <div class="space-y-2{% if it.error %} rounded-xl ring-1 ring-error/60 p-3 -m-3{% endif %}">
+          <p class="text-sm font-medium" id="lbl-{{ c.codigo }}">{% if b.clave != 'cierre' %}{{ forloop.counter }}. {% endif %}{% with p=c.texto|partir:"Lo que registró" %}{% if p %}{{ p.0 }}{% include "eva_evaluaciones/_lo_que_registro.html" %}{{ p.1 }}{% else %}{{ c.texto }}{% endif %}{% endwith %}{% if c.requerido %}<span class="text-error" aria-hidden="true"> *</span>{% else %} <span class="font-normal text-base-content/50">(opcional)</span>{% endif %}</p>
+          {% if c.ayuda %}<p class="text-xs text-base-content/60">{{ c.ayuda }}</p>{% endif %}
+          {% if c.tipo == 'escala' %}
+            <div class="grid grid-cols-6 gap-1.5" role="radiogroup" aria-labelledby="lbl-{{ c.codigo }}">
+              {% for v, t in escala %}<label class="flex h-11 cursor-pointer items-center justify-center rounded-xl border text-base font-semibold transition-colors hover:border-[var(--mod-ink)] has-focus-visible:outline-2 has-focus-visible:outline-[var(--mod-ink)] border-base-content/15 has-checked:border-[var(--mod-ink)] has-checked:bg-[var(--mod-soft)] has-checked:text-[var(--mod-ink)]" title="{{ v }}: {{ t }}"><input type="radio" class="sr-only" name="c_{{ c.codigo }}" value="{{ v }}" aria-label="{{ v }}: {{ t }}" {% if it.valor == v|stringformat:'s' %}checked{% endif %}>{{ v }}</label>{% endfor %}
+              {% if c.admite_na %}<label class="flex h-11 cursor-pointer items-center justify-center rounded-xl border text-base font-semibold transition-colors hover:border-[var(--mod-ink)] has-focus-visible:outline-2 has-focus-visible:outline-[var(--mod-ink)] border-dashed border-base-content/25 text-base-content/60 has-checked:border-solid has-checked:border-base-content/50 has-checked:bg-base-200 has-checked:text-base-content" title="No puedo evaluarlo"><input type="radio" class="sr-only" name="c_{{ c.codigo }}" value="na" aria-label="N/A: no puedo evaluarlo" {% if it.valor == 'na' %}checked{% endif %}>N/A</label>
+              {% elif not c.requerido %}<label class="flex h-11 cursor-pointer items-center justify-center rounded-xl border text-base font-semibold transition-colors hover:border-[var(--mod-ink)] has-focus-visible:outline-2 has-focus-visible:outline-[var(--mod-ink)] border-dashed border-base-content/25 text-sm text-base-content/50 has-checked:border-solid has-checked:border-base-content/50 has-checked:bg-base-200 has-checked:text-base-content" title="Sin respuesta"><input type="radio" class="sr-only" name="c_{{ c.codigo }}" value="" aria-label="Sin respuesta" {% if not it.valor %}checked{% endif %}>S/R</label>{% endif %}
+            </div>
+          {% elif c.tipo == 'opcion' %}
+            <div class="segmentado flex-wrap" role="radiogroup" aria-labelledby="lbl-{{ c.codigo }}">
+              {% for o in c.opciones %}<label><input type="radio" class="sr-only" name="c_{{ c.codigo }}" value="{{ o }}" {% if it.valor == o %}checked{% endif %}>{{ o }}</label>{% endfor %}
+              {% if not c.requerido %}<label class="text-base-content/50" title="Sin respuesta"><input type="radio" class="sr-only" name="c_{{ c.codigo }}" value="" aria-label="Sin respuesta" {% if not it.valor %}checked{% endif %}><span aria-hidden="true">S/R</span></label>{% endif %}
+            </div>
+          {% else %}
+            <textarea name="c_{{ c.codigo }}" rows="3" maxlength="3000" class="textarea textarea-bordered w-full" aria-labelledby="lbl-{{ c.codigo }}" data-sin-dictado>{{ it.valor }}</textarea>
+          {% endif %}
+          {% if it.error %}<p class="text-sm text-error">{{ it.error }}</p>{% endif %}
+        </div>
+        {% endwith %}{% endfor %}
+      </div></section>
+      {% endfor %}
+    </div>
+
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      {% if quedan %}
+        <button type="submit" class="btn">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+        <button type="submit" name="seguir" value="1" class="btn btn-primary">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar y seguir con la siguiente</button>
+      {% else %}
+        <button type="submit" class="btn btn-primary">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar evaluación</button>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

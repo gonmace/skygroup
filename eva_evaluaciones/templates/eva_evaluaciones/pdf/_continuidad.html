@@ -1,0 +1,2 @@
+{# Continuidad como puntos: uno por respuesta (verde sí, ámbar con reservas, rojo no). `largo` agrega el texto. #}
+<span class="puntos">{% for c in f.continuidad %}{% for _ in ""|center:c.n %}<span class="pt {% if forloop.parentloop.counter == 1 %}c-si{% elif forloop.parentloop.counter == 2 %}c-res{% else %}c-no{% endif %}"></span>{% endfor %}{% endfor %}{% if largo %} {% for c in f.continuidad_con %}{{ c.opcion }}: <strong>{{ c.n }}</strong>{% if not forloop.last %} · {% endif %}{% empty %}<span class="suave">sin respuestas</span>{% endfor %}{% endif %}</span>

@@ -1,0 +1,20 @@
+{% autoescape off %}Hola{% if evaluador.nombre %} {{ evaluador.nombre }}{% endif %}:
+{% if recordatorio %}
+Le recordamos que tiene {{ pendientes }} evaluación{{ pendientes|pluralize:"es" }} pendiente{{ pendientes|pluralize }} de {{ total }} en «{{ ronda.nombre }}».
+{% else %}
+Le invitamos a participar en «{{ ronda.nombre }}»: la evaluación de desempeño del personal que trabajó con usted entre el {{ ronda.desde|date:"d/m/Y" }} y el {{ ronda.hasta|date:"d/m/Y" }}.
+
+Tiene {{ total }} persona{{ total|pluralize }} para evaluar. Junto a cada una verá un resumen de lo que esa persona registró en sus reportes diarios del período, como apoyo para su calificación. Le tomará unos minutos por persona y puede hacerlo en varias sesiones.
+{% endif %}{% if ronda.mensaje %}
+{{ ronda.mensaje }}
+{% endif %}
+Su enlace personal (no necesita usuario ni contraseña):
+{{ enlace }}
+{% if ronda.vence %}
+Puede responder hasta el {{ ronda.vence|date:"d/m/Y" }}.{% endif %}
+
+Este enlace es solo para usted: por favor no lo reenvíe.
+
+Gracias por su tiempo.
+{{ empresa.marca }}
+{% endautoescape %}

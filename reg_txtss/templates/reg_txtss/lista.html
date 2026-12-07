@@ -17,7 +17,7 @@
     </select>
     <button class="btn btn-sm">Filtrar</button>
   </form>
-  {% if puede_activar %}<a href="{% url 'reg_txtss:activar' %}" class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Activar registro</a>{% endif %}
+  {% if puede_activar %}<a href="{% url 'reg_txtss:activar' %}" class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Activar reporte</a>{% endif %}
 </div>
 <div class="table-card">
   <table class="table">
@@ -35,7 +35,7 @@
         <td class="text-sm">{{ r.responsable_nombre|default:"—" }}</td>
         <td class="whitespace-nowrap">{% include "reg_txtss/_acciones_fila.html" %}</td>
       </tr>
-    {% empty %}<tr><td colspan="7" class="py-8 text-center text-base-content/60">No hay registros{% if q or estado or tipo %} con esos filtros{% endif %}.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="7" class="py-8 text-center text-base-content/60">No hay reportes{% if q or estado or tipo %} con esos filtros{% endif %}.</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
@@ -45,7 +45,7 @@
 <dialog id="editar-registro" class="modal">
   <form method="post" class="modal-box grid gap-3">{% csrf_token %}
     <input type="hidden" name="next" value="{{ next }}">
-    <h3 class="text-lg font-semibold">Editar registro</h3>
+    <h3 class="text-lg font-semibold">Editar reporte</h3>
     <div><label class="mb-1 block text-sm">Responsable</label>{{ form_responsable.user }}</div>
     <div><label class="mb-1 block text-sm">Alternativa</label>{{ form_responsable.alternativa }}</div>
     <div class="modal-action"><button type="button" class="btn btn-ghost btn-sm" data-cerrar-dialogo>Cancelar</button><button class="btn btn-primary btn-sm">Guardar</button></div>
@@ -59,7 +59,7 @@
 {% if ver_borrados %}
 <section>
   <h2 class="mb-1 text-lg font-semibold">Borrados</h2>
-  <p class="mb-3 text-sm text-base-content/60">Solo tú, como superusuario, ves y puedes restaurar estos registros.</p>
+  <p class="mb-3 text-sm text-base-content/60">Solo tú, como superusuario, ves y puedes restaurar estos reportes.</p>
   <div class="table-card">
     <table class="table">
       <thead><tr>
@@ -75,12 +75,12 @@
           <td class="text-sm">{{ b.responsable_nombre|default:"—" }}</td>
           <td class="whitespace-nowrap text-sm">{{ b.updated_at|date:"d/m/Y H:i" }}</td>
           <td class="text-center">
-            <form method="post" action="{% url 'reg_txtss:restaurar' b.pk %}" data-confirmar="¿Restaurar este registro?">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+            <form method="post" action="{% url 'reg_txtss:restaurar' b.pk %}" data-confirmar="¿Restaurar este reporte?">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
               <button class="btn-icono icono-ok" title="Restaurar" aria-label="Restaurar">{% include "components/icon.html" with name="restore" cls="size-5" %}</button>
             </form>
           </td>
         </tr>
-      {% empty %}<tr><td colspan="7" class="py-6 text-center text-base-content/60">No hay registros borrados.</td></tr>
+      {% empty %}<tr><td colspan="7" class="py-6 text-center text-base-content/60">No hay reportes borrados.</td></tr>
       {% endfor %}
       </tbody>
     </table>

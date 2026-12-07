@@ -1,4 +1,4 @@
-// Tabla de avance de obra (Registros). CSP-safe: sin inline. Agrega/quita filas y recalcula en vivo
+// Tabla de avance de obra (Reportes). CSP-safe: sin inline. Agrega/quita filas y recalcula en vivo
 // acumulado = min(100, anterior + actual), total = incidencia × acumulado / 100. El servidor recalcula al guardar.
 (function () {
   'use strict';

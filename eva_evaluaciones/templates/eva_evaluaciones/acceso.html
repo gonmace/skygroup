@@ -1,0 +1,28 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}Acceso a Evaluaciones{% endblock %}
+{% block content_main %}
+{% encabezado titulo="Acceso a Evaluaciones" descripcion="El módulo es privado: entran el superusuario y los administradores. Active el acceso de cualquier otra persona que deba gestionar las evaluaciones o ver sus resultados." %}{% endencabezado %}
+<div class="table-card overflow-auto">
+  <table class="table tabla-fija">
+    <thead><tr><th>Persona</th><th>Cargo</th><th class="w-28 text-center">Acceso</th></tr></thead>
+    <tbody>
+    {% for f in filas %}{% with m=f.m %}
+      <tr class="hover">
+        <td><span class="font-medium">{{ m.user.get_full_name|default:m.user.email }}</span><span class="block text-xs text-base-content/60">{{ m.user.email }}</span></td>
+        <td><span class="badge badge-cargo badge-sm">{{ m.cargo_visible }}</span>{% if f.admin %} <span class="badge badge-outline badge-plat-admin badge-sm">Administrador</span>{% endif %}</td>
+        <td class="text-center">
+          {% if f.admin %}<span class="text-xs text-base-content/60" title="Los administradores siempre entran">Siempre</span>
+          {% else %}<form method="post" action="{% url 'eva_evaluaciones:acceso_persona' m.pk %}" class="inline-flex">{% csrf_token %}
+            <input type="hidden" name="acceso" value="{% if f.acceso %}0{% else %}1{% endif %}">
+            <input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" {% if f.acceso %}checked{% endif %}
+                   aria-label="Acceso de {{ m.user.email }} a Evaluaciones"
+                   data-autoenviar="{% if f.acceso %}¿Quitar el acceso a Evaluaciones a {{ m.user.email }}?{% else %}¿Dar acceso a Evaluaciones a {{ m.user.email }}? Podrá gestionar las evaluaciones y ver sus resultados.{% endif %}">
+          </form>{% endif %}
+        </td>
+      </tr>
+    {% endwith %}{% empty %}<tr><td colspan="3" class="py-8 text-center text-base-content/60">La empresa no tiene personas activas.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

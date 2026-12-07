@@ -284,7 +284,7 @@ class PanelTests(TestCase):
         self.client.force_login(self.pmo)
         estados = {m['codigo']: m['estado'] for m in self.client.get('/tekon/').context['lanzador_modulos']}
         self.assertEqual(estados, {'reg': 'no_habilitado', 'tar': 'disponible', 'jor': 'proximamente', 'msj': 'no_habilitado',
-                                   'apu': 'no_habilitado'})
+                                   'apu': 'no_habilitado', 'eva': 'no_habilitado'})
 
     @override_settings(APU_SOLO_ADMIN=False)
     def test_apu_se_anuncia_como_beta(self):
@@ -316,8 +316,9 @@ class PanelTests(TestCase):
         r = self.client.get('/tekon/')
         clases = {m['codigo']: m['clases'] for m in r.context['lanzador_modulos']}
         self.assertEqual(clases, {'reg': 'mod-chip mod-reg', 'tar': 'mod-chip mod-tar', 'jor': 'mod-chip mod-jor',
-                                  'msj': 'mod-chip mod-msj', 'apu': 'mod-chip mod-apu'})
-        self.assertEqual(len(set(clases.values())), 5)                      # cinco colores distintos
+                                  'msj': 'mod-chip mod-msj', 'apu': 'mod-chip mod-apu',
+                                  'eva': 'mod-chip mod-eva'})
+        self.assertEqual(len(set(clases.values())), 6)                      # seis colores distintos
         html = r.content.decode()
         for c in ('mod-tar', 'mod-jor'):
             self.assertIn(c, html)
@@ -327,7 +328,7 @@ class PanelTests(TestCase):
 
     def test_portada_publica_presenta_los_tres_modulos(self):
         html = self.client.get('/').content.decode()
-        for nombre in ('Registros', 'Tareas', 'Asistencia', 'Iniciar sesión'):
+        for nombre in ('Reportes', 'Tareas', 'Asistencia', 'Iniciar sesión'):
             self.assertIn(nombre, html)
 
     # ── Empresas ──
@@ -1128,7 +1129,7 @@ class RolPorModuloPantallasTests(TestCase):
         from cuentas.roles import rol_cargo, rol_en
         self.client.force_login(self.root)
         ejec = self.m_ejec.rol
-        for modulo, base in (('reg', '/tekon/registros/participantes'), ('tar', '/tekon/tareas/participantes')):
+        for modulo, base in (('reg', '/tekon/reportes/participantes'), ('tar', '/tekon/tareas/participantes')):
             self.assertContains(self.client.get(f'{base}/'), 'Rol')
             self.client.post(f'{base}/cargo/{ejec.pk}/rol/', {'rol': 'ESPECIALISTA'})
             ejec.refresh_from_db()

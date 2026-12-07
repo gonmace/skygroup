@@ -1,0 +1,7 @@
+<div class="barra sin-corte">
+  <div class="txt">{{ x.texto }}</div>
+  <div class="fila">
+    <div class="pista">{% if x.w %}<div class="valor" style="width: {{ x.w }}%"></div>{% endif %}{% if x.w_equipo %}<div class="ref" style="left: {{ x.w_equipo }}%"></div>{% endif %}</div>
+    <div class="cifra-barra">{{ x.prom|default:"—" }}{% if x.n %} <span class="suave">({{ x.n }})</span>{% endif %}</div>
+  </div>
+</div>

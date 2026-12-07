@@ -8,12 +8,12 @@
   <span class="badge badge-primary badge-outline" title="Avance total acumulado hasta esta visita">Avance {{ r.avance_pct|floatformat:"1u" }}%</span>
   {% if r.completo %}<span class="badge badge-success">Pasos completos</span>{% endif %}
   </div>
-  <a href="{{ url_lista }}" class="btn btn-ghost btn-sm ml-auto shrink-0 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Registros</a>
+  <a href="{{ url_lista }}" class="btn btn-ghost btn-sm ml-auto shrink-0 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Reportes</a>
 </div>
 {% if aviso_bloqueo %}<div class="alert alert-warning mb-4 text-sm" role="status">{% include "components/icon.html" with name="alert-triangle" cls="size-5 shrink-0" %}<span>{{ aviso_bloqueo }}</span></div>{% endif %}
 <div class="mx-auto grid max-w-2xl gap-4">
   <section class="card bg-base-100"><div class="card-body gap-3">
-    <h2 class="card-title text-base">{{ r.nombre_obra|default:r.proyecto.nombre }}</h2>
+    <h2 class="card-title text-base">{{ r.nombre_obra|default:r.proyecto.nombre }}{% if r.servicio and r.proyecto.servicios.count > 1 %} <span class="text-sm font-normal text-base-content/60">· {{ r.servicio.nombre }}</span>{% endif %}</h2>
     {% if puede_escribir %}
       <form method="post" action="{% url 'reg_construccion:datos' r.pk %}" class="space-y-3">{% csrf_token %}
         {% include "components/campos.html" %}
@@ -40,7 +40,7 @@
   </div></section>
   {% include "reg_base/_imagenes.html" %}
 
-  {% with t=termino_proyecto|lower %}{% with titulo="Registros del "|add:t %}{% reg_tarjeta titulo %}
+  {% with t=termino_proyecto|lower %}{% with titulo="Reportes del "|add:t %}{% reg_tarjeta titulo %}
     <ul class="space-y-1 text-sm">
       {% for v in visitas %}<li><a class="link {% if v.pk == r.pk %}font-bold{% endif %}" href="{% url 'reg_construccion:detalle' v.pk %}">{{ v.fecha|date:"d/m/Y" }}</a>{% if v.concluido %} <span class="badge badge-success badge-xs">{{ terminos.hecho }}</span>{% endif %}</li>{% endfor %}
     </ul>

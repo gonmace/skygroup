@@ -1,9 +1,9 @@
-// Visor de fotos de Registros: al tocar una miniatura (enlace a /registros/fotos/<id>/imagen/) se abre en un modal
+// Visor de fotos de Reportes: al tocar una miniatura (enlace a /reportes/fotos/<id>/imagen/) se abre en un modal
 // que ocupa casi toda la pantalla, en vez de otra pestaña. Cierra con el botón de cerrar, clic fuera, Esc; ←/→ navegan entre las fotos.
 // CSP-safe: sin inline; el <dialog> se crea aquí.
 (function () {
   'use strict';
-  var RUTA = /\/registros\/fotos\/\d+\/imagen\/$/;
+  var RUTA = /\/reportes\/fotos\/\d+\/imagen\/$/;
   var dlg, img, enlaces = [], idx = 0;
 
   function svg(trazo, cls) {   // icono estándar (trazo 1,8, sin relleno)

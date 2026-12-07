@@ -4,7 +4,7 @@ from django.apps import AppConfig
 class RegFotosConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'reg_fotos'
-    verbose_name = 'Fotos de Registros'
+    verbose_name = 'Fotos de Reportes'
 
     def ready(self):
         from archivos.registro import proteger_modulo

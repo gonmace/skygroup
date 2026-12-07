@@ -1,0 +1,36 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}Evaluados · {{ ronda.nombre }}{% endblock %}
+{% block content_main %}
+{% include "eva_evaluaciones/_cabecera.html" %}
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+  <p class="text-sm text-base-content/70">Se evalúa al personal activo de Asistencia (el de Jornadas → Equipo), haya iniciado jornada o no. Con menos de {{ umbral }} evaluaciones calificadas el resultado de una persona no es representativo.</p>
+  <form method="post" action="{% url 'eva_evaluaciones:sincronizar' ronda.pk %}">{% csrf_token %}
+    <button class="btn btn-sm">{% include "components/icon.html" with name="restore" cls="size-4" %} Actualizar desde Asistencia</button>
+  </form>
+</div>
+<div class="table-card overflow-auto">
+  <table class="table tabla-fija">
+    <thead><tr><th>Persona</th><th>Cargo</th><th class="text-right">Evaluadores</th><th class="text-right">Respondidas</th><th class="text-right">Con calificación</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+    <tbody>
+    {% for e in evaluados %}
+      <tr class="hover{% if e.excluido %} opacity-50{% endif %}">
+        <td class="font-medium">{{ e.nombre }}{% if e.excluido %} <span class="badge badge-ghost badge-sm">Fuera de la ronda</span>{% endif %}</td>
+        <td class="text-sm">{{ e.cargo_completo }}</td>
+        <td class="text-right tabular-nums">{{ e.n }}</td>
+        <td class="text-right tabular-nums">{{ e.hechas }}</td>
+        <td class="text-right tabular-nums">{% if not e.excluido %}{% if e.calificadas >= umbral %}<span class="badge badge-success badge-sm">{{ e.calificadas }}</span>{% else %}<span class="badge badge-warning badge-sm" title="Menos de {{ umbral }}: no representativo">{{ e.calificadas }}</span>{% endif %}{% else %}—{% endif %}</td>
+        <td class="text-right">
+          <form method="post" action="{% url 'eva_evaluaciones:evaluado_excluir' ronda.pk e.pk %}" class="inline">{% csrf_token %}
+            {% if e.excluido %}<button class="btn-icono icono-ok" title="Volver a incluir" aria-label="Volver a incluir a {{ e.nombre }}">{% include "components/icon.html" with name="restore" cls="size-5" %}</button>
+            {% else %}<button class="btn-icono icono-peligro" title="Quitar de la ronda" aria-label="Quitar a {{ e.nombre }} de la ronda" data-confirmar="{{ e.nombre }} dejará de aparecer a los evaluadores y en los resultados. Puede volver a incluirlo.">{% include "components/icon.html" with name="x-circle" cls="size-5" %}</button>{% endif %}
+          </form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="py-8 text-center text-base-content/60">No hay personal activo en Asistencia.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

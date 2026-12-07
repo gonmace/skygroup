@@ -8,25 +8,25 @@ from django.db.models.functions import Lower
 
 
 class Plantilla(models.Model):
-    """Conjunto ordenado de pasos que se aplica a un tipo de registro (y, opcionalmente, a un tipo de proyecto).
+    """Conjunto ordenado de pasos que se aplica a un tipo de reporte (y, opcionalmente, a un tipo de proyecto).
     Un registro usa la plantilla de su tipo cuyo tipo de proyecto coincide; si no, la general (sin tipo de proyecto)."""
 
     empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='plantillas_registro')
     nombre = models.CharField('Nombre', max_length=100)
     descripcion = models.TextField('Descripción', blank=True)
-    tipo_registro = models.CharField('Tipo de registro', max_length=30, help_text='txtss, construccion…')
+    tipo_registro = models.CharField('Tipo de reporte', max_length=30, help_text='txtss, construccion…')
     tipo_proyecto = models.ForeignKey(
         'proyectos.TipoProyecto', null=True, blank=True, on_delete=models.CASCADE, related_name='+',
         verbose_name='Aplica a proyectos de tipo', help_text='Vacío = a cualquier proyecto.',
     )
     activa = models.BooleanField('Activa', default=True)
-    # En blanco = el predeterminado del tipo de registro (ver reg_actividades/terminos.py).
+    # En blanco = el predeterminado del tipo de reporte (ver reg_actividades/terminos.py).
     accion_cierre = models.CharField(
         'Acción de cierre', max_length=10, blank=True, choices=[('concluir', 'Concluir'), ('emitir', 'Emitir')],
-        help_text='Texto del interruptor que deja el registro de solo lectura.')
+        help_text='Texto del interruptor que deja el reporte de solo lectura.')
     documento = models.CharField(
         'Nombre del documento', max_length=10, blank=True,
-        choices=[('visita', 'Visita'), ('reporte', 'Reporte'), ('informe', 'Informe'), ('registro', 'Registro')],
+        choices=[('visita', 'Visita'), ('reporte', 'Reporte'), ('informe', 'Informe')],
         help_text='Cómo se le llama en botones, avisos y confirmaciones.')
 
     class Meta:

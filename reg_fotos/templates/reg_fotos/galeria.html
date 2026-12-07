@@ -3,7 +3,7 @@
 {% block page_title %}{% if r.proyecto.codigo %}{{ r.proyecto.codigo }} {% endif %}{{ r.proyecto.nombre }} - Imágenes{% endblock %}
 {% block content_main %}
 <div class="mb-4 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1">
-  <a href="{% url url_detalle r.pk %}" class="btn btn-ghost btn-sm -ml-2 min-h-11 justify-self-start gap-1">{% include "components/icon.html" with name="chevron-left" cls="size-4" %} Volver al registro</a>
+  <a href="{% url url_detalle r.pk %}" class="btn btn-ghost btn-sm -ml-2 min-h-11 justify-self-start gap-1">{% include "components/icon.html" with name="chevron-left" cls="size-4" %} Volver al reporte</a>
   {% if minimo_fotos %}<span class="badge badge-lg h-9 px-4 text-base font-semibold tabular-nums {% if total_fotos >= minimo_fotos %}badge-success{% else %}badge-warning{% endif %}" title="Imágenes tomadas / mínimo">{{ total_fotos }}/{{ minimo_fotos }}</span>{% endif %}
   <span class="col-span-full truncate text-sm text-base-content/60">{{ tipo.nombre }} · {{ r.proyecto.codigo|default:r.proyecto.nombre|default:"—" }} · {{ r.fecha|date:"d/m/Y" }}</span>
 </div>
@@ -43,7 +43,7 @@
     <noscript><button class="btn btn-primary">Subir</button></noscript>
   </div>
 </form>
-{% elif r.concluido %}<p class="mb-4 text-sm text-base-content/60">El registro está concluido: las fotos son de solo lectura.</p>{% endif %}
+{% elif r.concluido %}<p class="mb-4 text-sm text-base-content/60">El reporte está concluido: las fotos son de solo lectura.</p>{% endif %}
 
 {% if puede_escribir and fotos|length > 1 %}
 <p class="mb-2 flex items-start gap-2 text-sm text-base-content/70">{% include "components/icon.html" with name="grip" cls="size-4 mt-0.5 shrink-0" %}<span><strong class="font-semibold"><span class="pointer-fine:hidden">Mantén presionada una foto y muévela</span><span class="hidden pointer-fine:inline">Arrastra una foto</span></strong> para cambiar su lugar, o usa las flechas. En el informe salen en este orden.</span></p>

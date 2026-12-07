@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from reg_actividades.models import DatoPaso
@@ -102,19 +103,27 @@ def version_al(pg, corte):
 
 
 def proyecto_habilitado(registro):
-    pg = ProyectoGabinete.objects.filter(proyecto_id=registro.proyecto_id, empresa_id=registro.empresa_id,
-                                         habilitado_en__isnull=False).first()
-    return pg
+    """La línea base (servicio habilitado) que mide el informe, o None."""
+    if not registro.servicio_id:
+        return None
+    return ProyectoGabinete.objects.filter(servicio_id=registro.servicio_id, empresa_id=registro.empresa_id,
+                                           habilitado_en__isnull=False).first()
+
+
+def de_campo(registro, campo='servicio_id'):
+    """Filtro de lo de Supervisión Campo que respalda el informe: las visitas de su servicio y las que no indican
+    servicio (anteriores a los servicios, o de un proyecto con uno solo)."""
+    return Q(**{campo: registro.servicio_id}) | Q(**{campo.replace('_id', '__isnull'): True})
 
 
 # ── Informes ────────────────────────────────────────────────────────────────────
 
 def informes_anteriores(registro):
-    """Revisión vigente de cada informe anterior del proyecto, en orden."""
-    if not registro.proyecto_id:
+    """Revisión vigente de cada informe anterior del servicio, en orden."""
+    if not registro.servicio_id:
         return []
     return list(RegGabineteBase.objects.filter(
-        empresa_id=registro.empresa_id, proyecto_id=registro.proyecto_id, is_deleted=False, rev_vigente=True,
+        empresa_id=registro.empresa_id, servicio_id=registro.servicio_id, is_deleted=False, rev_vigente=True,
         numero__lt=registro.numero).order_by('numero'))
 
 
@@ -212,7 +221,8 @@ def fotos_de_campo(registro):
     from reg_construccion_base.models import RegConstruccionBase
     from reg_fotos.models import Foto
     visitas = list(RegConstruccionBase.objects.filter(
-        empresa_id=registro.empresa_id, proyecto_id=registro.proyecto_id, is_deleted=False, rev_vigente=True,
+        de_campo(registro), empresa_id=registro.empresa_id, proyecto_id=registro.proyecto_id, is_deleted=False,
+        rev_vigente=True,
         fecha__gte=registro.periodo_desde, fecha__lte=registro.fecha).select_related('user').order_by('fecha', 'numero'))
     if not visitas:
         return []
@@ -239,7 +249,8 @@ def hallazgos_del_periodo(registro):
     from reg_construccion_base.models import Hallazgo
     corte, desde = registro.fecha, registro.periodo_desde
     todos = list(Hallazgo.objects.filter(
-        empresa_id=registro.empresa_id, proyecto_id=registro.proyecto_id, is_deleted=False,
+        de_campo(registro, 'visita__servicio_id'), empresa_id=registro.empresa_id, proyecto_id=registro.proyecto_id,
+        is_deleted=False,
         visita__is_deleted=False, visita__rev_vigente=True, visita__fecha__lte=corte)
         .select_related('visita').order_by('numero'))
     for h in todos:
@@ -258,7 +269,7 @@ def hallazgos_del_periodo(registro):
 
 def proximo_corte(empresa, pg, desde=None):
     """Fecha de corte sugerida: el próximo día de corte de la empresa posterior al último informe."""
-    ultimo = (RegGabineteBase.objects.filter(empresa=empresa, proyecto_id=pg.proyecto_id, is_deleted=False)
+    ultimo = (RegGabineteBase.objects.filter(empresa=empresa, servicio_id=pg.servicio_id, is_deleted=False)
               .order_by('-fecha').values_list('fecha', flat=True).first())
     minimo = ultimo + timedelta(days=1) if ultimo else pg.fecha_inicio
     hoy = desde or date.today()
@@ -271,7 +282,7 @@ def proximo_corte(empresa, pg, desde=None):
 
 
 def inicio_de_periodo(pg, corte):
-    previo = (RegGabineteBase.objects.filter(empresa_id=pg.empresa_id, proyecto_id=pg.proyecto_id, is_deleted=False,
+    previo = (RegGabineteBase.objects.filter(empresa_id=pg.empresa_id, servicio_id=pg.servicio_id, is_deleted=False,
                                              fecha__lt=corte).order_by('-fecha').values_list('fecha', flat=True).first())
     return previo + timedelta(days=1) if previo else min(pg.fecha_inicio, corte)
 

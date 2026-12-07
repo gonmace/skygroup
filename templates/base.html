@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <script src="{% static 'js/theme-init.js' %}"></script>
+    {% block tema_init %}<script src="{% static 'js/theme-init.js' %}"></script>{% endblock %}
 
     <title>{% block title %}{{ marca }}{% endblock %} · {{ marca }}</title>
     <meta name="description" content="{% block meta_description %}{% endblock %}">

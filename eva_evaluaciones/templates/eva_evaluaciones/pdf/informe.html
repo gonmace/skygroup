@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Informe de Evaluación de Personal – {{ ronda.nombre }}</title></head>
+<body>
+{% with p=r.participacion %}
+{# ── Portada ── #}
+<section class="portada">
+  <div class="logos">
+    {% if logo %}<img src="{{ logo }}" alt="{{ empresa.marca }}">{% else %}<strong>{{ empresa.marca }}</strong>{% endif %}
+    {% if logo_proveedor %}<img src="{{ logo_proveedor }}" alt="{{ empresa.nombre_proveedor }}">{% endif %}
+  </div>
+  <div class="centro">
+    <div class="linea"></div>
+    <p class="antetitulo">Informe ejecutivo</p>
+    <h1>Evaluación de Personal</h1>
+    <p class="subtitulo">{{ ronda.nombre }}</p>
+    <p class="suave">Período evaluado: {{ ronda.desde|date:"d/m/Y" }} al {{ ronda.hasta|date:"d/m/Y" }}</p>
+  </div>
+  <div class="portada-cifras">
+    <div><span class="n">{{ r.prom_equipo|default:"—" }}</span><span class="t">Promedio del equipo (1 a 5)</span></div>
+    <div><span class="n">{{ p.evaluados }}</span><span class="t">Personas evaluadas</span></div>
+    <div><span class="n">{{ p.calificadas }}</span><span class="t">Evaluaciones con calificación</span></div>
+    <div><span class="n">{{ p.respondieron }}/{{ p.evaluadores }}</span><span class="t">Evaluadores que respondieron</span></div>
+  </div>
+  <table class="datos">
+    <tr><td class="suave">Cliente</td><td><strong>{{ empresa.nombre }}</strong></td></tr>
+    {% if empresa.nombre_proveedor %}<tr><td class="suave">Preparado por</td><td>{{ empresa.nombre_proveedor }}</td></tr>{% endif %}
+    <tr><td class="suave">Emitido</td><td>{{ emitido|date:"d/m/Y" }}</td></tr>
+  </table>
+</section>
+<p class="titulo-corrido">Evaluación de Personal · {{ ronda.nombre }}</p>
+
+{# ── 1. Resumen ejecutivo ── #}
+<section class="salto">
+  <h2><span class="num-sec">1</span> Resumen ejecutivo</h2>
+  <div class="kpis">
+    <div class="kpi {% if r.prom_equipo >= 4 %}n4{% elif r.prom_equipo >= 3 %}n3{% elif r.prom_equipo %}n2{% endif %}">
+      <div class="n">{{ r.prom_equipo|default:"—" }}</div><div class="t">Promedio del equipo{% if anterior.prom_equipo %} · antes {{ anterior.prom_equipo }}{% endif %}</div></div>
+    <div class="kpi"><div class="n">{{ ej.destacados|length }}<small>/{{ p.evaluados }}</small></div><div class="t">Con 4 o más (supera lo esperado)</div></div>
+    <div class="kpi {% if ej.atencion %}n2{% endif %}"><div class="n">{{ ej.atencion|length }}</div><div class="t">Requieren atención</div></div>
+    {% with si=ej.continuidad.0 %}<div class="kpi"><div class="n">{{ si.pct|floatformat:0 }}<small>%</small></div><div class="t">Continuidad recomendada sin reservas</div></div>{% endwith %}
+  </div>
+
+  <h3>Distribución del equipo</h3>
+  <div class="apilada">{% for d in ej.distribucion %}{% if d.n %}<div class="seg {{ d.clase }}" style="width: {{ d.w }}%">{{ d.n }}</div>{% endif %}{% endfor %}</div>
+  <p class="leyenda">{% for d in ej.distribucion %}<span class="{{ d.clase }}"></span>{{ d.texto }}: <strong>{{ d.n }}</strong>{% endfor %}</p>
+
+  <h3>Mensajes clave</h3>
+  <ul class="claves">
+    <li>El equipo promedia <strong>{{ r.prom_equipo|default:"—" }}</strong> sobre 5{% if r.prom_equipo %}: {% if r.prom_equipo >= 4 %}<strong>supera lo esperado</strong>{% elif r.prom_equipo >= 3 %}<strong>cumple lo esperado</strong>{% else %}<strong>está bajo lo esperado</strong>{% endif %} (3 = cumple){% endif %}{% if anterior.prom_equipo %}, frente a {{ anterior.prom_equipo }} en «{{ anterior.ronda.nombre }}»{% endif %}.</li>
+    <li>{% for d in ej.distribucion %}{% if d.n %}{{ d.n }} {% if d.clave == 'destacado' %}destaca{{ d.n|pluralize:"n" }}{% elif d.clave == 'cumple' %}cumple{{ d.n|pluralize:"n" }}{% elif d.clave == 'bajo' %}está{{ d.n|pluralize:"n" }} bajo lo esperado{% else %}sin calificación{% endif %}{% if not forloop.last %}; {% endif %}{% endif %}{% endfor %}.</li>
+    {% if ej.fuerte %}<li><strong>Fortaleza del equipo:</strong> {{ ej.fuerte.texto|lower }} <span class="chip n4">{{ ej.fuerte.prom }}</span></li>{% endif %}
+    {% if ej.debil and ej.debil != ej.fuerte %}<li><strong>Principal brecha:</strong> {{ ej.debil.texto|lower }} <span class="chip {% if ej.debil.prom < 3 %}n2{% else %}n3{% endif %}">{{ ej.debil.prom }}</span></li>{% endif %}
+    {% if ej.total_continuidad %}<li><strong>Continuidad:</strong> {% for c in ej.continuidad %}{{ c.opcion|lower }} {{ c.pct|floatformat:0 }} %{% if not forloop.last %} · {% endif %}{% endfor %} ({{ ej.total_continuidad }} respuesta{{ ej.total_continuidad|pluralize }}).</li>{% endif %}
+    {% if ej.mejoras %}<li><strong>Lo que más se pide mejorar:</strong> «{{ ej.mejoras.0.0 }}» ({{ ej.mejoras.0.1 }} menciones).</li>{% endif %}
+  </ul>
+  {% if ej.todos_no_representativos %}<p class="nota">Ninguna persona tiene todavía {{ umbral }} o más evaluaciones con calificación: los resultados orientan, pero no son representativos.</p>
+  {% elif p.no_representativos %}<p class="nota">{{ p.no_representativos }} persona{{ p.no_representativos|pluralize }} con menos de {{ umbral }} evaluaciones: su resultado se informa, pero no es representativo (marcadas con *).</p>{% endif %}
+
+  <div class="dos">
+    <div class="caja n4-borde">
+      <h4>Desempeño destacado</h4>
+      {% for f in ej.destacados %}<div class="persona-linea"><span>{{ f.nombre }}{% if not f.representativo %}*{% endif %} <span class="suave chico">{{ f.cargo_completo }}</span></span><span class="chip n4">{{ f.prom_comun }}</span></div>
+      {% empty %}<p class="suave chico">Nadie alcanza 4 o más.</p>{% endfor %}
+    </div>
+    <div class="caja n2-borde">
+      <h4>Requieren atención</h4>
+      {% for f in ej.atencion %}<div class="persona-linea"><span>{{ f.nombre }}{% if not f.representativo %}*{% endif %} <span class="suave chico">{% if f.prom_comun is not None and f.prom_comun < 3 %}bajo lo esperado{% endif %}{% if f.continuidad_no %}{% if f.prom_comun < 3 %} · {% endif %}{{ f.continuidad_no }} no recomienda{{ f.continuidad_no|pluralize:"n" }} continuidad{% endif %}</span></span><span class="chip {{ f.nivel_celda }}">{{ f.prom_comun|default:"—" }}</span></div>
+      {% empty %}<p class="suave chico">Nadie bajo 3 ni con recomendación de no continuidad.</p>{% endfor %}
+      {% if ej.reservas %}<p class="chico suave mt">Con reservas de continuidad: {% for f in ej.reservas %}{{ f.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    </div>
+  </div>
+
+  {% if ej.fortalezas or ej.mejoras %}
+  <h3>Lo que más repiten los evaluadores</h3>
+  <div class="dos">
+    <div>{% for t, n in ej.fortalezas %}<div class="tema n4-suave"><span>«{{ t }}»</span><strong>{{ n }}×</strong></div>{% empty %}<p class="suave chico">Sin fortalezas repetidas.</p>{% endfor %}</div>
+    <div>{% for t, n in ej.mejoras %}<div class="tema n2-suave"><span>«{{ t }}»</span><strong>{{ n }}×</strong></div>{% empty %}<p class="suave chico">Sin mejoras repetidas.</p>{% endfor %}</div>
+  </div>
+  {% endif %}
+</section>
+
+{# ── 2. Ranking y competencias ── #}
+<section class="salto">
+  <h2><span class="num-sec">2</span> Ranking del equipo</h2>
+  <p class="suave chico">Promedio de competencias de cada persona. La línea vertical es el promedio del equipo ({{ r.prom_equipo|default:"—" }}); la marca en 3 es «cumple lo esperado».</p>
+  <div class="ranking">
+    {% for f in r.filas %}
+    <div class="rk sin-corte">
+      <div class="rk-nombre"><strong>{{ f.nombre }}</strong>{% if not f.representativo %}*{% endif %}<span>{{ f.cargo_completo }}</span></div>
+      <div class="rk-pista">
+        <div class="rk-barra {{ f.nivel_celda }}-fuerte" style="width: {{ f.w }}%"></div>
+        <div class="rk-tres"></div>
+        {% if ej.w_equipo %}<div class="rk-equipo" style="left: {{ ej.w_equipo }}%"></div>{% endif %}
+      </div>
+      <div class="rk-valor">{{ f.prom_comun|default:"—" }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <h3>Competencias del equipo</h3>
+  <div class="ranking">
+    {% for x in ej.equipo_orden %}
+    <div class="rk sin-corte">
+      <div class="rk-nombre rk-ancho">{{ x.texto }}{% if x == ej.fuerte %} <span class="chip n4">Fortaleza</span>{% elif x == ej.debil %} <span class="chip n2">Brecha</span>{% endif %}</div>
+      <div class="rk-pista"><div class="rk-barra {{ x.nivel_celda }}-fuerte" style="width: {% widthratio x.prom 5 100 %}%"></div><div class="rk-tres"></div></div>
+      <div class="rk-valor">{{ x.prom }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# ── 3. Detalle ── #}
+<section class="salto">
+  <h2><span class="num-sec">3</span> Resultados en detalle</h2>
+  <table>
+    <thead><tr><th>Persona</th><th>Cargo</th><th class="num">Eval.</th><th class="num">Competencias</th>{% if anterior %}<th class="num">Anterior</th>{% endif %}<th class="num">Propias</th><th class="num">General</th><th class="centro">Continuidad</th></tr></thead>
+    <tbody>
+    {% for f in r.filas %}
+      <tr>
+        <td><strong>{{ f.nombre }}</strong></td>
+        <td class="chico">{{ f.cargo_completo }}</td>
+        <td class="num">{{ f.n }}{% if not f.representativo %}*{% endif %}</td>
+        <td class="num"><span class="chip {{ f.nivel_celda }}">{{ f.prom_comun|default:"—" }}</span></td>
+        {% if anterior %}<td class="num suave">{{ f.anterior|default:"—" }}</td>{% endif %}
+        <td class="num">{{ f.prom_cargo|default:"—" }}</td>
+        <td class="num">{{ f.general|default:"—" }}{% if f.difiere %} ≠{% endif %}</td>
+        <td class="centro">{% include "eva_evaluaciones/pdf/_continuidad.html" %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="chico suave">* Menos de {{ umbral }} evaluaciones: no representativo. ≠ La calificación general difiere en más de {{ diferencia }} punto del promedio de competencias. Continuidad: <span class="pt c-si"></span>sí <span class="pt c-res"></span>con reservas <span class="pt c-no"></span>no.</p>
+
+  <h3>Mapa de competencias</h3>
+  <table class="mapa">
+    <thead><tr><th>Persona</th>{% for c in r.comunes %}<th class="centro">{{ forloop.counter }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for f in r.filas %}<tr><td>{{ f.nombre }}</td>{% for x in f.competencias %}<td class="centro {{ x.nivel_celda }}">{{ x.prom|default:"—" }}</td>{% endfor %}</tr>{% endfor %}
+    <tr class="total"><td>Equipo</td>{% for x in r.equipo %}<td class="centro">{{ x.prom|default:"—" }}</td>{% endfor %}</tr>
+    </tbody>
+  </table>
+  <ol class="chico suave compacta">{% for c in r.comunes %}<li>{{ c.texto }}</li>{% endfor %}</ol>
+
+  <h3>Por cargo</h3>
+  <table>
+    <thead><tr><th>Cargo</th><th class="num">Personas</th><th class="num">Competencias</th><th>Preguntas propias del cargo</th></tr></thead>
+    <tbody>{% for c in r.por_cargo %}<tr><td>{{ c.cargo }}</td><td class="num">{{ c.personas }}</td><td class="num">{{ c.prom_comun|default:"—" }}</td>
+      <td class="chico">{% for x in c.propios %}{{ x.texto }} <strong>{{ x.prom|default:"—" }}</strong>{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+
+{# ── Anexo A. Metodología ── #}
+<section class="metodologia">
+  <h2><span class="num-sec">A</span> Metodología</h2>
+  <p>Cada evaluador recibió un enlace personal y, junto al formulario de cada persona, vio un resumen de lo que esa persona registró en sus reportes diarios del período (actividades por categoría, proyectos, horas y asistencia) como apoyo para calificar.</p>
+  <ul class="lista">
+    <li><strong>Escala:</strong> {% for v, t in escala %}{{ v }} = {{ t }}{% if not forloop.last %}; {% endif %}{% endfor %}. «N/A» cuando el evaluador no puede evaluar el aspecto.</li>
+    <li><strong>Competencias:</strong> {{ r.comunes|length }} preguntas comunes a todos los cargos, más preguntas propias para Project Managers y Supervisores. El promedio de competencias es el promedio de las preguntas comunes (comparable entre todos).</li>
+    <li>Las respuestas «N/A» y las de evaluadores que indicaron no tener trato con la persona no se consideran en los promedios.</li>
+    <li>Un resultado es representativo con {{ umbral }} o más evaluaciones con calificación.</li>
+    <li>La calificación general es opcional y se informa aparte; se marca cuando difiere en más de {{ diferencia }} punto del promedio de competencias.</li>
+    <li>Los comentarios se transcriben sin indicar quién los escribió. «Lo que más repiten» agrupa comentarios iguales (sin distinguir mayúsculas ni tildes).</li>
+    <li>Las cifras de actividad y asistencia salen de los reportes diarios y las jornadas registradas en el período.</li>
+    {% if anterior %}<li>La comparación con «{{ anterior.ronda.nombre }}» es indicativa: las preguntas y la escala pueden haber cambiado entre rondas.</li>{% endif %}
+  </ul>
+  <p class="leyenda">Niveles: <span class="n4"></span>4 o más · destacado <span class="n3"></span>3 a 3,9 · cumple <span class="n2"></span>2 a 2,9 · bajo lo esperado <span class="n1"></span>menos de 2</p>
+</section>
+
+{# ── Anexo B. Fichas por persona ── #}
+{% for f in r.filas %}
+<section class="salto ficha">
+  {% if forloop.first %}<h2 class="anexo"><span class="num-sec">B</span> Fichas por persona</h2>{% endif %}
+  <div class="ficha-cab">
+    <div><h2>{{ f.nombre }}</h2><span class="suave">{{ f.cargo_completo }}</span></div>
+    <span class="chip grande {{ f.nivel_celda }}">{{ f.nivel.texto }}</span>
+  </div>
+  <div class="kpis chicos">
+    <div class="kpi {{ f.nivel_celda }}"><div class="n">{{ f.prom_comun|default:"—" }}</div><div class="t">Competencias{% if f.prom_comun and r.prom_equipo %} · equipo {{ r.prom_equipo }}{% endif %}</div></div>
+    <div class="kpi"><div class="n">{{ f.prom_cargo|default:"—" }}</div><div class="t">Propias del cargo</div></div>
+    <div class="kpi"><div class="n">{{ f.general|default:"—" }}</div><div class="t">Calificación general{% if f.difiere %} (difiere){% endif %}</div></div>
+    <div class="kpi"><div class="n">{{ f.n }}</div><div class="t">Evaluaciones{% if not f.representativo %} · no representativo{% endif %}{% if f.sin_trato %} · {{ f.sin_trato }} sin trato{% endif %}</div></div>
+  </div>
+
+  <div class="lectura">
+    {% if f.mejor %}<div><span class="rotulo">Punto fuerte</span>{{ f.mejor.texto }} <span class="chip {{ f.mejor.nivel_celda }}">{{ f.mejor.prom }}</span></div>{% endif %}
+    {% if f.reforzar %}<div><span class="rotulo">A reforzar</span>{{ f.reforzar.texto }} <span class="chip {{ f.reforzar.nivel_celda }}">{{ f.reforzar.prom }}</span></div>{% endif %}
+    <div><span class="rotulo">Continuidad</span>{% include "eva_evaluaciones/pdf/_continuidad.html" with largo=1 %}</div>
+  </div>
+
+  <div class="columnas">
+    <div>
+      <h4>Competencias <span class="suave chico">(barra = persona; línea = equipo)</span></h4>
+      {% for x in f.competencias %}{% include "eva_evaluaciones/pdf/_barra.html" %}{% endfor %}
+      {% if f.del_cargo %}<h4>Propias del cargo</h4>{% for x in f.del_cargo %}{% include "eva_evaluaciones/pdf/_barra.html" %}{% endfor %}{% endif %}
+    </div>
+    <div>
+      {% with v=f.vis %}
+      <h4>Actividad registrada en el período</h4>
+      {% if v.total %}
+      <div class="actividad">
+        <svg viewBox="0 0 42 42" class="anillo" role="img" aria-label="Actividades por categoría">
+          <circle cx="21" cy="21" r="15.9155" fill="none" stroke="#e2e8f0" stroke-width="6"></circle>
+          {% for t in v.donut %}<circle cx="21" cy="21" r="15.9155" fill="none" stroke="{{ t.color }}" stroke-width="6" stroke-dasharray="{{ t.dash }}" stroke-dashoffset="{{ t.offset }}"></circle>{% endfor %}
+          <text x="21" y="22.5" text-anchor="middle" font-size="7" font-weight="700" fill="#0f172a">{{ v.total }}</text>
+          <text x="21" y="27.5" text-anchor="middle" font-size="2.8" fill="#64748b">actividades</text>
+        </svg>
+        <div class="cats">{% for t in v.donut|slice:":5" %}<div><span class="pt" style="background: {{ t.color }}"></span>{{ t.etiqueta }}<strong>{{ t.pct|floatformat:0 }}%</strong></div>{% endfor %}</div>
+      </div>
+      {% if v.ref is not None %}
+      <div class="compara">
+        <div class="cmp"><span>{{ f.nombre|truncatewords:2 }}</span><div class="pista"><div class="valor" style="width: {{ v.w_total }}%"></div></div><strong>{{ v.total }}</strong></div>
+        <div class="cmp"><span>Prom. {{ v.rol }}</span><div class="pista"><div class="valor ref-gris" style="width: {{ v.w_ref }}%"></div></div><strong>{{ v.ref }}</strong></div>
+      </div>
+      {% endif %}
+      {% else %}<p class="suave chico">Sin actividades registradas en el período.</p>{% endif %}
+
+      {% if v.asistencia %}
+      <h4>Asistencia</h4>
+      <div class="mini-kpis">
+        <div><span class="n">{{ v.dias }}</span><span class="t">días trabajados</span></div>
+        <div><span class="n">{{ v.horas_netas }}</span><span class="t">horas netas</span></div>
+        <div><span class="n">{{ v.por_dia }}</span><span class="t">h por día</span></div>
+        <div class="{% if v.no_cerro %}aviso{% endif %}"><span class="n">{{ v.no_cerro }}</span><span class="t">días que no reportó actividades</span></div>
+      </div>
+      <div class="franja">{% for d in v.franja %}<span class="{{ d.clase }}"></span>{% endfor %}</div>
+      <p class="leyenda chico"><span class="d-trab"></span>trabajó <span class="d-aus"></span>ausencia <span class="d-sin"></span>sin registro (día hábil) <span class="d-fin"></span>fin de semana</p>
+      {% endif %}
+
+      {% if v.horas %}
+      <h4>Horas por proyecto</h4>
+      {% for h in v.horas %}<div class="hp"><div class="hp-txt"><span>{{ h.label|truncatechars:38 }}</span><span class="suave">{{ h.texto }}</span></div><div class="pista"><div class="valor proy" style="width: {{ h.pct }}%"></div></div></div>{% endfor %}
+      {% endif %}
+      {% if f.n_coinciden %}<h4>¿Lo registrado coincide con lo observado?</h4>
+      <p class="chico">{% for c in f.coinciden %}{{ c.opcion }}: <strong>{{ c.n }}</strong>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+      {% endwith %}
+    </div>
+  </div>
+
+  {% if f.fortalezas or f.mejoras or f.justificaciones %}
+  <div class="comentarios">
+    {% if f.fortalezas %}<div><h4>Fortalezas</h4>{% for t in f.fortalezas %}<p class="comentario n4-suave">«{{ t }}»</p>{% endfor %}</div>{% endif %}
+    {% if f.mejoras %}<div><h4>Áreas de mejora</h4>{% for t in f.mejoras %}<p class="comentario n2-suave">«{{ t }}»</p>{% endfor %}</div>{% endif %}
+  </div>
+  {% if f.justificaciones %}<h4>Comentarios sobre la continuidad</h4>{% for t in f.justificaciones %}<p class="comentario">«{{ t }}»</p>{% endfor %}{% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+{% endwith %}
+</body>
+</html>

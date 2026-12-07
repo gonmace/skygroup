@@ -67,14 +67,18 @@ def contexto(registro):
                for c in med['pg'].cambios.filter(fecha_solicitud__lte=corte)]
     firma = b.get(('gb_anexos', 'firma_widget'), {})
     png = firma.get('png', '')
+    # El servicio se nombra solo si el proyecto tiene varios (con uno solo no se menciona).
+    varios = bool(proyecto and registro.servicio_id and proyecto.servicios.count() > 1)
+    servicio = [('Servicio', registro.servicio.nombre)] if varios else []
     return {
         'registro': registro, 'empresa': empresa, 'proyecto': proyecto,
+        'servicio': registro.servicio if varios else None,
         'codigo': proyecto.codigo if proyecto else '', 'colores': colores, 'borrador': not registro.concluido,
         'supervisor': registro.responsable_nombre, 'med': med, 'ind': med['ind'], 'moneda': med['moneda'],
         'contratista': med['pg'].contratista,
         'logo_empresa': _logo_data_uri(empresa.logo_claro) if getattr(empresa, 'logo_claro', None) else None,
         'logo_proveedor': logo_proveedor(empresa)[0], 'proveedor': logo_proveedor(empresa)[1],
-        'ficha_proyecto': _ficha_proyecto(empresa, proyecto),
+        'ficha_proyecto': _ficha_proyecto(empresa, proyecto) + servicio,
         'descripcion_proyecto': _descripcion_proyecto(empresa, proyecto),
         'periodo': b.get(('gb_periodo', 'form_dinamico_widget'), {}),
         'conclusiones': b.get(('gb_conclusiones', 'form_dinamico_widget'), {}),
@@ -100,6 +104,9 @@ def generar(registro):
 
 def nombre_archivo(registro):
     codigo = re.sub(r'[\\/:*?"<>|]', '', registro.proyecto.codigo if registro.proyecto else '').strip()
-    partes = [codigo, 'informe-semanal', str(registro.numero), f'rev{registro.rev_numero}', f'{registro.fecha:%Y%m%d}',
+    servicio = ''
+    if registro.servicio_id and registro.proyecto and registro.proyecto.servicios.count() > 1:
+        servicio = re.sub(r'[^\w-]+', '-', registro.servicio.nombre).strip('-').lower()
+    partes = [codigo, servicio, 'informe-semanal', str(registro.numero), f'rev{registro.rev_numero}', f'{registro.fecha:%Y%m%d}',
               '' if registro.concluido else 'borrador']
     return '-'.join(p for p in partes if p) + '.pdf'

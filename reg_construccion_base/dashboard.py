@@ -1,4 +1,4 @@
-"""Panel de «Supervisión Campo» en el Resumen de Registros: visitas de la semana, hallazgos por severidad, vencidos,
+"""Panel de «Supervisión Campo» en el Resumen de Reportes: visitas de la semana, hallazgos por severidad, vencidos,
 días promedio de cierre, últimas visitas y mapa. Respeta el alcance de la persona y se cachea unos minutos."""
 from datetime import timedelta
 
@@ -122,7 +122,7 @@ def _puntos(user, empresa):
 
 
 def contexto_inicio(user, empresa):
-    """Contexto del panel de «Supervisión Campo» en el Resumen de Registros (ver `reg_base.views.inicio`)."""
+    """Contexto del panel de «Supervisión Campo» en el Resumen de Reportes (ver `reg_base.views.inicio`)."""
     ctx = dict(_cached('kpis', user, empresa, lambda: _calcular(user, empresa)))
     ctx['ultimas'] = _ultimas(user, empresa)
     ctx['criticos'] = _criticos(user, empresa)

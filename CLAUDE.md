@@ -10,12 +10,20 @@ listan como un Rol más. Hay dos casos distintos:
 
 Detalle en `ROLES.md`.
 
+## El módulo se llama «Reportes» (código `reg`)
+En toda la interfaz el módulo es **Reportes** y cada elemento es **un reporte** (TX/TSS, Construcción, Supervisión Campo…;
+«Tipos de reporte», «Nuevo reporte», «Concluir reporte»). Su ruta es `/<empresa>/reportes/…`; las antiguas `/registros/…`
+redirigen con 301 (`reg_base.views.redirigir_registros`). Lo interno no cambia: apps `reg_*`, ámbito y capacidades `reg.*`,
+`Empresa.modulos`, nombres de URL, `.mod-reg`, variables `registro`/`tipo_registro`. **No escribir «Registros» en textos
+visibles.** Asistencia conserva su propio «Reportes» / «Mis reportes» (reporte diario); «registro» con otro sentido (alta de
+cuenta, fila de un Excel, «Registro fotográfico») no se toca.
+
 ## Cargo y Rol (RACI)
 **Cargo** = nombre propio de la empresa (`RolEmpresa`), sin nivel. **Rol** = nivel RACI (`RolBase`), que se fija **en cada
 módulo** (ámbitos `general`, `reg`, `tar`, `jor`, `apu`): por cargo (`RolEmpresa.roles_modulo`) y con excepción por persona
 (`Membresia.roles_modulo`). Se lee siempre con `cuentas.roles.rol_en(membresia, ámbito)` / `rol_cargo(cargo, ámbito)`, nunca
 con `rol.rol_base` (solo respaldo). Se edita en la pestaña **Permisos** de cada módulo (fila «Rol») y en Roles de
-Tareas y Registros. «Coordina» ya no es un interruptor: es el Rol Coordinador en ese módulo. Detalle en `ROLES.md`.
+Tareas y Reportes. «Coordina» ya no es un interruptor: es el Rol Coordinador en ese módulo. Detalle en `ROLES.md`.
 
 **Inicio → Roles** (`panel/views_coordinadores.py`, administradores y superusuario): en Inicio todos entran, así que no hay
 participación; solo se fija quién es Coordinador del ámbito `general`, por cargo y con excepción por persona.
@@ -43,7 +51,7 @@ cualquiera que participe en Mensajería y la mención le da acceso a ese canal; 
 **Mensajería** tiene su propio Rol (ámbito `msj`; sin fijar usa el de Inicio, `cuentas.roles.HEREDA`) y su pantalla
 **Roles-Mensajería**, que se abre con el botón de la cabecera de la ventana del chat (solo superusuario y administradores).
 
-**Pantalla Roles (Asistencia, Registros, Tareas y Mensajería comparten una sola: `panel/roles_modulo.py` + `roles_modulo.html`; Tareas
+**Pantalla Roles (Asistencia, Reportes, Tareas y Mensajería comparten una sola: `panel/roles_modulo.py` + `roles_modulo.html`; Tareas
 agrega «Asigna»): los administradores van solo en su tarjeta** (no en la de su cargo), con interruptor y selector de Rol.
 El que no tiene cargo recibe al incluirlo una membresía con el **cargo interno** «Administrador» (`RolEmpresa.oculto`,
 `participacion.membresia_de_administrador`): guarda su Rol en cada módulo, no participa en otros
@@ -89,7 +97,7 @@ pasar `nivel=` con `_nivel_item(...)`.
   anterior. Al registrar entradas de gestión (Participantes, Imágenes…) darles su `seccion` (p. ej. «Gestión»); el shell
   pinta una línea simple cuando se vuelve a entradas sin sección.
 - **Orden**: la primera entrada visible es a la que lleva el selector de aplicaciones: debe ser la pantalla de trabajo
-  (Tareas abre en Tablero), no un resumen. Excepción: Registros abre en Resumen, porque ningún tipo de registro (TX/TSS, Construcción…) debe quedar como prioritario. Dentro de un mismo menú, **cada entrada con su propio icono**.
+  (Tareas abre en Tablero), no un resumen. Excepción: Reportes abre en Resumen, porque ningún tipo de reporte (TX/TSS, Construcción…) debe quedar como prioritario. Dentro de un mismo menú, **cada entrada con su propio icono**.
 - **Secciones en todos los módulos, en este orden**: pantallas de trabajo (sin título) → Consulta/Reportes → **Gestión** (operar
   datos de la empresa) → **Ajustes** (configuración de la empresa) → Administración (superusuario, la pone el shell). Una
   sección con una sola entrada pierde su título (`_sin_secciones_solas` en `panel/menu.py`).
@@ -97,15 +105,15 @@ pasar `nivel=` con `_nivel_item(...)`.
   entradas, se fusionan en una con `{% encabezado … pestanas=pestanas %}` o `{% pestanas pestanas %}`
   (`templates/components/pestanas.html`; lista `[{nombre, url, activa}]`). La entrada apunta a la primera pestaña y las demás
   rutas se registran con `activo_en`; las URLs de siempre se conservan. Ejemplo: Tareas → **Tickets** (Míos · Seguimiento ·
-  Archivados, `tar_tickets/views.py::_pestanas_tickets`). Otras ya hechas: Registros → **TX/TSS** (una pestaña por tipo de
-  proyecto), **Configuración** (Tipos de registro · Pasos · Plantillas · Tipos de proyecto, que enlaza a Proyectos → Tipos, la
+  Archivados, `tar_tickets/views.py::_pestanas_tickets`). Otras ya hechas: Reportes → **TX/TSS** (una pestaña por tipo de
+  proyecto), **Configuración** (Tipos de reporte · Pasos · Plantillas · Tipos de proyecto, que enlaza a Proyectos → Tipos, la
   única pantalla que los gestiona), Supervisión Gabinete → **Informes / Línea base**; Asistencia → **Reportes** (cada pestaña
   exige su permiso; la entrada abre la primera visible) y **Jornadas** (Jornadas · Ausencias · Excepciones, con contador de
   pendientes; las propias son «Mi jornada», «Mis reportes» y «Mis ausencias»). En Asistencia **«equipo» es el dispositivo de
   marcación** (computador/celular habitual), nunca el grupo de personas, que es el «personal»; APU → **Catálogo** (Insumos · Categorías). Una pantalla larga se
   **Eliminados / Borrados** (solo superusuario) son una pestaña de la misma lista (`?ver=eliminados`, `panel.views.pestanas_eliminados`
   en Usuarios y Contratistas; `?ver=borrados` en TX/TSS), no un bloque al pie. Una pantalla larga se
-  divide en secciones con `.segmentado` y `?sec=` (Estadísticas de Asistencia) o `?panel=` (Resumen de Registros con 3+ paneles).
+  divide en secciones con `.segmentado` y `?sec=` (Estadísticas de Asistencia) o `?panel=` (Resumen de Reportes con 3+ paneles).
 - **Buscador Ctrl/⌘ K** (`#paleta` en `shell.html`, código en `shell.js`): lista las mismas entradas del menú de todos los
   módulos que la persona puede abrir (`construir_menu()['paleta']`). No tiene lista propia: una entrada nueva aparece sola.
 - **Módulos siempre a la vista**: arriba de la barra lateral hay una fila de iconos (Inicio y cada módulo habilitado, con el activo
@@ -169,7 +177,7 @@ insignias, segmentado), 12 px (campos, fichas, iconos), 16 px (tarjetas, tablas)
 - **Insignias y píldoras**: pastel + contorno fino + texto en negrita; `.dato-resumen` para cifras con punto de estado. Los cargos conservan
   `badge-rol-*`.
 - **Miniaturas**: recorte centrado (`object-fit: cover`), carga diferida y `alt` siempre; 12 px de radio y contorno del módulo. Tres formatos:
-  cuadrada 88 px (adjuntos), tarjeta de galería 4:3 (Registros → Imágenes) y chat (≤ 220 px). Estados: normal, hover (zoom 5 % + ojo),
+  cuadrada 88 px (adjuntos), tarjeta de galería 4:3 (Reportes → Imágenes) y chat (≤ 220 px). Estados: normal, hover (zoom 5 % + ojo),
   elegida, cargando, archivo, error y «+N». Acciones sobre la imagen en cuadros de 24 px; quitar = único rojo, solo icono.
 - **Mensajes**: ver la sección siguiente (toast con superficie del 9 % del color del estado, contorno, ficha, título + detalle, acción
   opcional, cierre con icono y barra de tiempo que se pausa al pasar el cursor).
@@ -211,14 +219,14 @@ administrador de sistema conserva el acceso que le da serlo. En la misma pantall
 Entrada** (`servicios.ve_entrada`). La regla vive en `cuentas/participacion.py`: usarla en toda
 lista nueva de personas o cargos del módulo.
 
-**Registros → Roles** (`reg_base/views_participantes.py`) aplica la misma participación al módulo `reg` y suma
+**Reportes → Roles** (`reg_base/views_participantes.py`) aplica la misma participación al módulo `reg` y suma
 **Rol** (selector por cargo y por persona, reemplaza al antiguo «Coordina»): el Rol Coordinador da en ese módulo los permisos
 de Coordinador sin cambiar el cargo. Quien tiene contratista y Rol Coordinador queda acotado: no recibe las de ámbito empresa.
 
 ## Cargos y permisos: los cargos en Inicio, los permisos junto a Roles
 **Cargos** (crear, editar, eliminar; sin nivel) están en Inicio → Personas y accesos → **Cargos** (`/config/cargos/`, sin pestañas). Los **permisos** ya no se
 editan por cargo con todos los módulos juntos: cada módulo tiene su matriz «capacidades × cargos» (`panel/permisos.py`, plantilla
-`panel/permisos.html`; la primera fila fija el Rol del cargo en ese módulo; solo se guardan las diferencias con los permisos de ese Rol, `RolPermiso`). Dónde está: Tareas y Registros →
+`panel/permisos.html`; la primera fila fija el Rol del cargo en ese módulo; solo se guardan las diferencias con los permisos de ese Rol, `RolPermiso`). Dónde está: Tareas y Reportes →
 pestaña **Permisos** junto a Roles (quien gestiona cargos sin ser administrador la ve como entrada propia,
 `cuentas.participacion.sin_participantes`); Asistencia y APU → entrada **Permisos** en Ajustes; lo general (Proyectos,
 cuentas, empresas, Mensajería) → **Inicio → Roles** (`/config/roles/`), pestaña **Permisos** (`/config/permisos/`); quien gestiona cargos sin ser
@@ -232,12 +240,31 @@ superusuario**, con el botón «Editar ítems» del paso; el resto ve la tabla f
 (`reg.cargar_datos`, que también necesita quien edita para poder guardar). Un sitio sin ítems arranca con la **primera
 plantilla** del paso, que queda guardada al guardar el paso.
 
+## Servicios del proyecto (`proyectos.ServicioProyecto`)
+Un proyecto puede tener varios **servicios** (construcción, suministro e importación, montaje…), **cada uno con su
+contrato**: contratista, monto, plazo y línea base propios. Se gestionan en **Proyectos → detalle → Servicios**
+(`proyectos.manage`); el nombre es libre y se cambia cuando se quiera. Un servicio con línea base o reportes no se
+elimina, se desactiva.
+- **Sin servicios** no se pide nada: al habilitar Gabinete o crear un reporte de campo se crea **«Servicio 1»**
+  (`servicio_por_defecto`).
+- **Con uno solo no se muestra ni se menciona** en Reportes (formularios, listas, detalle ni PDF); solo con dos o más
+  se elige y se nombra. Formularios: `proyectos/eleccion_servicio.py` (`agregar_campo` + `resolver` +
+  `servicio_para`, JS `static/js/servicio-proyecto.js`, que también ofrece «Agregar o renombrar servicios» con
+  `?next=` a quien tiene `proyectos.manage`). Para mostrar el nombre: `con_varios_servicios` / `nombre_con_servicio`.
+- Distinguen por servicio: **Supervisión Gabinete** y los **reportes de campo** (`RegConstruccion.servicio`,
+  `RegConstruccionBase.servicio`). TX/TSS y APU no. Gabinete toma de campo las visitas de su servicio y las que no
+  tienen servicio.
+
 ## Supervisión Gabinete (`reg_gabinete_base`, clave `gabinete-base`)
 Informe **semanal** de supervisión hecho en escritorio (PMBOK). **Supervisión Campo no mide avance**: el avance programado y real
 nace aquí; las visitas de campo son solo respaldo (actividades, recursos en texto libre, fotos y hallazgos) y campo no se modifica.
-- **Primero se habilita el proyecto** (Línea base → Habilitar, capacidad `reg.gabinete_base.linea_base`). **El contrato no se
+- **Primero se habilita el servicio del proyecto** (Línea base → Habilitar, capacidad `reg.gabinete_base.linea_base`;
+  `ProyectoGabinete.servicio`, uno por servicio). Informes, numeración y cortes van por servicio. **El contrato no se
   carga**: solo presupuesto del contrato, inicio, plazo, moneda y contratista; luego ítems (Excel o APU), cronograma e hitos.
   Las cifras salen del contrato, nunca de `Proyecto.presupuesto` (inversión).
+- **Cronograma**: a mano o **desde MS Project** (XML MSPDI, «Guardar como → XML»; `reg_gabinete_base/project.py`): solo pone
+  inicio y fin a los ítems que ya existen, emparejados por código (EDT/WBS o número al comienzo del nombre) o por nombre;
+  no crea ítems ni toca cantidades o precios. El `.mpp` no se lee (necesitaría Java/MPXJ en el servidor).
 - **Hito** = uno o varios ítems elegidos de la planilla; sin fechas ni estado propios (se calculan).
 - **Línea base versionada** (`LineaBase.datos`): cada informe mide contra la versión vigente a su corte. Tras habilitar solo se
   edita con una orden de cambio aprobada sin aplicar; un ítem ya congelado no se borra (cantidad 0).

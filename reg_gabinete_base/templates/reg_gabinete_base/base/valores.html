@@ -1,5 +1,5 @@
 {% extends "shell.html" %}
-{% load gabinete %}
+{% load gabinete static %}
 {% block page_title %}Valores del contrato{% endblock %}
 {% block content_main %}
 {% include "reg_gabinete_base/base/_cabecera.html" %}
@@ -12,6 +12,7 @@
     <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar y continuar</button>
   </div>
 </div></form>
+{% if not pg %}<script src="{% static 'js/servicio-proyecto.js' %}" defer></script>{% endif %}
 {% else %}
 <div class="grid max-w-3xl gap-3 sm:grid-cols-2">
   <div class="dato-tile"><p class="text-xs text-base-content/60">Presupuesto del contrato</p><p class="text-xl font-semibold tabular-nums">{{ pg.moneda }} {{ pg.presupuesto|dinero }}</p></div>

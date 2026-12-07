@@ -176,7 +176,7 @@ class Command(BaseCommand):
             m.contratista = rng.choice(self.contratistas[m.empresa_id])
             m.save(update_fields=['contratista'])
 
-        # Tipos de proyecto, config de Registros, proyectos y ubicaciones
+        # Tipos de proyecto, config de Reportes, proyectos y ubicaciones
         self.tipos, self.proyectos = {}, {}
         for e in self.empresas:
             nombres = ['Poste', 'Torre', 'Rooftop', 'Shelter', 'Monopolo']
@@ -257,7 +257,7 @@ class Command(BaseCommand):
                     self.create(AccesoModulo, membresia=m, modulo=mod, habilitado=rng.random() < .8)
                     break
 
-    # ── Registros ────────────────────────────────────────────────────────────
+    # ── Reportes ────────────────────────────────────────────────────────────
     def registros(self):
         from django.contrib.contenttypes.models import ContentType
         from reg_actividades.models import DatoPaso, Paso, PasoAsignado, PasoWidget, Plantilla

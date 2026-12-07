@@ -2,7 +2,7 @@
 
 **Vocabulario de la interfaz:** *Cargo* = `RolEmpresa` (el nombre propio que pone cada empresa: ITO, Supervisor…; **no lleva nivel**). *Rol* = `RolBase` (los cuatro niveles RACI fijos, que definen los permisos por defecto) y **se fija en cada módulo**, no en el cargo.
 
-**El Rol vive por ámbito** (`general`, `reg`, `tar`, `jor`, `apu`; `cuentas/roles.py::ambito_de`): cada cargo tiene un Rol en cada ámbito (`RolEmpresa.roles_modulo`) y una persona puede tener uno distinto solo en un ámbito (`Membresia.roles_modulo`; manda la persona, luego el cargo: `rol_en`). Un mismo cargo puede ser Coordinador en Tareas y Ejecutor en Registros. «General» agrupa lo que no es de un módulo (Proyectos, Usuarios, Cargos, marca, contratistas, Mensajería). Dónde se fija: pestaña **Permisos** de cada módulo (primera fila de la matriz) y, para «General», en **Inicio → Roles** (pestañas Roles y Permisos); Participantes de Tareas y Registros trae el selector de Rol por cargo y por persona. Un cargo nuevo arranca como Ejecutor en todos los ámbitos. `RolEmpresa.rol_base` sobrevive solo como respaldo cuando un ámbito no está en `roles_modulo`. En el código se conservan los nombres `RolEmpresa`/`rol_base`.
+**El Rol vive por ámbito** (`general`, `reg`, `tar`, `jor`, `apu`; `cuentas/roles.py::ambito_de`): cada cargo tiene un Rol en cada ámbito (`RolEmpresa.roles_modulo`) y una persona puede tener uno distinto solo en un ámbito (`Membresia.roles_modulo`; manda la persona, luego el cargo: `rol_en`). Un mismo cargo puede ser Coordinador en Tareas y Ejecutor en Reportes. «General» agrupa lo que no es de un módulo (Proyectos, Usuarios, Cargos, marca, contratistas, Mensajería). Dónde se fija: pestaña **Permisos** de cada módulo (primera fila de la matriz) y, para «General», en **Inicio → Roles** (pestañas Roles y Permisos); Participantes de Tareas y Reportes trae el selector de Rol por cargo y por persona. Un cargo nuevo arranca como Ejecutor en todos los ámbitos. `RolEmpresa.rol_base` sobrevive solo como respaldo cuando un ámbito no está en `roles_modulo`. En el código se conservan los nombres `RolEmpresa`/`rol_base`.
 
 «Coordina» (coordinar un módulo sin ser Coordinador) **ya no existe como interruptor aparte**: es tener el Rol Coordinador en ese ámbito. `AccesoModulo` solo guarda si la persona participa en el módulo.
 
@@ -17,7 +17,7 @@ La plataforma tiene **cuatro roles de empresa**, alineados a la matriz RACI de P
 
 ## Coordinador acotado
 
-Solo un **Coordinador en un ámbito** cuya membresía tiene `contratista` queda **acotado a ese contratista en ese ámbito** (es el «administrador de contratista» de Registros). Los demás roles con contratista (Ejecutor, Observador…) **no se acotan**: conservan sus capacidades normales. El Coordinador acotado conserva las de gestión, pero **no recibe por rol las de ámbito empresa**: gestionar miembros y roles, marca, contratistas, crear/editar proyectos (`proyectos.manage`), la configuración de cada módulo, el perfil de jornadas de cada persona, `reg.alcance.todo`, y en Asistencia y Tareas todo lo que abarca a la empresa entera (`jor.equipo.ver`, `jor.reportes.ver`, `jor.certificado.generar`, `msj.ver_todos_proyectos`, `tar.tickets.view_all`). En Registros ve solo lo de su contratista (`reg.alcance.contratista`); en Asistencia y Tareas las vistas no filtran por contratista, por eso esas capacidades quedan fuera.
+Solo un **Coordinador en un ámbito** cuya membresía tiene `contratista` queda **acotado a ese contratista en ese ámbito** (es el «administrador de contratista» de Reportes). Los demás roles con contratista (Ejecutor, Observador…) **no se acotan**: conservan sus capacidades normales. El Coordinador acotado conserva las de gestión, pero **no recibe por rol las de ámbito empresa**: gestionar miembros y roles, marca, contratistas, crear/editar proyectos (`proyectos.manage`), la configuración de cada módulo, el perfil de jornadas de cada persona, `reg.alcance.todo`, y en Asistencia y Tareas todo lo que abarca a la empresa entera (`jor.equipo.ver`, `jor.reportes.ver`, `jor.certificado.generar`, `msj.ver_todos_proyectos`, `tar.tickets.view_all`). En Reportes ve solo lo de su contratista (`reg.alcance.contratista`); en Asistencia y Tareas las vistas no filtran por contratista, por eso esas capacidades quedan fuera.
 
 Las capacidades de ámbito empresa se marcan al registrarlas con un tercer elemento: `'cuentas.usuarios.manage': ('Gestionar miembros', {R.COORDINADOR}, {'empresa': True})`. Una excepción por persona (`UsuarioPermiso`) puede devolvérselas a un Coordinador acotado.
 
@@ -28,7 +28,7 @@ Estos papeles no son niveles de la RACI. Se definen, solo por el superusuario, e
 - **Superusuario** (`User.is_superuser`): administra toda la plataforma, todas las empresas y a los demás administradores; puede bloquear, eliminar y restaurar cuentas.
 - **Administrador de sistema** (`User.empresas_administradas`): se le asignan una o varias empresas. En ellas entra aunque no sea miembro y tiene las capacidades de **ámbito empresa** (miembros, cargos, marca, contratistas, proyectos, y las de Asistencia/Tareas/Mensajería que abarcan a la empresa entera). Las capacidades de cada módulo solo las tiene si además es miembro con un cargo. No ve Plataforma ni puede bloquear, eliminar o restaurar cuentas.
 
-**Excepción en Asistencia, Registros y Tareas:** en su pantalla *Roles* los administradores van solo en su tarjeta. La tarjeta fija el **Rol del grupo** (solo el superusuario; empieza en Coordinador), que reemplaza al del cargo; cada uno puede tener además un Rol propio. Un administrador sin cargo puede así tener Rol en el módulo, guardado con un cargo interno que no se lista ni se elige.
+**Excepción en Asistencia, Reportes y Tareas:** en su pantalla *Roles* los administradores van solo en su tarjeta. La tarjeta fija el **Rol del grupo** (solo el superusuario; empieza en Coordinador), que reemplaza al del cargo; cada uno puede tener además un Rol propio. Un administrador sin cargo puede así tener Rol en el módulo, guardado con un cargo interno que no se lista ni se elige.
 
 Si el administrador además es miembro, suma ambas cosas. Las excepciones por persona (`UsuarioPermiso`) se aplican al final y solo sobre la membresía.
 
@@ -42,7 +42,7 @@ Si el administrador además es miembro, suma ambas cosas. Las excepciones por pe
 | `proyectos.manage` ¹ | ✔ | | | |
 | `cuentas.usuarios.manage` · `cuentas.roles.manage` ¹ | ✔ | | | |
 | `empresas.marca.manage` · `empresas.contratistas.manage` ¹ | ✔ | | | |
-| **Registros** `reg.txtss.ver` · `reg.construccion.ver` · `reg.construccion_base.ver` | ✔ | ✔ | ✔ | ✔ |
+| **Reportes** `reg.txtss.ver` · `reg.construccion.ver` · `reg.construccion_base.ver` | ✔ | ✔ | ✔ | ✔ |
 | `reg.alcance.todo` ¹ | ✔ | | | ✔ |
 | `reg.alcance.contratista` | ✔ | | | |
 | `reg.cargar_datos` · `reg.concluir` | ✔ | ✔ | | |
@@ -62,7 +62,7 @@ Si el administrador además es miembro, suma ambas cosas. Las excepciones por pe
 
 ¹ Capacidad de ámbito empresa: un Coordinador acotado a un contratista no la recibe por rol.
 
-² En los tipos de registro con revisiones (hoy «Supervisión Campo»), `reg.cargar_datos` permite **crear** una revisión y `reg.reabrir` permite **elegir cuál es la vigente**. Un registro emitido no se reabre: se corrige con una revisión nueva.
+² En los tipos de reporte con revisiones (hoy «Supervisión Campo»), `reg.cargar_datos` permite **crear** una revisión y `reg.reabrir` permite **elegir cuál es la vigente**. Un reporte emitido no se reabre: se corrige con una revisión nueva.
 
 ## Decisiones y notas
 

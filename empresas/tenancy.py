@@ -30,6 +30,9 @@ from django.urls import get_script_prefix, reverse, set_script_prefix
 from .models import EMPRESA_CACHE_KEY, RESERVED_SLUGS, Empresa
 
 _SLUG_RE = re.compile(r'^[a-z][a-z0-9-]{1,30}$')
+# Rutas de la empresa que se abren con un enlace personal y sin sesión (evaluador externo del módulo
+# Evaluaciones): no exigen pertenecer a la empresa, así quien tiene sesión en otra empresa también puede abrirlas.
+RUTAS_PUBLICAS = ('evaluacion/',)
 EMPRESA_CACHE_TTL = 300
 
 # Prefijo de script ORIGINAL del request (antes de agregar el slug).
@@ -134,7 +137,7 @@ class EmpresaMiddleware:
             if user.is_authenticated:
                 return render(request, 'empresas/empresa_inactiva.html', {'empresa': empresa}, status=403)
             raise Http404
-        if user.is_authenticated and not es_super:
+        if user.is_authenticated and not es_super and not resto.startswith(RUTAS_PUBLICAS):
             if not es_miembro(user, empresa) and not es_admin_de(user, empresa):
                 raise PermissionDenied('Tu cuenta no pertenece a esta empresa.')
         limite = getattr(request, 'impersonar_empresa_id', None)  # administrador imitando: solo su empresa

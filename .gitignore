@@ -63,3 +63,9 @@ n8n/credentials/
 .impeccable/
 .env.*
 !.env.example
+
+# Documentos de obra para análisis (datos del cliente, no se versionan)
+/analisis-tarija/
+
+# Registros del navegador de pruebas
+/.playwright-mcp/

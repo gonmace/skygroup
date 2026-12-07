@@ -8,7 +8,7 @@
 <div class="mb-4 flex flex-wrap items-start gap-3">
   <div class="min-w-0 flex-1">
     <h2 class="text-2xl font-semibold">Proyectos de Supervisión Gabinete</h2>
-    <p class="text-sm text-base-content/70">Un {{ termino_proyecto|lower }} se habilita con los valores del contrato, sus ítems, el cronograma y los hitos. Sin habilitar no hay informe semanal.</p>
+    <p class="text-sm text-base-content/70">Un {{ termino_proyecto|lower }} (o cada uno de sus servicios, si tiene varios) se habilita con los valores del contrato, sus ítems, el cronograma y los hitos. Sin habilitar no hay informe semanal.</p>
   </div>
   {% if puede_gestionar %}<a href="{% url 'reg_gabinete_base:habilitar' %}" class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Habilitar {{ termino_proyecto|lower }}</a>{% endif %}
 </div>
@@ -18,7 +18,7 @@
   <tbody>
   {% for pg in lista %}
     <tr>
-      <td><span class="font-medium">{{ pg.proyecto.nombre }}</span>{% if pg.proyecto.codigo %}<span class="block text-xs text-base-content/60">{{ pg.proyecto.codigo }}</span>{% endif %}</td>
+      <td><span class="font-medium">{{ pg.proyecto.nombre }}</span>{% if pg.proyecto_id in varios %}<span class="block text-sm">{{ pg.servicio.nombre }}</span>{% endif %}{% if pg.proyecto.codigo %}<span class="block text-xs text-base-content/60">{{ pg.proyecto.codigo }}</span>{% endif %}</td>
       <td>{{ pg.contratista.nombre|default:"—" }}</td>
       <td class="text-right tabular-nums">{{ pg.moneda }} {{ pg.presupuesto|dinero }}</td>
       <td class="whitespace-nowrap tabular-nums">{{ pg.fecha_inicio|date:"d/m/Y" }} – {{ pg.fecha_fin|date:"d/m/Y" }}<span class="block text-xs text-base-content/60">{{ pg.plazo_dias }} días</span></td>

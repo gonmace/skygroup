@@ -8,11 +8,11 @@
   </form>
   {% endif %}
   {% if puede_editar and not r.concluido %}
-  <button type="button" class="btn-icono icono-editar" title="Editar responsable y alternativa" aria-label="Editar registro"
+  <button type="button" class="btn-icono icono-editar" title="Editar responsable y alternativa" aria-label="Editar reporte"
           data-editar-registro data-action="{% url 'reg_txtss:responsable' r.pk %}" data-user="{{ r.user_id|default:'' }}" data-alternativa="{{ r.alternativa }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</button>
   {% endif %}
   {% if es_super %}
-  <form method="post" action="{% url 'reg_txtss:eliminar' r.pk %}" data-confirmar="¿Eliminar este registro? Solo el superusuario podrá restaurarlo.">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+  <form method="post" action="{% url 'reg_txtss:eliminar' r.pk %}" data-confirmar="¿Eliminar este reporte? Solo el superusuario podrá restaurarlo.">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
     <button class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
   </form>
   {% if r.has_widgets and not r.concluido %}

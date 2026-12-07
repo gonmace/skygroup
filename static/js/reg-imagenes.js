@@ -1,4 +1,4 @@
-// Registros → Imágenes: selección múltiple, visor y acciones en lote (descargar ZIP, comprimir, eliminar).
+// Reportes → Imágenes: selección múltiple, visor y acciones en lote (descargar ZIP, comprimir, eliminar).
 // Las acciones pesadas se envían en lotes pequeños para no pasar el tiempo máximo de la petición; el CSRF viene de
 // <meta name="csrf-token">.
 (function () {
@@ -129,7 +129,7 @@
   async function eliminar() {
     var ids = seleccion();
     if (!await window.confirmarUI('¿Eliminar ' + ids.length + ' foto(s)? Esta acción no se puede deshacer. ' +
-                 'Las fotos de registros concluidos no se eliminan.', { titulo: 'Eliminar', aceptar: 'Eliminar', tipo: 'peligro' })) return;
+                 'Las fotos de reportes concluidos no se eliminan.', { titulo: 'Eliminar', aceptar: 'Eliminar', tipo: 'peligro' })) return;
     ocupado(true);
     try {
       var t = await porLotes(raiz.dataset.urlEliminar, ids, +raiz.dataset.maxEliminar, null, 'Eliminando');

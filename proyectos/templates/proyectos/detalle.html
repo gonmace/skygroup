@@ -31,5 +31,16 @@
     {% empty %}<p class="text-sm text-base-content/60">Sin ubicaciones.</p>{% endfor %}
     {% if ubicaciones %}<a href="{% url 'proyectos:lista' %}?vista=mapa&amp;ubicar={{ p.pk }}" class="btn btn-md btn-ghost mt-1 w-fit gap-1 text-success sm:btn-sm">{% include "components/icon.html" with name="map-pin" cls="size-4" %} Ver en el mapa</a>{% endif %}
   </div></section>
+  {% if puede_gestionar or servicios %}
+  <section class="card bg-base-100 md:col-span-2"><div class="card-body gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+      <h2 class="card-title text-base">Servicios</h2>
+      {% if puede_gestionar %}<a href="{% url 'proyectos:servicios' p.pk %}" class="btn btn-md btn-ghost ml-auto gap-1 sm:btn-sm">{% include "components/icon.html" with name="pencil" cls="size-4 icono-editar" %} Gestionar</a>{% endif %}
+    </div>
+    {% for s in servicios %}
+      <p class="text-sm {% if not s.activo %}text-base-content/50{% endif %}"><strong>{{ s.nombre }}</strong>{% if s.contratista %} · {{ s.contratista.nombre }}{% endif %}{% if not s.activo %} · inactivo{% endif %}</p>
+    {% empty %}<p class="text-sm text-base-content/60">Sin servicios: al habilitarlo en Reportes se crea «Servicio 1».</p>{% endfor %}
+  </div></section>
+  {% endif %}
 </div>
 {% endblock %}

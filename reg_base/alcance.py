@@ -34,7 +34,7 @@ def puede_escribir(user, registro):
 
 
 def responsables_posibles(user, empresa):
-    """Personas que pueden figurar como responsables (ITO/Buscador = Rol Ejecutor en Registros). Quien tiene
+    """Personas que pueden figurar como responsables (ITO/Buscador = Rol Ejecutor en Reportes). Quien tiene
     alcance de contratista solo puede elegir a gente de su contratista."""
     from django.contrib.auth import get_user_model
     # Un solo filter(): todas las condiciones deben cumplirse en LA MISMA membresía (si no, una persona

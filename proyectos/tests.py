@@ -256,7 +256,7 @@ class ProyectosTests(TestCase):
 
     def test_slugs_de_rutas_de_la_app_estan_reservados(self):
         from django.core.exceptions import ValidationError
-        for slug in ('config', 'proyectos', 'registros', 'tareas', 'jornadas'):
+        for slug in ('config', 'proyectos', 'reportes', 'registros', 'tareas', 'jornadas'):
             with self.assertRaises(ValidationError, msg=slug):
                 crear_empresa(nombre='X', slug=slug)
 

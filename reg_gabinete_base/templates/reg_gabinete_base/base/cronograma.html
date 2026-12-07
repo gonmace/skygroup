@@ -4,8 +4,18 @@
 {% block wrap_max %}max-w-7xl{% endblock %}
 {% block content_main %}
 {% include "reg_gabinete_base/base/_cabecera.html" %}
-<p class="mb-3 text-sm text-base-content/70">Inicio y fin programados de cada ítem, dentro del plazo: <strong>{{ pg.fecha_inicio|date:"d/m/Y" }} – {{ pg.fecha_fin|date:"d/m/Y" }}</strong>. Con estas fechas se calcula la curva S programada (reparto lineal por ítem).</p>
+<p class="mb-3 text-sm text-base-content/70">Inicio y fin programados de cada ítem. Plazo del contrato: <strong>{{ pg.fecha_inicio|date:"d/m/Y" }} – {{ pg.fecha_fin|date:"d/m/Y" }}</strong> (si un ítem queda fuera, se avisa al guardar). Con estas fechas se calcula la curva S programada (reparto lineal por ítem).</p>
 {% if not items %}<div class="reg-vacio">Primero carga los ítems.</div>{% else %}
+{% if editable %}
+<section class="superficie mb-4 p-4">
+  <form method="post" action="{% url 'reg_gabinete_base:importar_project' pg.pk %}" enctype="multipart/form-data" class="flex flex-wrap items-center gap-3"{% if con_fechas %} data-confirmar="Los ítems que coincidan con una tarea de Project tomarán sus fechas y se reemplazarán las que tienen ahora. Los demás no cambian."{% endif %}>{% csrf_token %}
+    <label class="text-sm font-medium" for="gb-project">Importar de MS Project</label>
+    <input id="gb-project" type="file" name="archivo" accept=".xml,application/xml,text/xml" required class="file-input file-input-sm">
+    <button class="btn btn-sm btn-success gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Importar fechas</button>
+  </form>
+  <p class="mt-2 text-xs text-base-content/60">En Project: <strong>Archivo → Guardar como → XML (*.xml)</strong>. Solo se toman inicio y fin: cada ítem busca la tarea con su código (en la EDT o al comienzo del nombre, p. ej. «11. Losa…») o con su misma descripción. Si el ítem es una tarea con subtareas o tramos, toma desde el primero hasta el último. Cantidades y precios no cambian.</p>
+</section>
+{% endif %}
 <form method="post" data-gb-aviso-cambios>{% csrf_token %}
 <fieldset {% if not editable %}disabled{% endif %}>
 <div class="table-card"><table class="table table-sm">
@@ -14,14 +24,14 @@
   {% for i in items %}
     {% ifchanged i.agrupador %}
     <tr data-gb-cabeza="{{ i.agrupador }}"><th colspan="3" class="text-left">{{ i.agrupador|default:"Sin capítulo" }}</th>
-      <th>{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-inicio min="{{ pg.fecha_inicio|date:'Y-m-d' }}" max="{{ pg.fecha_fin|date:'Y-m-d' }}" aria-label="Inicio para todo el capítulo {{ i.agrupador }}">{% endif %}</th>
-      <th><div class="flex items-center gap-1">{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-fin min="{{ pg.fecha_inicio|date:'Y-m-d' }}" max="{{ pg.fecha_fin|date:'Y-m-d' }}" aria-label="Fin para todo el capítulo {{ i.agrupador }}"><button type="button" class="btn-icono icono-ok" data-gb-grupo-aplicar title="Aplicar estas fechas a todo el capítulo" aria-label="Aplicar a todo el capítulo">{% include "components/icon.html" with name="check" cls="size-4" %}</button>{% endif %}</div></th></tr>
+      <th>{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-inicio aria-label="Inicio para todo el capítulo {{ i.agrupador }}">{% endif %}</th>
+      <th><div class="flex items-center gap-1">{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-fin aria-label="Fin para todo el capítulo {{ i.agrupador }}"><button type="button" class="btn-icono icono-ok" data-gb-grupo-aplicar title="Aplicar estas fechas a todo el capítulo" aria-label="Aplicar a todo el capítulo">{% include "components/icon.html" with name="check" cls="size-4" %}</button>{% endif %}</div></th></tr>
     {% endifchanged %}
     <tr data-gb-grupo="{{ i.agrupador }}">
       <td class="whitespace-nowrap">{{ i.codigo|default:"—" }}</td><td>{{ i.descripcion }}</td>
       <td class="whitespace-nowrap text-right tabular-nums">{{ i.monto|dinero }}</td>
-      <td><input type="date" class="input input-sm" name="inicio_{{ i.pk }}" value="{{ i.inicio|date:'Y-m-d' }}" data-gb-inicio min="{{ pg.fecha_inicio|date:'Y-m-d' }}" max="{{ pg.fecha_fin|date:'Y-m-d' }}" aria-label="Inicio de {{ i.descripcion }}"></td>
-      <td><input type="date" class="input input-sm" name="fin_{{ i.pk }}" value="{{ i.fin|date:'Y-m-d' }}" data-gb-fin min="{{ pg.fecha_inicio|date:'Y-m-d' }}" max="{{ pg.fecha_fin|date:'Y-m-d' }}" aria-label="Fin de {{ i.descripcion }}"></td>
+      <td><input type="date" class="input input-sm" name="inicio_{{ i.pk }}" value="{{ i.inicio|date:'Y-m-d' }}" data-gb-inicio aria-label="Inicio de {{ i.descripcion }}"></td>
+      <td><input type="date" class="input input-sm" name="fin_{{ i.pk }}" value="{{ i.fin|date:'Y-m-d' }}" data-gb-fin aria-label="Fin de {{ i.descripcion }}"></td>
     </tr>
   {% endfor %}
   </tbody>

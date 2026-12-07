@@ -1,4 +1,4 @@
-// Pasos de un registro: cada recuadro de título se ajusta a su línea más larga. CSS no encoge una caja cuyo texto
+// Pasos de un reporte: cada recuadro de título se ajusta a su línea más larga. CSS no encoge una caja cuyo texto
 // partió en varias líneas (deja un hueco a un lado), por eso se mide.
 (function () {
   function ajustar() {

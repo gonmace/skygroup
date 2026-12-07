@@ -9,7 +9,7 @@
   {% if filas_gb %}<div class="table-card"><table class="table table-sm">
     <thead><tr><th>{{ termino_proyecto|default:"Proyecto" }}</th><th>Último informe</th><th class="text-right">Programado</th><th class="text-right">Real</th><th class="text-right">SPI</th><th>Estado</th><th><span class="sr-only">Abrir</span></th></tr></thead>
     <tbody>{% for f in filas_gb %}
-      <tr><td>{{ f.proyecto.nombre }}</td>
+      <tr><td>{{ f.proyecto.nombre }}{% if f.servicio %}<span class="block text-xs text-base-content/60">{{ f.servicio.nombre }}</span>{% endif %}</td>
         <td class="whitespace-nowrap">{% if f.informe %}Semana {{ f.informe.numero }} · {{ f.informe.fecha|date:"d/m/Y" }}{% else %}—{% endif %}{% if f.pendiente %} <span class="badge badge-warning badge-soft badge-xs gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Pendiente</span>{% endif %}</td>
         <td class="text-right tabular-nums">{% if f.med %}{{ f.med.ind.pct_programado|floatformat:1 }} %{% else %}—{% endif %}</td>
         <td class="text-right tabular-nums">{% if f.med %}{{ f.med.ind.pct_real|floatformat:1 }} %{% else %}—{% endif %}</td>

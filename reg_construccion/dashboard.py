@@ -1,4 +1,4 @@
-"""Datos del panel de Construcción en el inicio de Registros (KPIs, estados, contratistas, mapa, actividad).
+"""Datos del panel de Construcción en el inicio de Reportes (KPIs, estados, contratistas, mapa, actividad).
 
 Todo respeta el alcance de la persona (`reg_base.alcance.registros_visibles`) y se cachea unos minutos por
 empresa y alcance (todo / contratista / persona).
@@ -233,7 +233,7 @@ def puntos_mapa(user, empresa):
 
 
 def contexto_inicio(user, empresa):
-    """Contexto del panel de «Construcción» en el Resumen de Registros (ver `reg_base.views.inicio`)."""
+    """Contexto del panel de «Construcción» en el Resumen de Reportes (ver `reg_base.views.inicio`)."""
     from django.urls import reverse
     ctx = dict(
         panel(user, empresa),
@@ -244,6 +244,6 @@ def contexto_inicio(user, empresa):
     )
     acciones = [{'url': reverse('reg_construccion:lista'), 'texto': 'Ver obras', 'icono': 'hardhat', 'primaria': True}]
     if tiene_capacidad(user, 'reg.activar', empresa):
-        acciones.append({'url': reverse('reg_construccion:activar'), 'texto': 'Activar registro', 'icono': 'plus'})
+        acciones.append({'url': reverse('reg_construccion:activar'), 'texto': 'Activar reporte', 'icono': 'plus'})
     ctx['acciones'] = acciones
     return ctx

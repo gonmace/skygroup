@@ -1,4 +1,4 @@
-"""Permisos por módulo: una matriz «capacidades × cargos» para cada módulo (Tareas, Registros, Asistencia, APU) y otra
+"""Permisos por módulo: una matriz «capacidades × cargos» para cada módulo (Tareas, Reportes, Asistencia, APU) y otra
 para lo general (Proyectos, Contratistas, Sedes, cuentas…). Sustituye a la matriz por cargo que mezclaba todos los módulos.
 
 Arriba de cada matriz se fija el **Rol** (RACI) de cada cargo en ese módulo (o en «General»); solo se guardan las
@@ -15,7 +15,7 @@ from cuentas.models import AdminPermiso, RolPermiso
 from cuentas.participacion import definir_rol_cargo
 from cuentas.roles import RolBase, ambito_de, jerarquia_de, opciones_rol, rol_cargo
 
-MODULOS_PROPIOS = {'tar': 'Tareas', 'reg': 'Registros', 'jor': 'Asistencia', 'apu': 'APU', 'msj': 'Mensajería'}
+MODULOS_PROPIOS = {'tar': 'Tareas', 'reg': 'Reportes', 'jor': 'Asistencia', 'apu': 'APU', 'msj': 'Mensajería'}
 GENERAL = 'general'
 
 
@@ -31,7 +31,7 @@ def _modulos(empresa, alcance):
 
 def pestanas_permisos(request, alcance, activa):
     """Pestañas de una pantalla de gestión de un módulo con la de permisos: «Roles · Permisos» (Tareas,
-    Registros, Asistencia e Inicio, con «Permisos generales»). Sin permiso para gestionar cargos no hay pestaña de permisos."""
+    Reportes, Asistencia e Inicio, con «Permisos generales»). Sin permiso para gestionar cargos no hay pestaña de permisos."""
     if not tiene_capacidad(request.user, 'cuentas.roles.manage', request.empresa):
         return []
     if alcance == GENERAL:
@@ -43,7 +43,7 @@ def pestanas_permisos(request, alcance, activa):
                  'msj': 'mje_mensajes:participantes'}.get(alcance)
     if not principal:
         return []
-    return [{'nombre': {'jor': 'Roles-Asistencia', 'reg': 'Roles-Registros', 'tar': 'Roles-Tareas', 'msj': 'Roles-Mensajería'}.get(alcance, 'Roles'), 'url': reverse(principal), 'activa': activa == 'principal'},
+    return [{'nombre': {'jor': 'Roles-Asistencia', 'reg': 'Roles-Reportes', 'tar': 'Roles-Tareas', 'msj': 'Roles-Mensajería'}.get(alcance, 'Roles'), 'url': reverse(principal), 'activa': activa == 'principal'},
             {'nombre': 'Permisos', 'url': reverse(f'panel:permisos_{alcance}'), 'activa': activa == 'permisos'}]
 
 

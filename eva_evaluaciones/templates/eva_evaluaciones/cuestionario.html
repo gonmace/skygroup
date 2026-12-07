@@ -1,0 +1,35 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}Cuestionario · {{ ronda.nombre }}{% endblock %}
+{% block wrap_class %}space-y-5{% endblock %}
+{% block content_main %}
+{% include "eva_evaluaciones/_cabecera.html" %}
+{% if not ronda.editable %}<div role="alert" class="alert text-sm">{% include "components/icon.html" with name="lock" cls="size-5" %}<span>La ronda ya se abrió: el cuestionario queda fijo para que todas las respuestas sean comparables.</span></div>{% endif %}
+
+<section class="card bg-base-100"><div class="card-body gap-2 p-5">
+  <h3 class="font-semibold">Preguntas con escala por cargo</h3>
+  <p class="text-sm text-base-content/70">Escala: 1 Muy por debajo de lo esperado · 2 Por debajo · 3 Cumple · 4 Supera · 5 Sobresaliente · N/A. El bloque propio se elige por el <strong>cargo</strong> de la persona (no por su puesto).</p>
+  <div class="flex flex-wrap gap-2">{% for m in matriz %}<span class="badge badge-ghost gap-1">{{ m.cargo }} <strong>{{ m.n }}</strong></span>{% empty %}<span class="text-sm text-base-content/60">Sin evaluados.</span>{% endfor %}</div>
+</div></section>
+
+{% for b in bloques %}{% if b.criterios %}
+<section class="table-card overflow-auto">
+  <h3 class="px-4 pt-4 font-semibold">{{ b.nombre }}</h3>
+  <table class="table tabla-fija">
+    <thead><tr><th class="w-10">#</th><th>Pregunta</th><th>Tipo</th><th>Solo para</th><th>Obligatoria</th>{% if ronda.editable %}<th><span class="sr-only">Acciones</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for c in b.criterios %}
+      <tr>
+        <td class="tabular-nums text-base-content/60">{{ forloop.counter }}</td>
+        <td class="whitespace-normal">{{ c.texto }}{% if c.ayuda %}<span class="block text-xs text-base-content/60">{{ c.ayuda }}</span>{% endif %}{% if c.opciones %}<span class="block text-xs text-base-content/60">{{ c.opciones|join:" · " }}</span>{% endif %}</td>
+        <td class="whitespace-nowrap text-sm">{{ c.get_tipo_display }}{% if c.tipo == 'escala' and c.admite_na %} + N/A{% endif %}</td>
+        <td class="text-sm">{{ c.aplica_a|default:"Todos" }}</td>
+        <td>{% if c.requerido %}<span class="badge badge-sm badge-ghost">Sí</span>{% else %}<span class="text-sm text-base-content/60">Opcional</span>{% endif %}</td>
+        {% if ronda.editable %}<td class="text-right"><a href="{% url 'eva_evaluaciones:criterio_editar' ronda.pk c.pk %}" class="btn-icono icono-editar" title="Editar" aria-label="Editar la pregunta">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a></td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}{% endfor %}
+{% endblock %}

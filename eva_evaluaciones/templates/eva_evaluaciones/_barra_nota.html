@@ -1,0 +1,12 @@
+{# Barra 0-5 de una competencia (SVG: el CSP no admite estilos inline). Espera `x`: texto, prom, n, w, equipo, w_equipo. #}
+<div class="text-sm">
+  <p class="mb-0.5 text-xs text-base-content/80">{{ x.texto }}</p>
+  <div class="flex items-center gap-2">
+    <svg class="h-2.5 flex-1" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="{{ x.texto }}: {{ x.prom|default:'sin datos' }}{% if x.equipo %} (equipo {{ x.equipo }}){% endif %}">
+      <rect width="100" height="10" rx="5" class="text-base-200" fill="currentColor"></rect>
+      {% if x.w %}<rect width="{{ x.w }}" height="10" rx="5" class="text-info" fill="currentColor"></rect>{% endif %}
+      {% if x.w_equipo %}<rect x="{{ x.w_equipo }}" width="0.8" height="10" class="text-base-content" fill="currentColor"></rect>{% endif %}
+    </svg>
+    <span class="w-16 shrink-0 text-right text-xs tabular-nums"><strong>{{ x.prom|default:"—" }}</strong>{% if x.n %} <span class="text-base-content/50">({{ x.n }})</span>{% endif %}</span>
+  </div>
+</div>

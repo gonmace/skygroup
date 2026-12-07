@@ -6,7 +6,7 @@ from panel.forms import EstiloMixin
 
 from .campos import campos_de
 from .estados import FASES, clave_inicial, enlazar_fase_y_estado, opciones
-from .models import Proyecto, ProyectoUbicacion, TipoProyecto
+from .models import Proyecto, ProyectoUbicacion, ServicioProyecto, TipoProyecto
 
 
 class ProyectoForm(EstiloMixin, forms.ModelForm):
@@ -99,4 +99,29 @@ class TipoProyectoForm(EstiloMixin, forms.ModelForm):
             repetidos = repetidos.exclude(pk=self.instance.pk)
         if repetidos.exists():
             raise forms.ValidationError('Ya existe un tipo con ese nombre.')
+        return nombre
+
+
+class ServicioForm(EstiloMixin, forms.ModelForm):
+    class Meta:
+        model = ServicioProyecto
+        fields = ('nombre', 'contratista')
+
+    def __init__(self, *args, proyecto, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.proyecto = proyecto
+        self.instance.proyecto, self.instance.empresa_id = proyecto, proyecto.empresa_id
+        campo = self.fields['contratista']
+        campo.queryset = proyecto.empresa.contratistas.filter(is_deleted=False, activo=True)
+        campo.label_from_instance = lambda c: c.nombre
+        if not self.instance.pk:
+            self.initial.setdefault('nombre', ServicioProyecto.nombre_libre(proyecto))
+
+    def clean_nombre(self):
+        nombre = ' '.join(self.cleaned_data['nombre'].split())
+        repetidos = self.proyecto.servicios.filter(nombre__iexact=nombre)
+        if self.instance.pk:
+            repetidos = repetidos.exclude(pk=self.instance.pk)
+        if repetidos.exists():
+            raise forms.ValidationError('Este proyecto ya tiene un servicio con ese nombre.')
         return nombre

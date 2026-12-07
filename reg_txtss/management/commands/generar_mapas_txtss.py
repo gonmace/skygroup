@@ -14,8 +14,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--empresa', help='Slug de la empresa (por defecto, todas).')
-        parser.add_argument('--limite', type=int, default=0, help='Máximo de registros a procesar (0 = todos).')
-        parser.add_argument('--dry-run', action='store_true', help='Solo cuenta los registros pendientes; no llama a Google.')
+        parser.add_argument('--limite', type=int, default=0, help='Máximo de reportes a procesar (0 = todos).')
+        parser.add_argument('--dry-run', action='store_true', help='Solo cuenta los reportes pendientes; no llama a Google.')
 
     def handle(self, *args, empresa=None, limite=0, dry_run=False, **opciones):
         if not mapas.hay_clave():
@@ -36,9 +36,9 @@ class Command(BaseCommand):
                 procesados += 1
                 generados += n
         if dry_run:
-            self.stdout.write(f'{pendientes} registro(s) con mapas pendientes.')
+            self.stdout.write(f'{pendientes} reporte(s) con mapas pendientes.')
         else:
-            self.stdout.write(self.style.SUCCESS(f'{generados} imagen(es) generada(s) en {procesados} registro(s).'))
+            self.stdout.write(self.style.SUCCESS(f'{generados} imagen(es) generada(s) en {procesados} reporte(s).'))
 
     @staticmethod
     def _pendiente(registro):

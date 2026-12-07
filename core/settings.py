@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'jor_diario',
     'jor_actividades',
     'jor_reportes',
+    'eva_evaluaciones',
     'axes',
 
     'django.contrib.admin',
@@ -198,7 +199,7 @@ N8N_API_URL = config('N8N_API_URL', default='')
 N8N_API_KEY = config('N8N_API_KEY', default='')
 DISK_ALERT_PERCENT = config('DISK_ALERT_PERCENT', default=85, cast=int)
 
-FOTO_MAX_SIZE = config('FOTO_MAX_SIZE', default=25 * 1024 * 1024, cast=int)  # 25 MB por foto (Registros)
+FOTO_MAX_SIZE = config('FOTO_MAX_SIZE', default=25 * 1024 * 1024, cast=int)  # 25 MB por foto (Reportes)
 
 # ── Adjuntos de Tareas ────────────────────────────────────────────────────────
 ATTACHMENT_MAX_SIZE = config('ATTACHMENT_MAX_SIZE', default=20 * 1024 * 1024, cast=int)  # 20 MB
@@ -328,7 +329,7 @@ if not DEBUG:
     # y la app solo es alcanzable a través de nginx (el puerto se publica en 127.0.0.1), así que el header es confiable.
     AXES_IPWARE_META_PRECEDENCE_ORDER = ['HTTP_X_REAL_IP', 'REMOTE_ADDR']
 
-# Registros: imagen estática del widget de mapa (Google Static Maps). Vacío = el widget muestra los puntos pero no
+# Reportes: imagen estática del widget de mapa (Google Static Maps). Vacío = el widget muestra los puntos pero no
 # puede generar la imagen para el informe.
 GOOGLE_MAPS_API_KEY = config('GOOGLE_MAPS_API_KEY', default='')
 
@@ -342,7 +343,7 @@ CONTENT_SECURITY_POLICY = {
         'default-src': ["'self'"],
         'script-src': ["'self'"],
         'style-src': ["'self'"],
-        # Teselas de los mapas Leaflet de Registros (satélite Esri y calles OSM).
+        # Teselas de los mapas Leaflet de Reportes (satélite Esri y calles OSM).
         'img-src': ["'self'", 'data:', 'https://server.arcgisonline.com', 'https://*.tile.openstreetmap.org'],
         'font-src': ["'self'"],
         'connect-src': ["'self'"]

@@ -8,7 +8,7 @@
      data-max-comprimir="{{ limites.comprimir }}" data-max-zip="{{ limites.zip }}">
 
   <form method="get" class="mb-3 flex flex-wrap items-end gap-2">
-    <label class="form-control"><span class="label-text text-xs">Tipo de registro</span>
+    <label class="form-control"><span class="label-text text-xs">Tipo de reporte</span>
       <select name="tipo" class="select select-bordered select-sm">
         <option value="">Todos</option>
         {% for clave, nombre in tipos %}<option value="{{ clave }}" {% if filtros.tipo == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
@@ -79,7 +79,7 @@
         </div>
         <div class="flex items-center justify-between gap-1 text-base-content/60">
           <span class="truncate">{{ f.tipo.nombre }} · {{ f.etapa }}</span>
-          {% if f.url_registro %}<a href="{{ f.url_registro }}" class="link shrink-0" title="Abrir el registro" target="_blank" rel="noopener">{{ f.reg.fecha|date:"d/m/y" }}</a>{% endif %}
+          {% if f.url_registro %}<a href="{{ f.url_registro }}" class="link shrink-0" title="Abrir el reporte" target="_blank" rel="noopener">{{ f.reg.fecha|date:"d/m/y" }}</a>{% endif %}
         </div>
         {% if f.reg.concluido %}<div class="text-warning">Concluido: no se puede eliminar</div>{% endif %}
       </div>

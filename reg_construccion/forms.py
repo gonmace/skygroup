@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 
 from panel.forms import EstiloMixin, _estilizar
+from proyectos import eleccion_servicio
 from proyectos.models import Proyecto
 from reg_base.alcance import responsables_posibles
 
@@ -25,7 +26,7 @@ class ActivarConstruccionForm(EstiloMixin, forms.Form):
     contratista = forms.ModelChoiceField(label='Contratista', queryset=None, required=False)
     user = forms.ModelChoiceField(label='Responsable', queryset=None, required=False)
 
-    def __init__(self, *args, empresa, usuario, puede_elegir_responsable, **kwargs):
+    def __init__(self, *args, empresa, usuario, puede_elegir_responsable, puede_gestionar_servicios=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.empresa = empresa
         self.fields['proyecto'].label = empresa.termino_proyecto_singular or 'Proyecto'
@@ -38,7 +39,13 @@ class ActivarConstruccionForm(EstiloMixin, forms.Form):
             self.fields['user'].required = True
         else:
             del self.fields['user']
+        eleccion_servicio.agregar_campo(self, empresa, url_servicios=puede_gestionar_servicios)
         _estilizar(self)
+
+    def clean(self):
+        datos = super().clean()
+        eleccion_servicio.resolver(self)
+        return datos
 
 
 class DatosObraForm(EstiloMixin, forms.ModelForm):

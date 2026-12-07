@@ -300,7 +300,7 @@ class VistasMapaTests(MapaBase):
         self.assertContains(r, 'vendor/leaflet/leaflet.js')
         self.assertContains(r, 'js/reg-mapa.js')
         self.assertContains(r, 'data-mapa-guardar')
-        self.assertContains(r, 'data-save-url="/tekon/registros/txtss/')
+        self.assertContains(r, 'data-save-url="/tekon/reportes/txtss/')
         self.assertContains(r, 'Guardar imagen')
         self.assertNotContains(self.client.get(self.url('paso/destino/')), 'leaflet.js')   # solo si hay un mapa
 

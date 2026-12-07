@@ -62,7 +62,7 @@ class Base(BaseRegistros):
         return Hallazgo.objects.create(**datos)
 
     def url(self, ruta=''):
-        return f'/tekon/registros/construccion-base/{ruta}'
+        return f'/tekon/reportes/construccion-base/{ruta}'
 
 
 class TiposHabilitadosTests(Base):
@@ -76,31 +76,31 @@ class TiposHabilitadosTests(Base):
         self.assertEqual([t.clave for t in tipos.habilitados(nueva)], [CLAVE])
         u = persona('n@x.cl', nueva, RolBase.COORDINADOR)
         self.client.force_login(u)
-        self.assertEqual(self.client.get('/nueva/registros/txtss/').status_code, 404)
-        self.assertEqual(self.client.get('/nueva/registros/construccion/').status_code, 404)
-        self.assertEqual(self.client.get('/nueva/registros/construccion-base/').status_code, 200)
+        self.assertEqual(self.client.get('/nueva/reportes/txtss/').status_code, 404)
+        self.assertEqual(self.client.get('/nueva/reportes/construccion/').status_code, 404)
+        self.assertEqual(self.client.get('/nueva/reportes/construccion-base/').status_code, 200)
 
     def test_desactivar_oculta_pero_no_borra(self):
         r = RegTxtss.objects.create(empresa=self.a, proyecto=self.p1, user=self.ito1)
         self.client.force_login(self.pmo)
-        self.assertContains(self.client.get('/tekon/registros/'), 'TX/TSS')
+        self.assertContains(self.client.get('/tekon/reportes/'), 'TX/TSS')
         tipos.deshabilitar(self.a, 'txtss')
-        self.assertEqual(self.client.get('/tekon/registros/txtss/').status_code, 404)
-        self.assertEqual(self.client.get(f'/tekon/registros/txtss/{r.pk}/').status_code, 404)
-        self.assertNotContains(self.client.get('/tekon/registros/'), 'TX/TSS Poste')
+        self.assertEqual(self.client.get('/tekon/reportes/txtss/').status_code, 404)
+        self.assertEqual(self.client.get(f'/tekon/reportes/txtss/{r.pk}/').status_code, 404)
+        self.assertNotContains(self.client.get('/tekon/reportes/'), 'TX/TSS Poste')
         self.assertTrue(RegTxtss.objects.filter(pk=r.pk).exists())
         tipos.habilitar(self.a, 'txtss')
-        self.assertEqual(self.client.get(f'/tekon/registros/txtss/{r.pk}/').status_code, 200)
+        self.assertEqual(self.client.get(f'/tekon/reportes/txtss/{r.pk}/').status_code, 200)
 
     def test_las_rutas_genericas_tambien_respetan_el_tipo(self):
         r = RegTxtss.objects.create(empresa=self.a, proyecto=self.p1, user=self.ito1)
         tipos.deshabilitar(self.a, 'txtss')
         self.client.force_login(self.ito1)
-        self.assertEqual(self.client.get(f'/tekon/registros/txtss/{r.pk}/pasos/').status_code, 404)
-        self.assertEqual(self.client.get(f'/tekon/registros/txtss/{r.pk}/fotos/general/').status_code, 404)
+        self.assertEqual(self.client.get(f'/tekon/reportes/txtss/{r.pk}/pasos/').status_code, 404)
+        self.assertEqual(self.client.get(f'/tekon/reportes/txtss/{r.pk}/fotos/general/').status_code, 404)
 
     def test_pantalla_de_tipos_es_del_superusuario(self):
-        url = '/tekon/registros/config/tipos-de-registro/'
+        url = '/tekon/reportes/config/tipos-de-reporte/'
         self.client.force_login(self.pmo)
         self.assertEqual(self.client.get(url).status_code, 403)
         self.client.force_login(self.root)
@@ -242,7 +242,7 @@ class VisitasVistasTests(Base):
 
     def test_otra_empresa_no_ve_la_visita(self):
         self.client.force_login(self.pmo_b)
-        self.assertEqual(self.client.get(f'/otra/registros/construccion-base/{self.v.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'/otra/reportes/construccion-base/{self.v.pk}/').status_code, 404)
 
     def test_la_lista_tiene_la_estructura_de_construccion(self):
         Proyecto.objects.filter(pk=self.v.proyecto_id).update(fase='CONSTRUCCION', estado='EN_CURSO')
@@ -294,7 +294,7 @@ class VisitasVistasTests(Base):
         self.assertEqual((self.v.emitido_por, bool(self.v.emitido_en)), (self.pmo, True))
         self.client.force_login(self.ito1)
         self.assertEqual(self.client.post(self.url(f'{self.v.pk}/hallazgos/nuevo/'), {}).status_code, 403)
-        self.assertEqual(self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/paso/cb_recursos/guardar/', {}).status_code, 403)
+        self.assertEqual(self.client.post(f'/tekon/reportes/construccion-base/{self.v.pk}/paso/cb_recursos/guardar/', {}).status_code, 403)
         self.assertEqual(self.client.post(self.url(f'{self.v.pk}/emitir/')).status_code, 404)   # no se reabre: se revisa
 
     def test_pdf(self):
@@ -328,7 +328,7 @@ class VisitasVistasTests(Base):
     def test_panel_del_resumen(self):
         self.hallazgo(severidad='critica')
         self.client.force_login(self.pmo)
-        r = self.client.get('/tekon/registros/')
+        r = self.client.get('/tekon/reportes/')
         self.assertContains(r, 'Hallazgos abiertos')
         self.assertContains(r, 'Hallazgos críticos abiertos')
         self.assertIn(CLAVE, [p['tipo'].clave for p in r.context['paneles']])
@@ -467,7 +467,7 @@ class HallazgosTests(Base):
             'descripcion': 'Fisura', 'tipo': 'calidad', 'severidad': 'critica',
             'plazo': date.today().isoformat()})
         h = Hallazgo.objects.get()
-        self.assertRedirects(r, f'/tekon/registros/hallazgos/{h.pk}/')
+        self.assertRedirects(r, f'/tekon/reportes/hallazgos/{h.pk}/')
         self.assertEqual((h.visita, h.proyecto, h.creado_por), (self.v, self.p1, self.ito1))
 
     def test_visita_nueva_importa_actividades_y_recursos_de_la_anterior(self):
@@ -533,19 +533,19 @@ class HallazgosTests(Base):
         self.hallazgo(severidad='critica')
         cerrado = self.hallazgo(estado='cerrado')
         self.client.force_login(self.pmo)
-        r = self.client.get('/tekon/registros/hallazgos/')
+        r = self.client.get('/tekon/reportes/hallazgos/')
         self.assertEqual(len(r.context['pagina']), 1)   # por defecto, solo pendientes
-        self.assertEqual(len(self.client.get('/tekon/registros/hallazgos/?estado=cerrado').context['pagina']), 1)
-        self.assertEqual(len(self.client.get('/tekon/registros/hallazgos/?severidad=menor').context['pagina']), 0)
+        self.assertEqual(len(self.client.get('/tekon/reportes/hallazgos/?estado=cerrado').context['pagina']), 1)
+        self.assertEqual(len(self.client.get('/tekon/reportes/hallazgos/?severidad=menor').context['pagina']), 0)
         self.client.force_login(self.ito3)
-        self.assertEqual(len(self.client.get('/tekon/registros/hallazgos/').context['pagina']), 0)
-        self.assertEqual(self.client.get(f'/tekon/registros/hallazgos/{cerrado.pk}/').status_code, 404)
+        self.assertEqual(len(self.client.get('/tekon/reportes/hallazgos/').context['pagina']), 0)
+        self.assertEqual(self.client.get(f'/tekon/reportes/hallazgos/{cerrado.pk}/').status_code, 404)
 
     def test_no_se_elimina_un_hallazgo_con_seguimientos(self):
         h = self.hallazgo()
         servicios.registrar_seguimiento(self.visita_nueva(self.p1, date.today() + timedelta(days=7)), h, 'en_proceso')
         self.client.force_login(self.ito1)
-        self.client.post(f'/tekon/registros/hallazgos/{h.pk}/eliminar/')
+        self.client.post(f'/tekon/reportes/hallazgos/{h.pk}/eliminar/')
         h.refresh_from_db()
         self.assertFalse(h.is_deleted)
 
@@ -620,31 +620,31 @@ class RevisionesTests(Base):
 
     def test_crear_y_elegir_desde_las_vistas(self):
         self.client.force_login(self.ito1)
-        r = self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/revisiones/nueva/', {'comentario': 'Ajuste de frente'})
+        r = self.client.post(f'/tekon/reportes/construccion-base/{self.v.pk}/revisiones/nueva/', {'comentario': 'Ajuste de frente'})
         rev = RegConstruccionBase.objects.get(rev_numero=1)
         self.assertRedirects(r, self.url(f'{rev.pk}/'))
         self.assertContains(self.client.get(self.url(f'{rev.pk}/')), 'Ajuste de frente')
         # un ITO no elige la vigente; un coordinador sí
-        self.assertEqual(self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/revisiones/vigente/').status_code, 403)
+        self.assertEqual(self.client.post(f'/tekon/reportes/construccion-base/{self.v.pk}/revisiones/vigente/').status_code, 403)
         self.client.force_login(self.pmo)
-        self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/revisiones/vigente/')
+        self.client.post(f'/tekon/reportes/construccion-base/{self.v.pk}/revisiones/vigente/')
         self.v.refresh_from_db()
         self.assertTrue(self.v.rev_vigente)
 
     def test_sin_comentario_la_vista_no_crea(self):
         self.client.force_login(self.pmo)
-        self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/revisiones/nueva/', {'comentario': ' '})
+        self.client.post(f'/tekon/reportes/construccion-base/{self.v.pk}/revisiones/nueva/', {'comentario': ' '})
         self.assertEqual(RegConstruccionBase.objects.count(), 1)
 
     def test_un_observador_no_crea_revisiones(self):
         self.client.force_login(self.patro)
-        r = self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/revisiones/nueva/', {'comentario': 'x'})
+        r = self.client.post(f'/tekon/reportes/construccion-base/{self.v.pk}/revisiones/nueva/', {'comentario': 'x'})
         self.assertEqual(r.status_code, 403)
 
     def test_un_tipo_sin_revisiones_responde_404(self):
         r = RegTxtss.objects.create(empresa=self.a, proyecto=self.p1, user=self.ito1)
         self.client.force_login(self.pmo)
-        self.assertEqual(self.client.post(f'/tekon/registros/txtss/{r.pk}/revisiones/nueva/', {'comentario': 'x'}).status_code, 404)
+        self.assertEqual(self.client.post(f'/tekon/reportes/txtss/{r.pk}/revisiones/nueva/', {'comentario': 'x'}).status_code, 404)
 
     def test_eliminar_la_vigente_promueve_otra(self):
         rev = revisiones.crear_revision(self.v, self.pmo, 'Uno')
@@ -661,7 +661,7 @@ class RevisionesTests(Base):
 
     def test_otra_empresa_no_ve_las_revisiones(self):
         self.client.force_login(self.pmo_b)
-        r = self.client.post(f'/otra/registros/construccion-base/{self.v.pk}/revisiones/nueva/', {'comentario': 'x'})
+        r = self.client.post(f'/otra/reportes/construccion-base/{self.v.pk}/revisiones/nueva/', {'comentario': 'x'})
         self.assertEqual(r.status_code, 404)
 
 
@@ -786,7 +786,7 @@ class MetadatosDeLasFotosTests(Base):
 
     def subir(self, archivo, etapa=None, user=None):
         self.client.force_login(user or self.ito1)
-        return self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/fotos/{etapa or self.ETAPA}/subir/',
+        return self.client.post(f'/tekon/reportes/construccion-base/{self.v.pk}/fotos/{etapa or self.ETAPA}/subir/',
                                 {'fotos': archivo}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
 
     def test_toda_galeria_exige_metadatos_salvo_que_su_boton_lo_desactive(self):
@@ -814,7 +814,7 @@ class MetadatosDeLasFotosTests(Base):
 
     def subir_sin_metadatos(self, user):
         self.client.force_login(user)
-        return self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/subir/',
+        return self.client.post(f'/tekon/reportes/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/subir/',
                                 {'fotos': subida(), 'sin_metadatos': '1'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
 
     def test_el_superusuario_puede_aceptar_fotos_sin_metadatos(self):
@@ -832,7 +832,7 @@ class MetadatosDeLasFotosTests(Base):
         self.assertEqual(self.subir(subida(datos=imagen(exif=exif_con_gps_y_fecha())), user=adm).status_code, 200)
         self.assertEqual(self.subir_sin_metadatos(adm).status_code, 200)
         self.assertEqual(Foto.objects.count(), 2)
-        self.assertContains(self.client.get(f'/tekon/registros/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/'),
+        self.assertContains(self.client.get(f'/tekon/reportes/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/'),
                             'data-fotos-auto')
 
     def test_en_un_registro_concluido_ni_el_administrador_sube(self):
@@ -850,7 +850,7 @@ class MetadatosDeLasFotosTests(Base):
     def test_el_interruptor_solo_se_muestra_a_administradores_y_donde_se_exigen_metadatos(self):
         self.sin_exigencia('cb_hallazgos')
         root = get_user_model().objects.create_superuser('root_fotos2@x.cl', 'x')
-        url = f'/tekon/registros/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/'
+        url = f'/tekon/reportes/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/'
         self.client.force_login(root)
         self.assertContains(self.client.get(url), 'name="sin_metadatos"')
         self.assertNotContains(self.client.get(url.replace(self.ETAPA, 'cb_hallazgos')), 'name="sin_metadatos"')
@@ -880,7 +880,7 @@ class MetadatosDeLasFotosTests(Base):
 
     def test_en_una_subida_multiple_se_guardan_solo_las_validas(self):
         self.client.force_login(self.ito1)
-        r = self.client.post(f'/tekon/registros/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/subir/',
+        r = self.client.post(f'/tekon/reportes/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/subir/',
                              {'fotos': [subida('a.jpg'), subida('b.jpg', datos=imagen(exif=exif_con_gps_y_fecha()))]},
                              HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertEqual(r.status_code, 200)
@@ -890,13 +890,13 @@ class MetadatosDeLasFotosTests(Base):
     def test_la_galeria_ofrece_siempre_tomar_foto_y_elegir_de_la_galeria(self):
         self.sin_exigencia('cb_hallazgos')
         self.client.force_login(self.ito1)
-        con = self.client.get(f'/tekon/registros/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/')
+        con = self.client.get(f'/tekon/reportes/construccion-base/{self.v.pk}/fotos/{self.ETAPA}/')
         self.assertContains(con, 'capture="environment"')
         self.assertContains(con, 'Capturar Imágenes')
         self.assertContains(con, 'Elegir de la galería')      # igual que en PTI; los metadatos se validan al subir
         self.assertContains(con, 'multiple')
         self.assertContains(con, 'fecha y ubicación')         # y se avisa de que se exigen
-        sin = self.client.get(f'/tekon/registros/construccion-base/{self.v.pk}/fotos/cb_hallazgos/')
+        sin = self.client.get(f'/tekon/reportes/construccion-base/{self.v.pk}/fotos/cb_hallazgos/')
         self.assertContains(sin, 'capture="environment"')      # también hay botón de cámara
         self.assertContains(sin, 'Capturar Imágenes')
         self.assertContains(sin, 'Elegir de la galería')
@@ -993,7 +993,7 @@ class InsigniaDelLibroTests(Base):
 
     def test_la_pantalla_pinta_el_texto_y_el_aria_label_lleva_el_conteo(self):
         self.client.force_login(self.pmo)
-        r = self.client.get(f'/tekon/registros/construccion-base/{self.v.pk}/')
+        r = self.client.get(f'/tekon/reportes/construccion-base/{self.v.pk}/')
         self.assertContains(r, '>Libro de Obras</span>')
         self.assertContains(r, 'aria-label="Imágenes de las actividades (0/4)"')
 
@@ -1012,7 +1012,7 @@ class InsigniaDelLibroTests(Base):
 class MenuAgrupadoTests(Base):
     def items(self, user):
         self.client.force_login(user)
-        return self.client.get('/tekon/registros/').context['menu_lateral']
+        return self.client.get('/tekon/reportes/').context['menu_lateral']
 
     def test_supervision_campo_y_hallazgos_van_bajo_el_encabezado_supervision(self):
         items = self.items(self.pmo)
@@ -1025,7 +1025,7 @@ class MenuAgrupadoTests(Base):
 
     def test_el_encabezado_se_pinta_una_sola_vez(self):
         self.client.force_login(self.pmo)
-        html = self.client.get('/tekon/registros/').content.decode()
+        html = self.client.get('/tekon/reportes/').content.decode()
         self.assertEqual(html.count('>Supervisión</div>'), 1)
 
     def test_si_el_tipo_se_desactiva_desaparece_el_grupo(self):
@@ -1044,12 +1044,12 @@ class HallazgoSinUbicacionTests(Base):
     def test_las_pantallas_con_hallazgos_se_ven_sin_la_ubicacion(self):
         h = self.hallazgo(severidad='critica')
         self.client.force_login(self.pmo)
-        for url in (f'/tekon/registros/hallazgos/{h.pk}/', '/tekon/registros/hallazgos/', self.url(f'{self.v.pk}/'),
-                    '/tekon/registros/', f'/tekon/registros/construccion-base/{self.v.pk}/paso/cb_hallazgos/'):
+        for url in (f'/tekon/reportes/hallazgos/{h.pk}/', '/tekon/reportes/hallazgos/', self.url(f'{self.v.pk}/'),
+                    '/tekon/reportes/', f'/tekon/reportes/construccion-base/{self.v.pk}/paso/cb_hallazgos/'):
             r = self.client.get(url)
             self.assertEqual(r.status_code, 200, url)
             self.assertNotContains(r, 'Ubicación exacta', msg_prefix=url)
-        self.assertContains(self.client.get('/tekon/registros/hallazgos/'), 'Fisura de 2 mm')   # la lista muestra la descripción
+        self.assertContains(self.client.get('/tekon/reportes/hallazgos/'), 'Fisura de 2 mm')   # la lista muestra la descripción
 
     def test_el_pdf_lista_los_hallazgos_sin_columna_de_ubicacion(self):
         self.hallazgo()

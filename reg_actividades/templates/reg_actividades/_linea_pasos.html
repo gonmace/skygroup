@@ -1,7 +1,7 @@
 {# Línea de tiempo de pasos con un botón táctil por componente. Contexto: tipo, r, pasos, hay_plantilla, puede_configurar. #}
 {% load static %}
   {% if not hay_plantilla %}
-    <div class="alert alert-info text-sm">{% include "components/icon.html" with name="info" cls="size-5 shrink-0" %}<span>Este tipo de registro aún no tiene una plantilla de pasos.
+    <div class="alert alert-info text-sm">{% include "components/icon.html" with name="info" cls="size-5 shrink-0" %}<span>Este tipo de reporte aún no tiene una plantilla de pasos.
       {% if puede_configurar %}<a class="link" href="{% url 'reg_actividades:plantillas' %}">Configurarla</a>{% else %}Pídeselo al administrador de la plataforma.{% endif %}</span></div>
   {% else %}
   <ol class="paso-linea">

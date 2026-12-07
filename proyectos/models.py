@@ -38,7 +38,7 @@ class TipoProyecto(models.Model):
 
 
 class Proyecto(models.Model):
-    """Proyecto único por empresa, usado directamente por Registros, Tareas y Jornadas.
+    """Proyecto único por empresa, usado directamente por Reportes, Tareas y Jornadas.
     (En reg se llama «Sitio»: es solo el término configurable de la empresa.)"""
 
     class Estado(models.TextChoices):
@@ -198,3 +198,80 @@ class AsignacionProyecto(models.Model):
     def clean(self):
         if self.proyecto_id and self.membresia_id and self.proyecto.empresa_id != self.membresia.empresa_id:
             raise ValidationError({'membresia': 'La persona pertenece a otra empresa.'})
+
+
+
+class ServicioProyectoQuerySet(models.QuerySet):
+    def activos(self):
+        return self.filter(activo=True)
+
+
+class ServicioProyecto(models.Model):
+    """Un servicio del proyecto, con su propio contrato (contratista, monto, plazo y línea base en Supervisión
+    Gabinete). Una obra civil suele tener uno solo; un proyecto industrial, varios (construcción, suministro e
+    importación, montaje…). Si el proyecto no tiene ninguno, los Reportes crean «Servicio 1» al necesitarlo
+    (`servicio_por_defecto`); con un solo servicio no se muestra ni se pregunta. El nombre se cambia en Proyectos."""
+
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='+')
+    proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='servicios')
+    nombre = models.CharField('Nombre', max_length=120)
+    contratista = models.ForeignKey('empresas.Contratista', null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name='+', verbose_name='Contratista')
+    orden = models.PositiveSmallIntegerField(default=0)
+    activo = models.BooleanField('Activo', default=True)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    objects = ServicioProyectoQuerySet.as_manager()
+
+    class Meta:
+        ordering = ['proyecto', 'orden', 'pk']
+        verbose_name = 'Servicio del proyecto'
+        verbose_name_plural = 'Servicios del proyecto'
+        constraints = [
+            models.UniqueConstraint(Lower('nombre'), 'proyecto', name='proyectos_servicio_nombre_unico'),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+    def clean(self):
+        if self.proyecto_id and self.empresa_id and self.proyecto.empresa_id != self.empresa_id:
+            raise ValidationError({'proyecto': 'El proyecto pertenece a otra empresa.'})
+        if self.contratista_id and self.empresa_id and self.contratista.empresa_id != self.empresa_id:
+            raise ValidationError({'contratista': 'El contratista pertenece a otra empresa.'})
+
+    @staticmethod
+    def nombre_libre(proyecto):
+        """«Servicio N» con el primer N que el proyecto no usa."""
+        usados = {n.lower() for n in proyecto.servicios.values_list('nombre', flat=True)}
+        n = 1
+        while f'servicio {n}' in usados:
+            n += 1
+        return f'Servicio {n}'
+
+    @property
+    def en_uso(self):
+        """Tiene línea base de gabinete o reportes de campo: no se elimina, se desactiva."""
+        from django.apps import apps
+        for etiqueta, modelo in (('reg_gabinete_base', 'ProyectoGabinete'), ('reg_gabinete_base', 'RegGabineteBase'),
+                                 ('reg_construccion', 'RegConstruccion'),
+                                 ('reg_construccion_base', 'RegConstruccionBase')):
+            try:
+                M = apps.get_model(etiqueta, modelo)
+            except LookupError:
+                continue
+            if M._base_manager.filter(servicio=self).exists():
+                return True
+        return False
+
+
+def servicio_por_defecto(proyecto):
+    """El servicio que se usa cuando no hay que preguntar: el único activo; sin ninguno, crea «Servicio 1».
+    Con dos o más devuelve None (hay que elegir)."""
+    activos = list(proyecto.servicios.activos()[:2])
+    if len(activos) == 1:
+        return activos[0]
+    if activos:
+        return None
+    return ServicioProyecto.objects.create(empresa_id=proyecto.empresa_id, proyecto=proyecto,
+                                           nombre=ServicioProyecto.nombre_libre(proyecto))

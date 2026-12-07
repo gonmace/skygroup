@@ -6,8 +6,8 @@
 {% migas titulo="Informe semanal" %}
 <div class="mb-4 flex flex-wrap items-start gap-3">
   <div class="min-w-0 flex-1">
-    <a href="{% url 'reg_gabinete_base:lista' %}?proyecto={{ r.proyecto_id }}" class="btn btn-ghost btn-sm -ml-3 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Informes</a>
-    <h2 class="mt-1 text-2xl font-semibold">Informe semanal {{ r.numero }} · {{ r.proyecto.nombre|default:"Sin proyecto" }}</h2>
+    <a href="{% url 'reg_gabinete_base:lista' %}?servicio={{ r.servicio_id|default:'' }}" class="btn btn-ghost btn-sm -ml-3 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Informes</a>
+    <h2 class="mt-1 text-2xl font-semibold">Informe semanal {{ r.numero }} · {{ nombre_servicio }}</h2>
     <p class="text-sm text-base-content/70">Período {{ r.periodo_desde|date:"d/m/Y" }} – {{ r.fecha|date:"d/m/Y" }} · {{ r.responsable_nombre }}{% if med %} · línea base versión {{ med.version.version }}{% endif %}</p>
   </div>
   <div class="flex flex-wrap gap-2">
@@ -51,7 +51,7 @@
       {% csrf_token %}
       <div><h2 class="card-title text-lg">{{ capitulo.n }}. {{ capitulo.paso.titulo }}</h2>
         {% if capitulo.paso.descripcion %}<p class="text-sm text-base-content/70">{{ capitulo.paso.descripcion }}</p>{% endif %}</div>
-      {% if not med %}<p class="text-sm text-error">El proyecto no está habilitado para Supervisión Gabinete.</p>{% endif %}
+      {% if not med %}<p class="text-sm text-error">El servicio no está habilitado para Supervisión Gabinete.</p>{% endif %}
       {% for b in bloques %}
       <section class="space-y-3{% if not forloop.first %} border-t border-base-content/10 pt-4{% endif %}">
         <div class="flex items-center gap-2"><h3 class="font-semibold">{{ b.etiqueta|default:b.widget.nombre }}</h3>{% if b.opcional and b.widget.guarda_datos %}<span class="badge badge-ghost badge-xs">opcional</span>{% endif %}</div>

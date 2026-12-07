@@ -1,4 +1,4 @@
-{# Acciones del registro bajo los pasos: la franja es la compartida (reg_base/_acciones.html). #}
+{# Acciones del reporte bajo los pasos: la franja es la compartida (reg_base/_acciones.html). #}
 {% if puede_concluir %}{% url 'reg_construccion:concluir' r.pk as u_concluir %}{% endif %}
 {% if request.user.is_superuser and not r.concluido %}{% url 'reg_construccion:eliminar' r.pk as u_eliminar %}{% endif %}
 {% url 'reg_construccion:pdf' r.pk as u_pdf %}

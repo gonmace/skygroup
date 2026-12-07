@@ -1,4 +1,4 @@
-// Widgets de mapa de Registros (mapa_1p / mapa_2_puntos): mapa Leaflet con los puntos del registro y botón que pide
+// Widgets de mapa de Reportes (mapa_1p / mapa_2_puntos): mapa Leaflet con los puntos del reporte y botón que pide
 // al servidor la imagen estática para el informe. Sin estilos ni scripts inline: el CSP solo permite 'self'.
 (function () {
   'use strict';

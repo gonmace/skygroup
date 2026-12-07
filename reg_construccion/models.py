@@ -23,6 +23,9 @@ class RegConstruccionQuerySet(EstadoQuerySet, models.QuerySet):
 class RegConstruccion(RegistroBase):
     """Una visita del ITO a un proyecto en obra. Un proyecto activado acumula varias visitas, una por fecha."""
 
+    # Servicio del proyecto al que corresponde (con uno solo no se pregunta; vacío = anterior a los servicios).
+    servicio = models.ForeignKey('proyectos.ServicioProyecto', null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name='+', verbose_name='Servicio')
     contratista = models.ForeignKey(
         'empresas.Contratista', null=True, blank=True, on_delete=models.SET_NULL,
         related_name='reg_construcciones', verbose_name='Contratista',
@@ -51,8 +54,8 @@ class RegConstruccion(RegistroBase):
     objects = RegConstruccionQuerySet.as_manager()
 
     class Meta:
-        verbose_name = 'Registro de construcción'
-        verbose_name_plural = 'Registros de construcción'
+        verbose_name = 'Reporte de construcción'
+        verbose_name_plural = 'Reportes de construcción'
         ordering = ['-fecha', '-id']
         constraints = [
             models.UniqueConstraint(

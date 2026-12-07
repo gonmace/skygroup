@@ -8,7 +8,7 @@
   <form method="post" class="card bg-base-100 lg:col-span-2"><div class="card-body gap-4">
     {% csrf_token %}
     <h2 class="card-title text-base">Google Maps</h2>
-    <p class="text-sm text-base-content/70">Con esta clave la plataforma descarga la imagen del mapa (Google Static Maps) que los registros guardan y llevan al informe en PDF. Es la clave de <strong>{{ request.empresa.nombre }}</strong>: cada empresa tiene la suya.</p>
+    <p class="text-sm text-base-content/70">Con esta clave la plataforma descarga la imagen del mapa (Google Static Maps) que los reportes guardan y llevan al informe en PDF. Es la clave de <strong>{{ request.empresa.nombre }}</strong>: cada empresa tiene la suya.</p>
     <div class="flex flex-wrap items-center gap-2 text-sm">
       {% if maps_guardada %}<span class="badge badge-success badge-outline">Configurada</span><span class="text-base-content/60">termina en <code>…{{ maps_final }}</code></span>
       {% elif maps_env %}<span class="badge badge-info badge-outline">Usando la del servidor (.env)</span>

@@ -198,7 +198,7 @@ class MotorBase(BaseRegistros):
         return p
 
     def url(self, ruta='', registro=None, clave='txtss'):
-        return f'/tekon/registros/{clave}/{(registro or self.r).pk}/{ruta}'
+        return f'/tekon/reportes/{clave}/{(registro or self.r).pk}/{ruta}'
 
     def guardar(self, user, nombre, datos, registro=None):
         self.client.force_login(user)
@@ -272,10 +272,10 @@ class MotorTests(MotorBase):
         colores = {p['paso'].nombre: p['color'] for p in servicios.resumen(self.r, 'txtss', self.ito1, True)}
         self.assertEqual(colores, {'datos': 'verde', 'medidas': 'rojo', 'fotos': 'rojo'})
         self.client.force_login(self.ito1)
-        self.client.post(f'/tekon/registros/txtss/{self.r.pk}/fotos/fotos/subir/', {'fotos': [con_metadatos()]})
+        self.client.post(f'/tekon/reportes/txtss/{self.r.pk}/fotos/fotos/subir/', {'fotos': [con_metadatos()]})
         colores = {p['paso'].nombre: p['color'] for p in servicios.resumen(self.r, 'txtss', self.ito1, True)}
         self.assertEqual(colores['fotos'], 'amarillo')        # 1 de 2 fotos mínimas
-        self.client.post(f'/tekon/registros/txtss/{self.r.pk}/fotos/fotos/subir/', {'fotos': [con_metadatos('b.jpg', (1, 2, 3))]})
+        self.client.post(f'/tekon/reportes/txtss/{self.r.pk}/fotos/fotos/subir/', {'fotos': [con_metadatos('b.jpg', (1, 2, 3))]})
         colores = {p['paso'].nombre: p['color'] for p in servicios.resumen(self.r, 'txtss', self.ito1, True)}
         self.assertEqual(colores['fotos'], 'verde')
 
@@ -361,9 +361,9 @@ class PasosVistasTests(MotorBase):
 
     def test_otra_empresa_y_tipo_desconocido(self):
         self.client.force_login(self.pmo_b)
-        self.assertEqual(self.client.get(f'/otra/registros/txtss/{self.r.pk}/pasos/').status_code, 404)
+        self.assertEqual(self.client.get(f'/otra/reportes/txtss/{self.r.pk}/pasos/').status_code, 404)
         self.client.force_login(self.pmo)
-        self.assertEqual(self.client.get('/tekon/registros/inventado/1/pasos/').status_code, 404)
+        self.assertEqual(self.client.get('/tekon/reportes/inventado/1/pasos/').status_code, 404)
 
     def test_sin_acceso_al_reporte(self):
         from cuentas.models import RolPermiso
@@ -382,14 +382,14 @@ class PasosVistasTests(MotorBase):
 
     def test_el_detalle_enlaza_a_los_pasos(self):
         self.client.force_login(self.ito1)
-        r = self.client.get(f'/tekon/registros/txtss/{self.r.pk}/')
-        self.assertContains(r, f'/tekon/registros/txtss/{self.r.pk}/paso/datos/')
+        r = self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/')
+        self.assertContains(r, f'/tekon/reportes/txtss/{self.r.pk}/paso/datos/')
         self.client.force_login(self.visita)
-        self.assertContains(self.client.get(f'/tekon/registros/txtss/{self.r.pk}/'), f'/tekon/registros/txtss/{self.r.pk}/paso/datos/')
+        self.assertContains(self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/'), f'/tekon/reportes/txtss/{self.r.pk}/paso/datos/')
 
     def test_widget_de_fotos_enlaza_a_la_galeria_de_su_etapa(self):
         self.client.force_login(self.ito1)
-        self.assertContains(self.client.get(self.url('paso/fotos/')), f'/registros/txtss/{self.r.pk}/fotos/fotos/')
+        self.assertContains(self.client.get(self.url('paso/fotos/')), f'/reportes/txtss/{self.r.pk}/fotos/fotos/')
 
 
 class ConfigTests(BaseRegistros):
@@ -401,20 +401,20 @@ class ConfigTests(BaseRegistros):
 
     def post(self, ruta, datos=None, user=None):
         self.client.force_login(user or self.root)
-        return self.client.post(f'/tekon/registros/config/{ruta}', datos or {})
+        return self.client.post(f'/tekon/reportes/config/{ruta}', datos or {})
 
     def test_solo_el_superusuario_configura(self):
         for u in (self.pmo, self.dir1, self.ito1, self.visita, self.patro):
             self.client.force_login(u)
             for ruta in ('pasos/', 'plantillas/'):
-                self.assertEqual(self.client.get(f'/tekon/registros/config/{ruta}').status_code, 403, (u.email, ruta))
+                self.assertEqual(self.client.get(f'/tekon/reportes/config/{ruta}').status_code, 403, (u.email, ruta))
             self.assertEqual(self.post('pasos/', {'titulo': 'x', 'nombre': 'x'}, u).status_code, 403)
         self.assertFalse(Paso.objects.exists())
 
     def test_crear_paso_y_nombre_unico_por_empresa(self):
         r = self.post('pasos/', {'titulo': 'Datos', 'nombre': 'datos'})
         paso = Paso.objects.get()
-        self.assertRedirects(r, f'/tekon/registros/config/pasos/{paso.pk}/', fetch_redirect_response=False)
+        self.assertRedirects(r, f'/tekon/reportes/config/pasos/{paso.pk}/', fetch_redirect_response=False)
         self.assertEqual(self.post('pasos/', {'titulo': 'Otro', 'nombre': 'datos'}).status_code, 200)
         self.assertEqual(Paso.objects.count(), 1)
         Paso.objects.create(empresa=self.b, nombre='datos', titulo='De otra')          # otra empresa: mismo nombre ok
@@ -448,7 +448,7 @@ class ConfigTests(BaseRegistros):
         ajeno = Paso.objects.create(empresa=self.b, nombre='p', titulo='Ajeno')
         pw = PasoWidget.objects.create(paso=ajeno, widget_slug='comentario_widget', orden=1, config={})
         self.client.force_login(self.root)
-        self.assertEqual(self.client.get(f'/tekon/registros/config/pasos/{ajeno.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'/tekon/reportes/config/pasos/{ajeno.pk}/').status_code, 404)
         self.assertEqual(self.post(f'pasos/{ajeno.pk}/eliminar/').status_code, 404)
         self.assertEqual(self.post(f'pasos/{ajeno.pk}/widgets/{pw.pk}/eliminar/').status_code, 404)
         self.assertTrue(Paso.objects.filter(pk=ajeno.pk).exists() and PasoWidget.objects.filter(pk=pw.pk).exists())
@@ -521,17 +521,17 @@ class ConfigTests(BaseRegistros):
     def test_menu_de_configuracion(self):
         self.client.force_login(self.root)
         # Una sola entrada «Configuración»; Pasos y Plantillas son pestañas de su pantalla y la mantienen marcada.
-        for url in ('/tekon/registros/config/tipos-de-registro/', '/tekon/registros/config/pasos/', '/tekon/registros/config/plantillas/'):
+        for url in ('/tekon/reportes/config/tipos-de-reporte/', '/tekon/reportes/config/pasos/', '/tekon/reportes/config/plantillas/'):
             r = self.client.get(url)
             self.assertEqual([i['nombre'] for i in r.context['menu_lateral'] if i['nombre'] == 'Configuración'], ['Configuración'], url)
-            for pestana in ('/tekon/registros/config/pasos/', '/tekon/registros/config/plantillas/'):
+            for pestana in ('/tekon/reportes/config/pasos/', '/tekon/reportes/config/plantillas/'):
                 self.assertContains(r, f'href="{pestana}"')
         for u in (self.pmo, self.ito1):
             self.client.force_login(u)
-            nombres = [i['nombre'] for i in self.client.get('/tekon/registros/').context['menu_lateral']]
+            nombres = [i['nombre'] for i in self.client.get('/tekon/reportes/').context['menu_lateral']]
             for admin in ('Configuración', 'Pasos', 'Plantillas'):
                 self.assertNotIn(admin, nombres)
-            for url in ('/tekon/registros/config/pasos/', '/tekon/registros/config/plantillas/'):
+            for url in ('/tekon/reportes/config/pasos/', '/tekon/reportes/config/plantillas/'):
                 self.assertEqual(self.client.get(url).status_code, 403, url)
 
 
@@ -544,21 +544,21 @@ class RecorridoCompletoTests(MotorBase):
         servicios.sembrar_ejemplo(self.a)
         r = RegTxtss.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito1)
         self.client.force_login(self.ito1)
-        pasos = self.client.get(f'/tekon/registros/txtss/{r.pk}/').context['pasos']
+        pasos = self.client.get(f'/tekon/reportes/txtss/{r.pk}/').context['pasos']
         self.assertEqual([p['paso'].nombre for p in pasos], ['sitio', 'inspeccion'])
 
-        self.client.post(f'/tekon/registros/txtss/{r.pk}/paso/inspeccion/guardar/', {
+        self.client.post(f'/tekon/reportes/txtss/{r.pk}/paso/inspeccion/guardar/', {
             'form_dinamico_widget__tipo_estructura': 'Torre ventada', 'form_dinamico_widget__altura': '42',
             'form_dinamico_widget__estado': 'Bueno', 'form_dinamico_widget__acceso_camion': 'on'})
-        self.client.post(f'/tekon/registros/txtss/{r.pk}/paso/sitio/guardar/', {
+        self.client.post(f'/tekon/reportes/txtss/{r.pk}/paso/sitio/guardar/', {
             'ubicacion_widget__lat': '-33.45', 'ubicacion_widget__lon': '-70.66', 'comentario_widget__comentario': 'ok'})
-        self.client.post(f'/tekon/registros/txtss/{r.pk}/fotos/sitio/subir/', {'fotos': [con_metadatos()]})
+        self.client.post(f'/tekon/reportes/txtss/{r.pk}/fotos/sitio/subir/', {'fotos': [con_metadatos()]})
         colores = {p['paso'].nombre: p['color'] for p in servicios.resumen(r, 'txtss', self.ito1, True)}
         self.assertEqual(colores, {'sitio': 'verde', 'inspeccion': 'verde'})
         self.assertEqual(estado.color_estado(RegTxtss.objects.with_estado().get(pk=r.pk)), 'amarillo')
-        self.client.post(f'/tekon/registros/txtss/{r.pk}/concluir/')
+        self.client.post(f'/tekon/reportes/txtss/{r.pk}/concluir/')
         self.assertEqual(estado.color_estado(RegTxtss.objects.with_estado().get(pk=r.pk)), 'verde')
-        self.assertEqual(self.client.post(f'/tekon/registros/txtss/{r.pk}/paso/sitio/guardar/', {}).status_code, 403)
+        self.assertEqual(self.client.post(f'/tekon/reportes/txtss/{r.pk}/paso/sitio/guardar/', {}).status_code, 403)
 
     def test_construccion_con_la_configuracion_de_ejemplo(self):
         Plantilla.objects.all().delete()
@@ -566,12 +566,12 @@ class RecorridoCompletoTests(MotorBase):
         servicios.sembrar_ejemplo(self.a)
         v = RegConstruccion.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito1)
         self.client.force_login(self.ito1)
-        pasos = self.client.get(f'/tekon/registros/construccion/{v.pk}/').context['pasos']
+        pasos = self.client.get(f'/tekon/reportes/construccion/{v.pk}/').context['pasos']
         self.assertEqual([p['paso'].nombre for p in pasos], ['obra_objetivos', 'obra_avance', 'obra_electrico', 'obra_comentarios'])
         # El libro de obras (en «Actividades») y el paso Eléctrico son opcionales: no cambian el color de la visita.
-        self.client.post(f'/tekon/registros/construccion/{v.pk}/fotos/obra_libro/subir/', {'fotos': [subida()]})
+        self.client.post(f'/tekon/reportes/construccion/{v.pk}/fotos/obra_libro/subir/', {'fotos': [subida()]})
         self.assertEqual(estado.color_estado(RegConstruccion.objects.with_estado().get(pk=v.pk)), 'rojo')
-        self.client.post(f'/tekon/registros/construccion/{v.pk}/paso/obra_objetivos/guardar/', {'lista_widget__entradas': 'Revisión de izaje'})
+        self.client.post(f'/tekon/reportes/construccion/{v.pk}/paso/obra_objetivos/guardar/', {'lista_widget__entradas': 'Revisión de izaje'})
         self.assertEqual(estado.color_estado(RegConstruccion.objects.with_estado().get(pk=v.pk)), 'amarillo')
 
 
@@ -604,7 +604,7 @@ class PasosMovilTests(TestCase):
         self.client.force_login(self.user)
 
     def test_pasos_muestra_un_boton_por_componente(self):
-        r = self.client.get(f'/tekon/registros/txtss/{self.reg.pk}/')
+        r = self.client.get(f'/tekon/reportes/txtss/{self.reg.pk}/')
         self.assertEqual(r.status_code, 200)
         botones = r.context['pasos'][0]['botones']
         self.assertEqual([b['slug'] for b in botones], ['ubicacion_widget', 'comentario_widget', 'camera_widget'])
@@ -613,12 +613,12 @@ class PasosMovilTests(TestCase):
         self.assertContains(r, '?w=ubicacion_widget')
 
     def test_la_antigua_pantalla_de_pasos_redirige_al_detalle(self):
-        r = self.client.get(f'/tekon/registros/txtss/{self.reg.pk}/pasos/')
-        self.assertRedirects(r, f'/tekon/registros/txtss/{self.reg.pk}/', fetch_redirect_response=False)
+        r = self.client.get(f'/tekon/reportes/txtss/{self.reg.pk}/pasos/')
+        self.assertRedirects(r, f'/tekon/reportes/txtss/{self.reg.pk}/', fetch_redirect_response=False)
 
     def test_componente_suelto_y_guardado_parcial(self):
         from .models import DatoPaso
-        base = f'/tekon/registros/txtss/{self.reg.pk}/paso/sitio/'
+        base = f'/tekon/reportes/txtss/{self.reg.pk}/paso/sitio/'
         r = self.client.get(base + '?w=ubicacion_widget')
         self.assertEqual([b['pw'].widget_slug for b in r.context['bloques']], ['ubicacion_widget'])
         # un enlace viejo a un componente que ya no está abre el paso completo; al guardar sí es 404
@@ -630,7 +630,7 @@ class PasosMovilTests(TestCase):
         self.client.post(base + 'guardar/', {'comentario_widget__comentario': 'hola'})
         r = self.client.post(base + 'guardar/', {'w': 'ubicacion_widget', 'ubicacion_widget__lat': '-33.4',
                                                 'ubicacion_widget__lon': '-70.6'})
-        self.assertRedirects(r, f'/tekon/registros/txtss/{self.reg.pk}/', fetch_redirect_response=False)
+        self.assertRedirects(r, f'/tekon/reportes/txtss/{self.reg.pk}/', fetch_redirect_response=False)
         datos = DatoPaso.objects.get(paso_nombre='sitio').datos
         self.assertEqual(datos['ubicacion_widget']['lat'], -33.4)
         self.assertEqual(datos['comentario_widget']['comentario'], 'hola')

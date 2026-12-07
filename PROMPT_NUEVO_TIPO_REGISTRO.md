@@ -1,6 +1,6 @@
-# Prompt: crear un nuevo tipo de registro
+# Prompt: crear un nuevo tipo de reporte
 
-Plantilla para pedirle a Claude Code un nuevo tipo de registro del módulo **Registros** (`reg_`).
+Plantilla para pedirle a Claude Code un nuevo tipo de reporte del módulo **Reportes** (`reg_`).
 Copia el bloque «Prompt», reemplaza cada `{…}` con los datos de la necesidad y pégalo en una sesión nueva.
 Todo lo que no tenga `{}` ya está resuelto por la arquitectura del proyecto.
 
@@ -10,11 +10,11 @@ Todo lo que no tenga `{}` ya está resuelto por la arquitectura del proyecto.
 
 | Campo | Qué poner | Ejemplo |
 |---|---|---|
-| `{CLAVE}` | slug corto en minúsculas, va en la URL (`/registros/<clave>/…`) | `inspeccion-epp` |
+| `{CLAVE}` | slug corto en minúsculas, va en la URL (`/reportes/<clave>/…`) | `inspeccion-epp` |
 | `{APP}` | nombre de la app Django, `reg_` + clave con `_` | `reg_inspeccion_epp` |
 | `{MODELO}` | clase del modelo, `Reg` + CamelCase | `RegInspeccionEpp` |
 | `{NOMBRE}` | nombre visible en menú y listas | `Inspección de EPP` |
-| `{DESCRIPCION}` | una frase para *Tipos de registro* | `Control del equipo de protección personal en frente de obra.` |
+| `{DESCRIPCION}` | una frase para *Tipos de reporte* | `Control del equipo de protección personal en frente de obra.` |
 | `{PARECIDO_A}` | tipo existente más cercano (`txtss`, `construccion`, `construccion-base`) | `construccion-base` |
 
 ---
@@ -22,14 +22,14 @@ Todo lo que no tenga `{}` ya está resuelto por la arquitectura del proyecto.
 ## Prompt
 
 ````text
-Necesito crear un NUEVO TIPO DE REGISTRO en el módulo Registros (reg_) de skygroup.
+Necesito crear un NUEVO TIPO DE REPORTE en el módulo Reportes (reg_) de skygroup.
 
 ## 1. Necesidad
 - Nombre visible: {NOMBRE}
 - Clave (slug de URL): {CLAVE}
 - App Django: {APP}
 - Modelo: {MODELO}
-- Descripción (para la pantalla «Tipos de registro»): {DESCRIPCION}
+- Descripción (para la pantalla «Tipos de reporte»): {DESCRIPCION}
 - Para qué sirve / quién lo llena / cuándo: {PROPOSITO_Y_FLUJO_DE_USO}
 - Tipo existente más parecido, que debes tomar como referencia de código: {PARECIDO_A}
   (txtss = simple con alternativas A–E; construccion = visitas con tabla de avance y PDF;
@@ -70,7 +70,7 @@ como `reg_construccion_base/estandar.py`) o los pasos los define cada empresa a 
 - Lista: columnas, filtros y orden: {COLUMNAS_FILTROS_ORDEN}
 - Detalle: {QUE_MUESTRA_Y_ACCIONES}
 - PDF del reporte (patrón `reg_construccion/pdf/` + `reg_base/pdf.py`): {SI_NO_Y_CONTENIDO}
-- Panel en el Resumen de Registros (`panel=` + `plantilla_panel=`): {SI_NO_Y_METRICAS}
+- Panel en el Resumen de Reportes (`panel=` + `plantilla_panel=`): {SI_NO_Y_METRICAS}
 - Entrada de menú: icono {ICONO}, orden {ORDEN}, sección {SECCION_O_NINGUNA}
 - Importación / exportación (Excel, CSV): {SI_NO}
 
@@ -93,7 +93,7 @@ integraciones con tareas (tar_) o jornadas (jor_), etc.}
    siempre acotadas por `request.empresa`, alcance con `reg_base.alcance`, borrado lógico (`soft_delete`).
 7. Las fotos usan `reg_fotos` y los datos de pasos `reg_actividades.DatoPaso` (relaciones genéricas ya
    incluidas en `RegistroBase`); no crees tablas paralelas. Archivos por `archivos`/`cdn`, nunca rutas locales.
-8. Si el tipo debe aparecer en el Resumen (`reg_base/views.py`, tarjetas) o en la pantalla de Tipos de registro,
+8. Si el tipo debe aparecer en el Resumen (`reg_base/views.py`, tarjetas) o en la pantalla de Tipos de reporte,
    intégralo ahí igual que los demás.
 9. Vocabulario: «Empresa» = solo el tenant; las organizaciones externas son «Contratistas». «Proyecto» se muestra
    con el nombre propio que la empresa le dio. Textos de UI en español.
@@ -102,9 +102,9 @@ integraciones con tareas (tar_) o jornadas (jor_), etc.}
 12. Tests (`python manage.py test {APP}`): modelo y unicidad, aislamiento entre empresas, permisos por rol y por
     alcance, tipo desactivado → 404, flujo crear→llenar pasos→concluir→reabrir, y PDF si aplica. Corre también
     `reg_base`, `reg_fotos` y `reg_actividades` para verificar que no hay regresiones.
-13. Verifica en la app real (login, activar el tipo en *Registros → Configuración → Tipos de registro*, crear un
+13. Verifica en la app real (login, activar el tipo en *Reportes → Configuración → Tipos de reporte*, crear un
     registro, ver lista/detalle/PDF) antes de dar por terminado.
-14. Actualiza `Readme.md` (sección «Tipos de registro»). No hagas commit salvo que lo pida.
+14. Actualiza `Readme.md` (sección «Tipos de reporte»). No hagas commit salvo que lo pida.
 
 ## Entrega
 Resume: archivos creados/modificados, capacidades nuevas, pasos sembrados, comandos para activar el tipo en una

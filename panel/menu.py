@@ -1,6 +1,6 @@
 """Menú por aplicaciones.
 
-Cada módulo (Registros, Tareas, Asistencia) se presenta como una APLICACIÓN con su icono,
+Cada módulo (Reportes, Tareas, Asistencia) se presenta como una APLICACIÓN con su icono,
 su color y su propia barra lateral. La cabecera trae un selector de aplicaciones y la barra
 lateral muestra solo las entradas de la aplicación activa. «Inicio» es el menú principal de la
 empresa: reúne toda su información (proyectos, usuarios, contratistas, roles y marca, según los
@@ -8,7 +8,7 @@ permisos). «Plataforma» (superusuario) queda fuera de las empresas: se entra p
 y solo aparece en el selector mientras se está en ella.
 
 La aplicación activa se deduce del primer segmento de la ruta (sin el prefijo de empresa):
-/registros/…, /tareas/…, /jornadas/…, /panel/…; cualquier otra (incluida /config/…) → «Inicio».
+/reportes/…, /tareas/…, /jornadas/…, /panel/…; cualquier otra (incluida /config/…) → «Inicio».
 
 Cada módulo registra sus entradas (normalmente en `AppConfig.ready()`):
 
@@ -29,7 +29,7 @@ MODULOS = {
     'jor': dict(nombre='Asistencia', icono='clock', segmento='jornadas',   # la ruta /jornadas/ y el código `jor` no cambian
                 descripcion='Control de asistencia: inicio y cierre de jornada, reportes diarios, ausencias y estadísticas del equipo.',
                 clases='mod-chip mod-jor'),
-    'reg': dict(nombre='Registros', icono='clipboard', segmento='registros',
+    'reg': dict(nombre='Reportes', icono='clipboard', segmento='reportes',   # el código `reg` no cambia
                 descripcion='Inspecciones y visitas de campo con fotos, mapas y reportes en PDF.',
                 clases='mod-chip mod-reg'),
     'tar': dict(nombre='Tareas', icono='check-square', segmento='tareas',
@@ -43,6 +43,10 @@ MODULOS = {
     'apu': dict(nombre='APU IA', icono='calculator', segmento='apu', resalte='IA',
                 descripcion='Análisis de Precios Unitarios con IA: costo de cada partida con materiales, mano de obra, equipos y rendimientos, calculado con inteligencia artificial.',
                 clases='mod-chip mod-apu'),
+    # Privado: solo superusuario, administradores y quien tenga el acceso activado (eva_evaluaciones/acceso.py).
+    'eva': dict(nombre='Evaluaciones', icono='user-check', segmento='evaluaciones',
+                descripcion='Evaluación de desempeño del personal por el cliente: enlace personal por correo, estadísticas de cada persona e informe en PDF.',
+                clases='mod-chip mod-eva'),
 }
 # Módulos disponibles pero aún en pruebas: el lanzador y el selector los marcan con «Beta».
 MODULOS_BETA = {'apu'}

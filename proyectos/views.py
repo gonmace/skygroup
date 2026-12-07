@@ -11,14 +11,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils.formats import date_format
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from cuentas.capacidades import administra, requiere_capacidad, tiene_capacidad
 
 from . import estados, importacion
 from .campos import campos_de
-from .forms import ProyectoForm, TipoProyectoForm, UbicacionFormSet
-from .models import Proyecto, ProyectoUbicacion, TipoProyecto
+from .forms import ProyectoForm, ServicioForm, TipoProyectoForm, UbicacionFormSet
+from .models import Proyecto, ProyectoUbicacion, ServicioProyecto, TipoProyecto
 
 POR_PAGINA = 25
 
@@ -185,6 +186,7 @@ def detalle(request, pk):
         if campos[clave]['usar'] and valor not in (None, '') and (clave != 'presupuesto' or puede_gestionar):
             datos.append((campos[clave]['nombre'], floatformat(valor, '2g') if clave == 'presupuesto' else valor))
     return render(request, 'proyectos/detalle.html', {
+        'servicios': list(proyecto.servicios.select_related('contratista')),
         'p': proyecto, 'ubicaciones': proyecto.ubicaciones.all(), 'puede_chat': puede_chat, 'puede_gestionar': puede_gestionar,
         'datos': datos, 'usa': {k: c['usar'] for k, c in campos.items()},
     })
@@ -293,3 +295,78 @@ def tipo_eliminar(request, pk):
             tipo.delete()
         messages.success(request, 'Tipo eliminado.')
     return redirect('proyectos:tipos')
+
+
+# ── Servicios del proyecto ────────────────────────────────────────────────────
+
+def _volver(request):
+    """Destino seguro de `?next=` (p. ej. el formulario de Reportes desde el que se vino), o ''."""
+    destino = request.POST.get('next') or request.GET.get('next') or ''
+    if destino and url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()},
+                                                   require_https=request.is_secure()):
+        return destino
+    return ''
+
+
+def _a_servicios(request, proyecto):
+    url = reverse('proyectos:servicios', args=[proyecto.pk])
+    volver = _volver(request)
+    return redirect(f'{url}?next={volver}' if volver else url)
+
+
+@requiere_capacidad('proyectos.manage')
+def servicios(request, pk):
+    """Servicios del proyecto: cada uno con su contrato en Supervisión Gabinete y sus reportes de campo."""
+    proyecto = get_object_or_404(Proyecto.objects.de_empresa(_empresa(request)).activos(), pk=pk)
+    form = ServicioForm(request.POST or None, proyecto=proyecto, prefix='nuevo')
+    if request.method == 'POST' and form.is_valid():
+        s = form.save(commit=False)
+        s.orden = (max(proyecto.servicios.values_list('orden', flat=True), default=0) or 0) + 1
+        s.save()
+        messages.success(request, f'Servicio «{s.nombre}» agregado.')
+        return _a_servicios(request, proyecto)
+    filas = [(s, s.en_uso) for s in proyecto.servicios.select_related('contratista')]
+    return render(request, 'proyectos/servicios.html', {
+        'p': proyecto, 'filas': filas, 'form': form, 'volver': _volver(request),
+        'contratistas': form.fields['contratista'].queryset,
+    })
+
+
+def _servicio(request, pk, sid):
+    proyecto = get_object_or_404(Proyecto.objects.de_empresa(_empresa(request)).activos(), pk=pk)
+    return proyecto, get_object_or_404(ServicioProyecto, pk=sid, proyecto=proyecto)
+
+
+@requiere_capacidad('proyectos.manage')
+@require_POST
+def servicio_editar(request, pk, sid):
+    proyecto, s = _servicio(request, pk, sid)
+    form = ServicioForm(request.POST, instance=s, proyecto=proyecto, prefix=f's{s.pk}')
+    if form.is_valid():
+        form.save()
+        messages.success(request, f'Servicio «{s.nombre}» guardado.')
+    else:
+        messages.error(request, ' '.join(e for errores in form.errors.values() for e in errores))
+    return _a_servicios(request, proyecto)
+
+
+@requiere_capacidad('proyectos.manage')
+@require_POST
+def servicio_alternar(request, pk, sid):
+    proyecto, s = _servicio(request, pk, sid)
+    s.activo = not s.activo
+    s.save(update_fields=['activo'])
+    messages.success(request, f'Servicio «{s.nombre}» {"activado" if s.activo else "desactivado"}.')
+    return _a_servicios(request, proyecto)
+
+
+@requiere_capacidad('proyectos.manage')
+@require_POST
+def servicio_eliminar(request, pk, sid):
+    proyecto, s = _servicio(request, pk, sid)
+    if s.en_uso:
+        messages.error(request, f'«{s.nombre}» tiene línea base o reportes: desactívalo en lugar de eliminarlo.')
+    else:
+        s.delete()
+        messages.success(request, f'Servicio «{s.nombre}» eliminado.')
+    return _a_servicios(request, proyecto)

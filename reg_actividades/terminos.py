@@ -1,12 +1,12 @@
-"""Cómo se llama el documento de un registro y su acción de cierre («Concluir visita», «Emitir Reporte»…).
-Lo define cada Plantilla; si lo deja en blanco, vale el predeterminado de su tipo de registro. Son listas cerradas
+"""Cómo se llama el documento de un reporte y su acción de cierre («Concluir visita», «Emitir Reporte»…).
+Lo define cada Plantilla; si lo deja en blanco, vale el predeterminado de su tipo de reporte. Son listas cerradas
 para que la concordancia (el/la, emitido/emitida) salga bien."""
 
 ACCIONES = {'concluir': ('Concluir', 'conclui'), 'emitir': ('Emitir', 'emiti')}   # (verbo, raíz)
-DOCUMENTOS = {'visita': True, 'reporte': False, 'informe': False, 'registro': False}   # True = femenino
+DOCUMENTOS = {'visita': True, 'reporte': False, 'informe': False}   # True = femenino
 
 PREDETERMINADOS = {
-    'txtss': ('concluir', 'registro'),
+    'txtss': ('concluir', 'reporte'),
     'construccion': ('emitir', 'reporte'),
     'construccion-base': ('emitir', 'reporte'),
     'gabinete-base': ('emitir', 'informe'),
@@ -56,7 +56,7 @@ class Terminos:
 def terminos(registro, clave):
     from .servicios import plantilla_de
     plantilla = plantilla_de(registro, clave)
-    accion, documento = PREDETERMINADOS.get(clave, ('concluir', 'registro'))
+    accion, documento = PREDETERMINADOS.get(clave, ('concluir', 'reporte'))
     if plantilla is not None:
         accion, documento = plantilla.accion_cierre or accion, plantilla.documento or documento
     return Terminos(accion, documento)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Trae de producción (reg.tekon-rl.cl) los datos de Registros y los deja listos para `manage.py importar_reg`.
+# Trae de producción (reg.tekon-rl.cl) los datos de Reportes y los deja listos para `manage.py importar_reg`.
 # Solo LEE del servidor: pg_dump dentro del contenedor y rsync del media. No modifica nada allá.
 #
 #   scripts/traer_legacy_reg.sh [dump|media|jsonl|todo]      (por defecto: todo)

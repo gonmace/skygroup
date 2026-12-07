@@ -9,9 +9,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from cuentas.capacidades import tiene_capacidad
+from proyectos.eleccion_servicio import con_varios_servicios, nombre_con_servicio
 from reg_base.acceso import acceso_tipo
 
-from . import calculo, grafico, planilla, servicios
+from . import calculo, grafico, planilla, project, servicios
 from .forms import DIAS, ValoresForm
 from .views import pestanas
 from .models import CLAVE, Hito, ItemContrato, ProyectoGabinete
@@ -29,7 +30,7 @@ def _gestionar(vista):
 
 
 def _proyecto(request, pk):
-    return get_object_or_404(ProyectoGabinete.objects.select_related('proyecto', 'contratista'),
+    return get_object_or_404(ProyectoGabinete.objects.select_related('proyecto', 'servicio', 'contratista'),
                              pk=pk, empresa=request.empresa)
 
 
@@ -49,12 +50,13 @@ def _contexto(request, pg, paso):
 def proyectos(request):
     empresa = request.empresa
     puede = tiene_capacidad(request.user, 'reg.gabinete_base.linea_base', empresa)
-    lista = list(ProyectoGabinete.objects.filter(empresa=empresa).select_related('proyecto', 'contratista')
+    lista = list(ProyectoGabinete.objects.filter(empresa=empresa).select_related('proyecto', 'servicio', 'contratista')
                  .prefetch_related('versiones', 'cambios'))
     for pg in lista:
         pg.n_versiones = len(pg.versiones.all())
         pg.por_aplicar = sum(1 for c in pg.cambios.all() if c.estado == 'aprobada' and c.linea_base_id is None)
     return render(request, 'reg_gabinete_base/base/proyectos.html', {
+        'varios': con_varios_servicios(empresa),
         'pestanas': pestanas('linea_base', puede), 'lista': lista, 'puede_gestionar': puede, 'dias': DIAS, 'dia_corte': empresa.dia_corte_gabinete})
 
 
@@ -76,10 +78,14 @@ def dia_corte(request):
 
 @_gestionar
 def habilitar(request):
-    form = ValoresForm(request.POST or None, empresa=request.empresa)
+    empresa = request.empresa
+    inicial = {k: request.GET[k] for k in ('proyecto', 'servicio') if request.GET.get(k, '').isdigit()}
+    form = ValoresForm(request.POST or None, initial=inicial, empresa=empresa,
+                       puede_gestionar_servicios=tiene_capacidad(request.user, 'proyectos.manage', empresa))
     if request.method == 'POST' and form.is_valid():
-        pg = form.save()
-        messages.success(request, f'Valores guardados. Carga ahora los ítems de {pg.proyecto.nombre}.')
+        with transaction.atomic():
+            pg = form.save()
+        messages.success(request, f'Valores guardados. Carga ahora los ítems de {nombre_con_servicio(pg.proyecto, pg.servicio)}.')
         return redirect('reg_gabinete_base:items', pk=pg.pk)
     return render(request, 'reg_gabinete_base/base/valores.html', {'form': form, 'pg': None, 'paso': 'valores',
                                                                   'pasos_base': PASOS_BASE, 'editable': True})
@@ -257,7 +263,67 @@ def cronograma(request, pk):
                 messages.success(request, 'Cronograma guardado.')
             return redirect('reg_gabinete_base:cronograma', pk=pk)
         messages.error(request, ' '.join(errores[:4]) + ' No se guardó nada.')
-    return render(request, 'reg_gabinete_base/base/cronograma.html', {**ctx, 'items': lista})
+    return render(request, 'reg_gabinete_base/base/cronograma.html',
+                  {**ctx, 'items': lista, 'con_fechas': any(i.inicio or i.fin for i in lista)})
+
+
+def _nombres(items, n=4):
+    texto = ', '.join(i.codigo or i.descripcion[:40] for i in items[:n])
+    return texto + (f' y otros {len(items) - n}' if len(items) > n else '')
+
+
+@require_POST
+@_gestionar
+def importar_project(request, pk):
+    """Inicio y fin de los ítems desde el XML de MS Project. Solo cambia las fechas de los ítems que coinciden."""
+    pg = _proyecto(request, pk)
+    _exigir_editable(pg)
+    volver = redirect('reg_gabinete_base:cronograma', pk=pk)
+    lista = list(pg.items.all())
+    archivo = request.FILES.get('archivo')
+    if not lista:
+        messages.error(request, 'Primero carga los ítems de la planilla: el cronograma de Project solo les pone fechas.')
+        return volver
+    if archivo is None:
+        messages.error(request, 'Elige el archivo XML exportado de MS Project.')
+        return volver
+    try:
+        tareas = project.leer_xml(archivo)
+    except ValidationError as exc:
+        messages.error(request, ' '.join(exc.messages))
+        return volver
+    pares = project.emparejar([(i.pk, i.codigo, i.descripcion) for i in lista], tareas)
+    cambios, sin_fechas = [], []
+    for i in lista:
+        tarea = pares.get(i.pk)
+        if tarea is None:
+            continue
+        if not (tarea.inicio and tarea.fin):
+            sin_fechas.append(i)
+            continue
+        if (i.inicio, i.fin) != (tarea.inicio, tarea.fin):
+            i.inicio, i.fin = tarea.inicio, tarea.fin
+            cambios.append(i)
+    ItemContrato.objects.bulk_update(cambios, ['inicio', 'fin'])
+    sin_tarea = [i for i in lista if i.pk not in pares]
+    if not pares:
+        messages.error(request, f'Ninguna tarea de Project coincide con los ítems ({len(tareas)} tareas leídas). Las '
+                                'tareas deben llevar el código del ítem (en la EDT o al comienzo del nombre) o su misma '
+                                'descripción.')
+        return volver
+    messages.success(request, f'Cronograma de Project aplicado: {len(pares) - len(sin_fechas)} de {len(lista)} ítem(s) '
+                              f'con fechas ({len(cambios)} cambiaron).')
+    if sin_tarea:
+        messages.warning(request, f'{len(sin_tarea)} ítem(s) sin tarea en Project, conservan sus fechas: '
+                                  f'{_nombres(sin_tarea)}.')
+    if sin_fechas:
+        messages.warning(request, f'{len(sin_fechas)} ítem(s) tienen tarea en Project pero sin fechas: '
+                                  f'{_nombres(sin_fechas)}.')
+    fuera = [i for i in lista if i.inicio and i.fin and (i.inicio < pg.fecha_inicio or i.fin > pg.fecha_fin)]
+    if fuera:
+        messages.warning(request, f'{len(fuera)} ítem(s) quedan fuera del plazo del contrato '
+                                  f'({pg.fecha_inicio:%d/%m/%Y} – {pg.fecha_fin:%d/%m/%Y}): {_nombres(fuera)}.')
+    return volver
 
 
 @_ver
@@ -349,7 +415,8 @@ def confirmar(request, pk):
     if version.version:
         messages.success(request, f'Versión {version.version} de la línea base confirmada.')
     else:
-        messages.success(request, f'{pg.proyecto.nombre} quedó habilitado: ya puedes crear su primer informe semanal.')
+        messages.success(request, f'{nombre_con_servicio(pg.proyecto, pg.servicio)} quedó habilitado: ya puedes crear su '
+                                  'primer informe semanal.')
     return redirect('reg_gabinete_base:linea_base', pk=pk)
 
 

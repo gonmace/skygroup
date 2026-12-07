@@ -2,9 +2,9 @@
 {% load static reg_ui interfaz %}
 {% block page_title %}TX/TSS · {{ r.proyecto.codigo|default:"—" }}{% endblock %}
 {% block content_main %}
-{% migas titulo=r.proyecto.nombre|default:"Registro" %}
+{% migas titulo=r.proyecto.nombre|default:"Reporte" %}
 <div class="mx-auto mb-3 flex max-w-2xl items-center gap-2">
-  <a href="{% url 'reg_txtss:lista' %}" class="btn btn-ghost btn-sm -ml-2 min-h-11">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Registros</a>
+  <a href="{% url 'reg_txtss:lista' %}" class="btn btn-ghost btn-sm -ml-2 min-h-11">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Reportes</a>
   <span class="ml-auto badge {% if r.concluido %}badge-success{% else %}badge-ghost{% endif %} gap-1.5">
     <span class="inline-block size-2 rounded-full {% if r.color == 'verde' %}bg-success{% elif r.color == 'amarillo' %}bg-warning{% else %}bg-error{% endif %}"></span>{% if r.concluido %}{{ terminos.Hecho }}{% else %}Abierto{% endif %}
   </span>

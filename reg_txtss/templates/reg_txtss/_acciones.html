@@ -1,4 +1,4 @@
-{# Acciones del registro; se muestran dentro del recuadro de la leyenda de colores (compactas para el celular). #}
+{# Acciones del reporte; se muestran dentro del recuadro de la leyenda de colores (compactas para el celular). #}
 {# Cada URL solo se define si la persona puede usar esa acción; sin URL, la franja compartida no la dibuja. #}
 {% if puede_concluir %}{% url 'reg_txtss:concluir' r.pk as u_concluir %}{% endif %}
 {% if request.user.is_superuser %}{% url 'reg_txtss:eliminar' r.pk as u_eliminar %}{% if r.has_widgets and not r.concluido %}{% url 'reg_txtss:formatear' r.pk as u_formatear %}{% endif %}{% endif %}

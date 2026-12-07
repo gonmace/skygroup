@@ -23,10 +23,14 @@ POSITIVO = [MinValueValidator(CERO)]
 
 
 class ProyectoGabinete(models.Model):
-    """Un proyecto habilitado para Supervisión Gabinete. Sin `habilitado_en` está a medio habilitar."""
+    """Un servicio del proyecto habilitado para Supervisión Gabinete: su contrato y su línea base. Un proyecto con
+    varios servicios (construcción, suministro, montaje…) tiene uno por servicio. Sin `habilitado_en` está a medio
+    habilitar."""
 
     empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='+')
-    proyecto = models.OneToOneField('proyectos.Proyecto', on_delete=models.CASCADE, related_name='gabinete')
+    proyecto = models.ForeignKey('proyectos.Proyecto', on_delete=models.CASCADE, related_name='gabinetes')
+    servicio = models.OneToOneField('proyectos.ServicioProyecto', on_delete=models.CASCADE, related_name='gabinete',
+                                    verbose_name='Servicio')
     presupuesto = models.DecimalField('Presupuesto del contrato', max_digits=16, decimal_places=2, validators=POSITIVO)
     fecha_inicio = models.DateField('Fecha de inicio (orden de proceder)')
     plazo_dias = models.PositiveIntegerField('Plazo (días calendario)', validators=[MinValueValidator(1)])
@@ -41,10 +45,10 @@ class ProyectoGabinete(models.Model):
     class Meta:
         verbose_name = 'Proyecto de Supervisión Gabinete'
         verbose_name_plural = 'Proyectos de Supervisión Gabinete'
-        ordering = ['proyecto__codigo', 'proyecto__nombre']
+        ordering = ['proyecto__codigo', 'proyecto__nombre', 'servicio__orden', 'servicio_id']
 
     def __str__(self):
-        return f'Gabinete · {self.proyecto}'
+        return f'Gabinete · {self.proyecto} · {self.servicio}'
 
     @property
     def habilitado(self):
@@ -59,6 +63,8 @@ class ProyectoGabinete(models.Model):
         super().clean()
         if self.proyecto_id and self.empresa_id and self.proyecto.empresa_id != self.empresa_id:
             raise ValidationError({'proyecto': 'El proyecto pertenece a otra empresa.'})
+        if self.servicio_id and self.proyecto_id and self.servicio.proyecto_id != self.proyecto_id:
+            raise ValidationError({'servicio': 'El servicio es de otro proyecto.'})
         if self.contratista_id and self.empresa_id and self.contratista.empresa_id != self.empresa_id:
             raise ValidationError({'contratista': 'El contratista pertenece a otra empresa.'})
 
@@ -221,6 +227,9 @@ class RegGabineteBase(RegistroBase, RevisionesMixin):
     """Informe semanal de un proyecto habilitado. `concluido` significa EMITIDO: queda de solo lectura.
     `fecha` (de `RegistroBase`) es la fecha de corte del informe."""
 
+    # Servicio del proyecto que mide el informe (cada servicio tiene su línea base y su numeración).
+    servicio = models.ForeignKey('proyectos.ServicioProyecto', null=True, on_delete=models.SET_NULL,
+                                 related_name='informes_gabinete', verbose_name='Servicio')
     numero = models.PositiveIntegerField('N° de informe', default=0, editable=False)
     periodo_desde = models.DateField('Período desde', editable=False)
     concluido = models.BooleanField('Emitido', default=False, db_index=True)
@@ -236,9 +245,9 @@ class RegGabineteBase(RegistroBase, RevisionesMixin):
         verbose_name_plural = 'Informes de gabinete'
         ordering = ['-fecha', '-id']
         constraints = [
-            models.UniqueConstraint(fields=['empresa', 'proyecto', 'numero', 'rev_numero'],
+            models.UniqueConstraint(fields=['empresa', 'servicio', 'numero', 'rev_numero'],
                                     condition=Q(is_deleted=False), name='gb_informe_numero_rev_unico'),
-            models.UniqueConstraint(fields=['empresa', 'proyecto', 'fecha'],
+            models.UniqueConstraint(fields=['empresa', 'servicio', 'fecha'],
                                     condition=Q(rev_vigente=True, is_deleted=False), name='gb_informe_corte_unico'),
             models.UniqueConstraint(fields=['serie', 'rev_numero'], name='gb_serie_rev_unica'),
             models.UniqueConstraint(fields=['serie'], condition=Q(rev_vigente=True, is_deleted=False),
@@ -246,7 +255,7 @@ class RegGabineteBase(RegistroBase, RevisionesMixin):
         ]
 
     def __str__(self):
-        return f'Informe semanal {self.numero} · {self.proyecto or "—"} · {self.fecha:%d/%m/%Y}'
+        return f'Informe semanal {self.numero} · {self.proyecto or "—"} · {self.servicio} · {self.fecha:%d/%m/%Y}'
 
     @property
     def fecha_corte(self):
@@ -254,7 +263,7 @@ class RegGabineteBase(RegistroBase, RevisionesMixin):
 
     def save(self, *args, **kwargs):
         if self._state.adding and not self.numero:
-            ultimo = type(self).objects.filter(empresa_id=self.empresa_id, proyecto_id=self.proyecto_id,
+            ultimo = type(self).objects.filter(empresa_id=self.empresa_id, servicio_id=self.servicio_id,
                                                is_deleted=False).aggregate(m=Max('numero'))['m']
             self.numero = (ultimo or 0) + 1
         self.full_clean()

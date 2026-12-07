@@ -42,7 +42,7 @@ def _pestanas(request, tipos, elegido, borrados=None, ver_borrados=False):
         pestanas = [{'nombre': 'Todos', 'url': base, 'activa': not elegido.isdigit() and not ver_borrados}] + [
             {'nombre': t.nombre, 'url': f'{base}?tipo={t.pk}', 'activa': elegido == str(t.pk) and not ver_borrados} for t in tipos]
     elif borrados is not None:
-        pestanas = [{'nombre': 'Registros', 'url': base, 'activa': not ver_borrados}]
+        pestanas = [{'nombre': 'Reportes', 'url': base, 'activa': not ver_borrados}]
     if borrados is not None:
         pestanas.append({'nombre': f'Borrados ({borrados.paginator.count})', 'url': f'{base}?ver=borrados', 'activa': ver_borrados})
     return pestanas
@@ -67,7 +67,7 @@ def _filtrar(qs, tipo, q):
 
 
 def _resumen_datos(pagina):
-    """Fotos, mapas y pasos con datos de cada registro de la página (para confirmar «Formatear»)."""
+    """Fotos, mapas y pasos con datos de cada reporte de la página (para confirmar «Formatear»)."""
     from django.contrib.contenttypes.models import ContentType
     from reg_actividades.models import DatoPaso, ImagenMapa
     from reg_fotos.models import Foto
@@ -147,7 +147,7 @@ def activar(request):
                     RegTxtss.objects.create(**clave)
                     creados += 1
         if creados:
-            messages.success(request, f'{creados} registro{"s" if creados != 1 else ""} activado{"s" if creados != 1 else ""}.')
+            messages.success(request, f'{creados} reporte{"s" if creados != 1 else ""} activado{"s" if creados != 1 else ""}.')
         if existian:
             messages.info(request, f'{existian} ya existía{"n" if existian != 1 else ""}.')
         if len(d['proyectos']) == 1 and creados:
@@ -202,10 +202,10 @@ def copiar(request, pk):
     responsable = r.user if r.user and r.puede_ser_responsable(r.user, r.empresa_id) else request.user
     clave = dict(empresa=r.empresa, proyecto=r.proyecto, user=responsable, fecha=r.fecha, alternativa=siguiente)
     if RegTxtss.objects.filter(is_deleted=False, **clave).exists():
-        messages.error(request, f'Ya existe un registro con la alternativa {siguiente} para este proyecto y fecha.')
+        messages.error(request, f'Ya existe un reporte con la alternativa {siguiente} para este proyecto y fecha.')
         return _volver(request, 'reg_txtss:detalle', pk=r.pk)
     nuevo = RegTxtss.objects.create(**clave)
-    messages.success(request, f'Registro copiado con la alternativa {siguiente}.')
+    messages.success(request, f'Reporte copiado con la alternativa {siguiente}.')
     return _volver(request, 'reg_txtss:detalle', pk=nuevo.pk)
 
 
@@ -231,7 +231,7 @@ def cambiar_fecha(request, pk):
 def cambiar_responsable(request, pk):
     r = acciones.obtener_registro(request, RegTxtss, pk)
     if r.concluido:
-        messages.error(request, 'El registro está concluido: reábrelo para modificarlo.')
+        messages.error(request, 'El reporte está concluido: reábrelo para modificarlo.')
         return _volver(request, 'reg_txtss:detalle', pk=r.pk)
     form = ResponsableForm(request.POST, empresa=request.empresa, usuario=request.user)
     if form.is_valid():
@@ -239,7 +239,7 @@ def cambiar_responsable(request, pk):
         r.alternativa = form.cleaned_data['alternativa']
         try:
             r.save(update_fields=['user', 'alternativa', 'updated_at'])
-            messages.success(request, 'Registro actualizado.')
+            messages.success(request, 'Reporte actualizado.')
         except ValidationError as exc:
             messages.error(request, exc.messages[0])
     else:
@@ -253,7 +253,7 @@ def eliminar(request, pk):
     acciones.exigir_superusuario(request.user)
     r = acciones.obtener_registro(request, RegTxtss, pk)
     r.soft_delete()
-    messages.success(request, 'Registro eliminado. Solo el superusuario puede restaurarlo.')
+    messages.success(request, 'Reporte eliminado. Solo el superusuario puede restaurarlo.')
     return _volver(request, 'reg_txtss:lista')
 
 
@@ -264,7 +264,7 @@ def restaurar(request, pk):
     r = get_object_or_404(RegTxtss, pk=pk, empresa=request.empresa, is_deleted=True)
     try:
         r.restore()
-        messages.success(request, 'Registro restaurado.')
+        messages.success(request, 'Reporte restaurado.')
     except ValidationError as exc:
         messages.error(request, f'No se pudo restaurar: {exc.messages[0]}')
     return _volver(request, 'reg_txtss:lista')
@@ -277,10 +277,10 @@ def formatear(request, pk):
     acciones.exigir_superusuario(request.user)
     r = acciones.obtener_registro(request, RegTxtss, pk)
     if r.concluido:
-        messages.error(request, 'El registro está concluido: reábrelo para formatearlo.')
+        messages.error(request, 'El reporte está concluido: reábrelo para formatearlo.')
         return _volver(request, 'reg_txtss:detalle', pk=r.pk)
     n = acciones.formatear_registro(r)
-    messages.success(request, f'Registro formateado: {n["fotos"]} fotos, {n["mapas"]} mapas y {n["pasos"]} pasos borrados.')
+    messages.success(request, f'Reporte formateado: {n["fotos"]} fotos, {n["mapas"]} mapas y {n["pasos"]} pasos borrados.')
     return _volver(request, 'reg_txtss:detalle', pk=r.pk)
 
 

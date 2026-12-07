@@ -1,10 +1,12 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Max, OuterRef, Q, Subquery
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from proyectos.eleccion_servicio import servicio_para
 from cuentas.capacidades import tiene_capacidad
 from cuentas.roles import RolBase, rol_en
 from reg_base.acceso import acceso_tipo
@@ -30,7 +32,7 @@ ESTADOS = {'rojo': 3, 'amarillo': 1, 'verde': 2}
 FILTROS_LISTA = ('q', 'proyecto', 'estado', 'page')
 LISTA = 'reg_construccion:lista'
 CFG_LISTA = ListaSitios(titulo='Construcción', app='reg_construccion', ruta_activar='reg_construccion:activar',
-                        texto_activar='Activar registro', avance=True)
+                        texto_activar='Activar reporte', avance=True)
 
 
 def _acceso(*caps):
@@ -88,7 +90,10 @@ def lista(request):
 def activar(request):
     empresa, user = request.empresa, request.user
     puede_elegir = tiene_capacidad(user, 'reg.cambiar_responsable', empresa)
-    form = ActivarConstruccionForm(request.POST or None, empresa=empresa, usuario=user, puede_elegir_responsable=puede_elegir)
+    inicial = {k: request.GET[k] for k in ('proyecto', 'servicio') if request.GET.get(k, '').isdigit()}
+    form = ActivarConstruccionForm(request.POST or None, initial=inicial, empresa=empresa, usuario=user,
+                                   puede_elegir_responsable=puede_elegir,
+                                   puede_gestionar_servicios=tiene_capacidad(user, 'proyectos.manage', empresa))
     if request.method == 'POST' and form.is_valid():
         d = form.cleaned_data
         responsable = d.get('user') or user
@@ -102,18 +107,22 @@ def activar(request):
             messages.error(request, MENSAJE_POSTERIOR_CONCLUIDA)
             return render(request, 'reg_construccion/activar.html', {'form': form})
         try:
-            if previo:   # borrada antes: se reactiva conservando lo cargado
-                previo.is_deleted, previo.is_active, previo.user = False, True, responsable
-                previo.contratista = d.get('contratista') or previo.contratista
-                previo.save()
-                r = previo
-            else:
-                r = RegConstruccion.objects.create(user=responsable, contratista=d.get('contratista'),
-                                                   nombre_obra=d['proyecto'].nombre, **clave)
+            with transaction.atomic():
+                servicio = servicio_para(d['proyecto'], d.get('servicio'))
+                contratista = d.get('contratista') or servicio.contratista
+                if previo:   # borrada antes: se reactiva conservando lo cargado
+                    previo.is_deleted, previo.is_active, previo.user = False, True, responsable
+                    previo.contratista = contratista or previo.contratista
+                    previo.servicio = servicio
+                    previo.save()
+                    r = previo
+                else:
+                    r = RegConstruccion.objects.create(user=responsable, contratista=contratista, servicio=servicio,
+                                                       nombre_obra=d['proyecto'].nombre, **clave)
         except ValidationError as exc:
             form.add_error(None, exc.messages[0])
             return render(request, 'reg_construccion/activar.html', {'form': form})
-        messages.success(request, f'Registro activado para {r.proyecto.nombre} · {r.fecha:%d/%m/%Y}.')
+        messages.success(request, f'Reporte activado para {r.proyecto.nombre} · {r.fecha:%d/%m/%Y}.')
         return redirect('reg_construccion:detalle', pk=r.pk)
     return render(request, 'reg_construccion/activar.html', {'form': form})
 

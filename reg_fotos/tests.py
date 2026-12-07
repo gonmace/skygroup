@@ -65,7 +65,7 @@ class FotosBase(BaseRegistros):
         self.r = RegTxtss.objects.create(empresa=self.a, proyecto=self.p1, user=self.ito1)
 
     def url(self, accion='', clave='txtss', registro=None, etapa='general'):
-        return f'/tekon/registros/{clave}/{(registro or self.r).pk}/fotos/{etapa}/{accion + "/" if accion else ""}'
+        return f'/tekon/reportes/{clave}/{(registro or self.r).pk}/fotos/{etapa}/{accion + "/" if accion else ""}'
 
     def subir(self, user, *archivos, ajax=False, **kw):
         self.client.force_login(user)
@@ -160,9 +160,9 @@ class SubidaTests(FotosBase):
 
     def test_otra_empresa_y_tipo_desconocido(self):
         self.client.force_login(self.pmo_b)
-        self.assertEqual(self.client.post(f'/otra/registros/txtss/{self.r.pk}/fotos/general/subir/', {}).status_code, 404)
+        self.assertEqual(self.client.post(f'/otra/reportes/txtss/{self.r.pk}/fotos/general/subir/', {}).status_code, 404)
         self.client.force_login(self.pmo)
-        self.assertEqual(self.client.get('/tekon/registros/inventado/1/fotos/general/').status_code, 404)
+        self.assertEqual(self.client.get('/tekon/reportes/inventado/1/fotos/general/').status_code, 404)
 
     def test_funciona_con_construccion(self):
         v = RegConstruccion.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito1, fecha=date(2026, 3, 1))
@@ -285,7 +285,7 @@ class ServirTests(FotosBase):
 
     def get(self, user, ruta, empresa='tekon'):
         self.client.force_login(user)
-        return self.client.get(f'/{empresa}/registros/fotos/{self.f.pk}/{ruta}/')
+        return self.client.get(f'/{empresa}/reportes/fotos/{self.f.pk}/{ruta}/')
 
     def test_sirve_imagen_y_miniatura_con_cabeceras_seguras(self):
         r = self.get(self.ito1, 'imagen')
@@ -313,7 +313,7 @@ class ServirTests(FotosBase):
     def test_etag_permite_304(self):
         etag = self.get(self.ito1, 'miniatura')['ETag']
         self.client.force_login(self.ito1)
-        r = self.client.get(f'/tekon/registros/fotos/{self.f.pk}/miniatura/', HTTP_IF_NONE_MATCH=etag)
+        r = self.client.get(f'/tekon/reportes/fotos/{self.f.pk}/miniatura/', HTTP_IF_NONE_MATCH=etag)
         self.assertEqual(r.status_code, 304)
 
     def test_la_ruta_generica_de_privados_no_sirve_fotos_de_registros(self):
@@ -328,7 +328,7 @@ class ServirTests(FotosBase):
 
     def test_anonimo_va_al_login(self):
         self.client.logout()
-        self.assertEqual(self.client.get(f'/tekon/registros/fotos/{self.f.pk}/imagen/').status_code, 302)
+        self.assertEqual(self.client.get(f'/tekon/reportes/fotos/{self.f.pk}/imagen/').status_code, 302)
 
 
 class EstadoYDetalleTests(FotosBase):
@@ -349,7 +349,7 @@ class EstadoYDetalleTests(FotosBase):
 
     def test_el_detalle_muestra_las_fotos_y_el_enlace(self):
         self.subir(self.ito1, con_metadatos())
-        r = self.client.get(f'/tekon/registros/txtss/{self.r.pk}/')
+        r = self.client.get(f'/tekon/reportes/txtss/{self.r.pk}/')
         self.assertEqual(r.context['fotos_total'], 1)
         self.assertEqual(r.context['fotos_etapas'], [{'etapa': 'general', 'nombre': 'General', 'n': 1}])
         self.assertContains(r, '/fotos/general/')   # enlace a la galería de cada etapa que tiene fotos
@@ -357,5 +357,5 @@ class EstadoYDetalleTests(FotosBase):
 
     def test_la_lista_refleja_el_color(self):
         self.subir(self.ito1, con_metadatos())
-        pagina = self.client.get('/tekon/registros/txtss/').context['pagina']
+        pagina = self.client.get('/tekon/reportes/txtss/').context['pagina']
         self.assertEqual([r.color for r in pagina], ['amarillo'])

@@ -120,7 +120,7 @@ pasar `nivel=` con `_nivel_item(...)`.
   marcado) para cambiar de módulo con un clic; el selector de la cabecera se conserva. Sale de `apps_menu`: un módulo nuevo aparece solo.
 - La entrada **Roles** va siempre alineada al pie de la barra lateral, en todos los módulos (`_roles_al_pie`).
 - El logo de la barra lateral lleva a Inicio; en el móvil el menú se cierra al tocar una entrada.
-- **Menú lateral contraíble** (escritorio): la flecha sobre el borde de la barra (`.sb-toggle`, `data-accion="colapsar-menu"`) deja solo los iconos (4,5 rem) y
+- **Menú lateral contraíble** (escritorio): la flecha dentro de la barra, en la fila del logo (contraída, bajo el icono de inicio; `.sb-toggle`, `data-accion="colapsar-menu"`) deja solo los iconos (4,5 rem) y
   el estado se recuerda en `localStorage` (`menu-colapsado`, clase `sidebar-colapsado` en `<html>`, puesta por `theme-init.js`). Todo texto
   del menú que deba ocultarse al contraer lleva la clase `sb-texto`; cada entrada lleva `title` con su nombre.
 
@@ -177,7 +177,9 @@ insignias, segmentado), 12 px (campos, fichas, iconos), 16 px (tarjetas, tablas)
   Tabla: cabecera propia, títulos en gris pequeño, línea tenue entre filas, acciones en la última columna solo con iconos.
 - **Estado en filas**: franja izquierda de 4 px + fondo al 6 % + línea teñida + **insignia con icono y texto** (nunca solo color).
   Concluido/completo = verde, parcial = ámbar, vacío/sin precio = rojo, sin estado = neutro. Variante sobria (listas largas): solo franja.
-- **Insignias y píldoras**: pastel + contorno fino + texto en negrita; `.dato-resumen` para cifras con punto de estado. Los cargos conservan
+- **Insignias y píldoras**: **nunca en dos líneas** (`.badge` lleva `white-space: nowrap` y no se encoge: al achicar el ancho el
+  grupo de insignias baja con `flex flex-wrap gap-1` en vez de partir el texto; si una sola es larguísima, `max-w-* truncate` con `title`).
+  Pastel + contorno fino + texto en negrita; `.dato-resumen` para cifras con punto de estado. Los cargos conservan
   `badge-rol-*`.
 - **Miniaturas**: recorte centrado (`object-fit: cover`), carga diferida y `alt` siempre; 12 px de radio y contorno del módulo. Tres formatos:
   cuadrada 88 px (adjuntos), tarjeta de galería 4:3 (Reportes → Imágenes) y chat (≤ 220 px). Estados: normal, hover (zoom 5 % + ojo),
@@ -321,6 +323,21 @@ reporte, **Avance por servicio** (solo con dos o más servicios), Avance (4 KPI 
   (`reg-ejecutivo.js`). Se descarga siempre lo guardado.
 - Cifras, fotos y curva **no se editan aquí**: se corrigen en Gabinete. El PowerPoint no se pudo revisar visualmente en el servidor (sin LibreOffice):
   verificar abriéndolo en PowerPoint.
+
+## Resumen de Reportes (`reg_base/resumen.py`, `reg_base/inicio.html`)
+Es el **dashboard de toda la cartera** (habrá muchos proyectos): gestión por excepción, no el detalle de un proyecto (la curva S y el resto
+viven en su reporte). Primero lo **transversal**: **Requieren atención** (`requieren_atencion`, de lo más grave a lo menos: crítico, plazo vencido,
+hitos atrasados, observaciones vencidas, con atraso, sin reporte de la semana, línea base por aprobar), **Para ti** (lo propio: borradores,
+línea base que prepara, Reporte ejecutivo) y la **tabla** con una fila por servicio (Campo y Gabinete juntos, encabezado agrupado, franja del
+estado, **filtros** por texto/fase/estado/situación/«solo los que requieren atención» y agrupación por proyecto cuando tiene varios servicios;
+los filtros solo cambian la tabla), más «Reportes por tipo». Después **dos partes con el mismo formato y un `h2` propio**, separadas por una línea:
+**Supervisión Gabinete** (cifras, `cartera`: reparto de situaciones y, por proyecto, SPI y avance programado contra real, los peores primero,
+hasta 10, con la agregación del Reporte ejecutivo; `lo_que_viene`: hitos a 30 días y atrasados, plazos a 60 días; y el panel
+`reg_gabinete_base/_panel.html`: reportes por semana, últimos reportes, cambios y reclamos abiertos) y **Supervisión Campo**
+(`reg_construccion_base/_panel.html`: cifras con reparto por severidad, mapa, visitas por semana, últimas visitas, críticas abiertas).
+**El mapa solo lo ve quien coordina** (`alcance.es_coordinador`; sin mapa en Gabinete). Cada quien ve solo sus servicios (equipo) salvo el
+alcance total. Los gráficos son **SVG con los números ya formateados en Python** (`resumen._x`; barras por semana en
+`reg_base/_barras_semanales.html`): la página no admite `style=""` (CSP `style-src 'self'`) y una coma decimal rompería el atributo.
 
 ## Observaciones de Supervisión Campo
 En la interfaz, el PDF y los mensajes se llaman **observaciones** (código `OBS-001`; estados Abierta · En proceso ·
@@ -517,3 +534,12 @@ el APU solo se enlaza al proyecto por FK (`ItemModelo.proyecto`).
   acepta se guardan con `PrecioInsumo.estimado=True` y se muestran con la insignia «Estimado» hasta que los corrija.
 - **Tokens y costo** (solo superusuario): `LlamadaIA` guarda la ejecución de n8n; el uso se lee de la API de n8n DE LA EMPRESA
   de cada llamada (empresa → Credenciales; el `.env` es el respaldo) y el costo sale de `TarifaModeloIA` (botón «Verificar tarifas»).
+
+## Proyecto de ejemplo «Nave 3» (`reg_base/ejemplo_nave3.py`)
+Proyecto completo de Reportes para demostrar el módulo (SCZ.ED.2801, dos servicios, línea base con una actualización, 14 visitas de
+Campo con observaciones y fotos, 7 reportes de Gabinete, 2 ejecutivos). `manage.py cargar_ejemplo_nave3 <empresa>` lo crea y
+`borrar_ejemplo_nave3 <empresa>` elimina todo lo suyo, fotos incluidas (ambos con `--dry-run`). Los datos son
+`reg_base/datos_ejemplo/nave3/` (JSON + imágenes recomprimidas a 800 px y calidad 40); `exportar_ejemplo_nave3` los regenera desde un proyecto
+existente. Al cargar se crean filas nuevas y se reescriben los ids que viajan dentro de los JSON; las personas se buscan por correo
+(las que no existen se reemplazan por `--usuario` o el primer superusuario). Si se agrega un dato con ids dentro de un JSON, hay que
+sumarlo a `_Cargador.remapear`.

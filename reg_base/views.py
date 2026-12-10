@@ -12,8 +12,8 @@ from cuentas.capacidades import tiene_capacidad
 from empresas.acceso import acceso_modulo
 from proyectos.estados import criterio_obra, estados_de
 
-from . import tipos
-from .alcance import registros_visibles
+from . import resumen as datos_resumen, tipos
+from .alcance import es_coordinador, registros_visibles
 
 
 @acceso_modulo('reg')
@@ -73,21 +73,28 @@ def inicio(request):
     if 'construccion-base' in activos:
         t = activos['construccion-base']
         tarjetas.append(resumen(t.modelo, t.capacidad_ver, 'reg_construccion_base:lista', t.nombre))
+    if 'gabinete-base' in activos:
+        t = activos['gabinete-base']
+        tarjetas.append(resumen(t.modelo, t.capacidad_ver, 'reg_gabinete_base:lista', t.nombre))
 
     # Panel propio de cada tipo activo que lo defina (el mapa de proyectos solo se pinta una vez por página).
     paneles, acciones, hay_mapa = [], [], False
+    coordina = es_coordinador(user, empresa)
     for t in activos.values():
         if not t.panel or not tiene_capacidad(user, t.capacidad_ver, empresa):
             continue
         ctx = t.panel(user, empresa)
         if not ctx:
             continue
+        if ctx.get('puntos') and not coordina:     # el mapa de proyectos es solo de quien coordina
+            ctx['puntos'] = []
         if ctx.get('puntos'):
             if hay_mapa:
                 ctx['puntos'] = []
             hay_mapa = True
         acciones += ctx.get('acciones', [])
-        paneles.append({'tipo': t, 'html': mark_safe(render_to_string(t.plantilla_panel, ctx, request=request))})
+        if t.plantilla_panel:     # Gabinete no tiene panel propio: sus cifras están en la tabla por servicio
+            paneles.append({'tipo': t, 'html': mark_safe(render_to_string(t.plantilla_panel, ctx, request=request))})
     # Con 3 o más paneles el Resumen se divide: tarjetas cortas en «General» y un panel por pestaña (`?panel=<clave>`).
     pestanas = []
     if len(paneles) >= 3:
@@ -99,7 +106,33 @@ def inicio(request):
         paneles = [p for p in paneles if p['tipo'].clave == elegido]
         if paneles:
             tarjetas = []
+    # La parte de Gabinete va antes que la de Campo y con su propio encabezado en la plantilla.
+    panel_gabinete = next((p for p in paneles if p['tipo'].clave == 'gabinete-base'), None)
+    paneles = [p for p in paneles if p is not panel_gabinete]
+    # Vista por servicio (Campo y Gabinete juntos) y «Para ti». Se ve en «General»; las pestañas de panel muestran solo su panel.
+    ve_campo = 'construccion-base' in activos and tiene_capacidad(user, activos['construccion-base'].capacidad_ver, empresa)
+    ve_gabinete = 'gabinete-base' in activos and tiene_capacidad(user, activos['gabinete-base'].capacidad_ver, empresa)
+    en_general = not (pestanas and paneles)
+    tabla = datos_resumen.filas(user, empresa, ve_campo, ve_gabinete) if en_general and (ve_campo or ve_gabinete) else []
+    avisos = datos_resumen.para_ti(user, empresa, tabla, ve_campo, ve_gabinete,
+                                   tiene_capacidad(user, 'reg.ejecutivo.generar', empresa)) if tabla else []
+    cartera = atencion = proximo = None
+    if tabla and ve_gabinete:
+        hoy = timezone.localdate()
+        cartera = datos_resumen.cartera(tabla)
+        atencion = datos_resumen.requieren_atencion(tabla, hoy, tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa))
+        proximo = datos_resumen.lo_que_viene(tabla, hoy)
+    filtros = datos_resumen.filtros_de(request.GET)
+    visibles = datos_resumen.filtrar(tabla, filtros, atencion['servicios'] if atencion else set()) if tabla else []
+    fases_op, estados_op = datos_resumen.opciones_filtro(empresa, tabla) if tabla else ([], [])
     return render(request, 'reg_base/inicio.html', {
+        'cartera': cartera, 'atencion': atencion, 'proximo': proximo, 'panel_gabinete': panel_gabinete,
+        'filtros': filtros, 'hay_filtro': any(filtros.values()), 'grupos': datos_resumen.agrupar(visibles),
+        'n_visibles': len(visibles), 'fases_op': fases_op, 'estados_op': estados_op,
+        'situaciones_op': datos_resumen.SITUACIONES,
+        'ncols': 2 + (1 if ve_campo else 0) + (6 if ve_gabinete else 0),
+        'tabla': tabla, 'totales': datos_resumen.totales(tabla) if tabla else None, 'avisos': avisos,
+        've_campo': ve_campo, 've_gabinete': ve_gabinete, 'en_general': en_general,
         'pestanas': pestanas, 'tarjetas': [t for t in tarjetas if t],
         'paneles': paneles, 'acciones': acciones, 'hay_mapa': hay_mapa,
         'puede_configurar': tiene_capacidad(user, 'reg.config.manage', empresa),

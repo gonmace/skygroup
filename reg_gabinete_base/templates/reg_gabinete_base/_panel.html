@@ -1,21 +1,31 @@
+{# Panel de Supervisión Gabinete del Resumen de Reportes (sin mapa). El encabezado de la parte lo pone `reg_base/inicio.html`. #}
 {% load gabinete %}
-<section class="space-y-3">
-  <h2 class="text-lg font-semibold">Supervisión Gabinete</h2>
-  <div class="grid gap-3 sm:grid-cols-3">
-    <div class="dato-tile"><p class="text-xs text-base-content/60">Proyectos habilitados</p><p class="text-2xl font-semibold tabular-nums">{{ habilitados_gb }}</p></div>
-    <div class="dato-tile"><p class="text-xs text-base-content/60">Con atraso (último reporte)</p><p class="text-2xl font-semibold tabular-nums">{{ con_atraso_gb }}</p></div>
-    <div class="dato-tile"><p class="text-xs text-base-content/60">Sin reporte de esta semana</p><p class="text-2xl font-semibold tabular-nums">{{ pendientes_gb }}</p></div>
-  </div>
-  {% if filas_gb %}<div class="table-card"><table class="table table-sm">
-    <thead><tr><th>{{ termino_proyecto|default:"Proyecto" }}</th><th>Último reporte</th><th class="text-right">Programado</th><th class="text-right">Real</th><th class="text-right">SPI</th><th>Estado</th><th><span class="sr-only">Abrir</span></th></tr></thead>
-    <tbody>{% for f in filas_gb %}
-      <tr><td>{{ f.proyecto.nombre }}{% if f.servicio %}<span class="block text-xs text-base-content/60">{{ f.servicio.nombre }}</span>{% endif %}</td>
-        <td class="whitespace-nowrap">{% if f.informe %}Reporte {{ f.informe.numero }} · {{ f.informe.fecha|date:"d/m/Y" }}{% else %}—{% endif %}{% if f.pendiente %} <span class="badge badge-warning badge-soft badge-xs gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Pendiente</span>{% endif %}</td>
-        <td class="text-right tabular-nums">{% if f.med %}{{ f.med.ind.pct_programado|floatformat:1 }} %{% else %}—{% endif %}</td>
-        <td class="text-right tabular-nums">{% if f.med %}{{ f.med.ind.pct_real|floatformat:1 }} %{% else %}—{% endif %}</td>
-        <td class="text-right tabular-nums">{% if f.med %}{{ f.med.ind.spi|floatformat:2|default:"—" }}{% else %}—{% endif %}</td>
-        <td>{% if f.estado %}<span class="badge badge-soft badge-sm gap-1 {% if f.estado.0 == 'ok' %}badge-success{% elif f.estado.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% if f.estado.0 == 'ok' %}{% include "components/icon.html" with name="check" cls="size-3" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3" %}{% endif %} {{ f.estado.1 }}</span>{% else %}—{% endif %}</td>
-        <td class="text-right">{% if f.url %}<a href="{{ f.url }}" class="btn-icono icono-ver" title="Abrir" aria-label="Abrir el último reporte de {{ f.proyecto.nombre }}">{% include "components/icon.html" with name="eye" cls="size-4" %}</a>{% endif %}</td></tr>
-    {% endfor %}</tbody>
-  </table></div>{% endif %}
-</section>
+<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Reportes emitidos esta semana</p><p class="text-2xl font-semibold tabular-nums">{{ kpis_gb.semana }}</p><p class="text-xs text-base-content/60">{{ kpis_gb.emitidos }} en total</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Borradores</p><p class="text-2xl font-semibold tabular-nums">{{ kpis_gb.borradores }}</p><p class="text-xs text-base-content/60">sin emitir</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Cambios y reclamos abiertos</p><p class="text-2xl font-semibold tabular-nums{% if kpis_gb.cambios %} text-warning{% endif %}">{{ kpis_gb.cambios }}</p><p class="text-xs text-base-content/60">identificados, sin resolver</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Plazo en juego</p><p class="text-2xl font-semibold tabular-nums">{% if kpis_gb.dias_cambios > 0 %}+{% endif %}{{ kpis_gb.dias_cambios }}<span class="text-sm font-normal text-base-content/60"> d</span></p><p class="text-xs text-base-content/60">suma de los cambios abiertos</p></div>
+</div>
+
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+  <section class="superficie p-4">{% include "reg_base/_barras_semanales.html" with datos=barras_gb titulo="Reportes por semana" %}</section>
+  <section class="superficie p-4">
+    <h3 class="mb-2 text-sm font-semibold">Últimos reportes</h3>
+    {% for r in ultimos_gb %}
+    <a href="{{ r.url }}" class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-content/10 px-1 py-2 first:border-0 hover:bg-base-200/60">
+      <span class="min-w-0 flex-1"><span class="block truncate text-sm font-medium">{{ r.donde }}</span><span class="block truncate text-xs text-base-content/60">Reporte {{ r.numero }} · {{ r.fecha|date:"d/m/Y" }}{% if r.spi is not None %} · SPI {{ r.spi|floatformat:2 }}{% endif %}</span></span>
+      {% if not r.emitido %}<span class="badge badge-soft badge-info badge-sm shrink-0">Borrador</span>
+      {% elif r.estado %}<span class="badge badge-soft badge-sm shrink-0 gap-1 {% if r.estado.0 == 'ok' %}badge-success{% elif r.estado.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{{ r.estado.1 }}</span>{% endif %}
+    </a>
+    {% empty %}<p class="py-4 text-sm text-base-content/50">Aún no hay reportes.</p>{% endfor %}
+  </section>
+  <section class="superficie p-4">
+    <h3 class="mb-2 text-sm font-semibold">Cambios y reclamos abiertos</h3>
+    {% for c in cambios_gb %}
+    <a href="{{ c.url }}" class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-content/10 px-1 py-2 first:border-0 hover:bg-base-200/60">
+      <span class="min-w-0 flex-1"><span class="block truncate text-sm font-medium"><span class="tabular-nums">{{ c.codigo }}</span> · {{ c.donde }}</span><span class="block truncate text-xs text-base-content/60">{{ c.texto }}</span></span>
+      <span class="text-right"><span class="block whitespace-nowrap text-xs tabular-nums text-base-content/60">{{ c.fecha|date:"d/m/Y" }}</span>{% if c.dias %}<span class="badge badge-soft badge-ghost badge-xs">{% if c.dias > 0 %}+{% endif %}{{ c.dias }} d</span>{% endif %}</span>
+    </a>
+    {% empty %}<p class="py-4 text-sm text-base-content/50">No hay cambios ni reclamos abiertos.</p>{% endfor %}
+  </section>
+</div>

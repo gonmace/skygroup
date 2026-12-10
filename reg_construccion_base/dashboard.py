@@ -8,7 +8,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from cuentas.capacidades import membresia_activa, tiene_capacidad
+from proyectos.eleccion_servicio import con_varios_servicios
 from proyectos.models import Proyecto, ProyectoUbicacion
+from reg_base import resumen
 from reg_base.alcance import registros_visibles
 
 from .models import Hallazgo, RegConstruccionBase
@@ -65,13 +67,15 @@ def _calcular(user, empresa):
     }
 
 
-def _ultimas(user, empresa, limite=8):
-    qs = (_visitas(user, empresa).select_related('proyecto', 'user')
+def _ultimas(user, empresa, limite=6):
+    varios = con_varios_servicios(empresa)
+    qs = (_visitas(user, empresa).select_related('proyecto', 'user', 'servicio')
           .annotate(n_abiertos=Count('hallazgos', filter=Q(hallazgos__is_deleted=False) & ~Q(hallazgos__estado='cerrado'),
                                      distinct=True))
           .order_by('-fecha', '-id')[:limite])
     return [{'url': reverse('reg_construccion_base:detalle', args=[v.pk]), 'proyecto': v.proyecto.nombre if v.proyecto else '—',
-             'codigo': v.proyecto.codigo if v.proyecto else '', 'numero': v.numero, 'fecha': v.fecha,
+             'codigo': v.proyecto.codigo if v.proyecto else '',
+             'servicio': v.servicio.nombre if v.servicio_id and v.proyecto_id in varios else '', 'numero': v.numero, 'fecha': v.fecha,
              'usuario': v.responsable_nombre, 'emitida': v.concluido, 'abiertos': v.n_abiertos} for v in qs]
 
 
@@ -124,13 +128,25 @@ def _puntos(user, empresa):
 def contexto_inicio(user, empresa):
     """Contexto del panel de «Supervisión Campo» en el Resumen de Reportes (ver `reg_base.views.inicio`)."""
     ctx = dict(_cached('kpis', user, empresa, lambda: _calcular(user, empresa)))
+    hoy = timezone.localdate()
+    desde = hoy - timedelta(days=hoy.weekday()) - timedelta(weeks=resumen.SEMANAS - 1)
+    ctx['barras_cb'] = resumen.barras_semanales(_visitas(user, empresa).filter(fecha__gte=desde).values_list('fecha', flat=True), hoy)
+    k = ctx['kpis']
+    total = (k['criticos'] + k['mayores'] + k['menores']) or 1
+    x, tramos = 0.0, []
+    for clave, texto, n in (('criticas', 'críticas', k['criticos']), ('mayores', 'mayores', k['mayores']), ('menores', 'menores', k['menores'])):
+        if n:
+            ancho = n / total * 100
+            tramos.append({'clave': clave, 'texto': texto, 'n': n, 'x': resumen._x(x), 'ancho': resumen._x(ancho)})
+            x += ancho
+    ctx['sev_tramos'] = tramos
     ctx['ultimas'] = _ultimas(user, empresa)
     ctx['criticos'] = _criticos(user, empresa)
     ctx['puntos_cb'] = _cached('mapa', user, empresa, lambda: _puntos(user, empresa))
     ctx['puntos'] = ctx['puntos_cb']
-    acciones = [{'url': reverse('reg_construccion_base:lista'), 'texto': 'Ver visitas', 'icono': 'building', 'primaria': True},
+    acciones = [{'url': reverse('reg_construccion_base:lista'), 'texto': 'Reportes de Campo', 'icono': 'building', 'primaria': True},
                 {'url': reverse('reg_construccion_base:hallazgos'), 'texto': 'Observaciones', 'icono': 'eye'}]
     if tiene_capacidad(user, 'reg.activar', empresa):
-        acciones.append({'url': reverse('reg_construccion_base:nueva'), 'texto': 'Nuevo reporte', 'icono': 'plus'})
+        acciones.append({'url': reverse('reg_construccion_base:nueva'), 'texto': 'Nuevo reporte de Campo', 'icono': 'plus'})
     ctx['acciones'] = acciones
     return ctx

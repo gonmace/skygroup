@@ -11,6 +11,18 @@ from cuentas.participacion import ids_con_rol, ids_excluidos
 from cuentas.roles import RolBase
 
 
+def es_coordinador(user, empresa):
+    """Coordinador en Reportes: quien tiene el Rol Coordinador en el módulo, y también el superusuario y los administradores
+    de la empresa (que lo ven todo). Para lo que se reserva a quien coordina (p. ej. el mapa del Resumen)."""
+    if user.is_superuser:
+        return True
+    m = membresia_activa(user, empresa)
+    if m is None:
+        return False
+    from cuentas.roles import rol_en
+    return bool(m.es_admin_aqui) or str(rol_en(m, 'reg')) == str(RolBase.COORDINADOR)
+
+
 def registros_visibles(user, empresa, qs):
     """Además del alcance por Rol, quien está en el equipo de un servicio (supervisor o especialista, Reportes →
     Proyectos) ve todos los reportes de ese servicio (solo en los tipos que tienen `servicio`: Campo y Gabinete)."""

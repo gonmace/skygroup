@@ -304,6 +304,9 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 /* Colores fijos de los estados de proyecto/obra. Ingeniería (violeta) y Construcción (azul) no usan los del tema:
    el tema no trae violeta y `primary` lo reemplaza cada empresa por su color de marca. El estilo tintado de .badge
    calcula fondo y texto desde --badge-color. */
+/* Una insignia nunca parte su texto en dos líneas al achicar el ancho: tiene altura fija y se desbordaría. Va en una línea
+   y, si no cabe, el contenedor la baja entera (`flex-wrap`) o la recorta con puntos suspensivos (`max-w-*` + `truncate`). */
+@layer components { .badge { white-space: nowrap; flex-shrink: 0; } }   /* en la capa de componentes: una utilidad (p. ej. `whitespace-normal`) aún puede decidir otra cosa */
 .badge-violeta { --badge-color: #7c3aed; }
 .badge-azul { --badge-color: #2563eb; }
 [data-theme="dark"] .badge-violeta { --badge-color: #a78bfa; }
@@ -1073,10 +1076,10 @@ fieldset:disabled .gb-foto:not(:has(input:checked)) { display: none; }
   .sidebar-colapsado #sidebar .sb-seccion { font-size: 0; line-height: 0; padding-inline: 0; padding-top: .5rem; }
 }
 
-/* Flecha para contraer o expandir el menú: sobre el borde derecho de la barra (solo escritorio). */
+/* Flecha para contraer o expandir el menú: dentro de la barra, en la fila del logo (solo escritorio). Contraída, baja bajo el icono de inicio. */
 .sb-toggle { display: none; }
 @media (min-width: 48rem) {
-  .sb-toggle { position: absolute; z-index: 10; top: 1.125rem; right: -1rem; display: grid; place-items: center; width: 2rem; height: 2rem;
+  .sb-toggle { position: absolute; z-index: 10; top: 1rem; right: .625rem; display: grid; place-items: center; width: 2rem; height: 2rem;
     border-radius: 9999px; border: 1px solid color-mix(in oklab, var(--color-base-content) 18%, transparent); background: var(--color-base-100);
     color: color-mix(in oklab, var(--color-base-content) 65%, transparent); box-shadow: 0 1px 3px rgb(0 0 0 / .12); cursor: pointer;
     transition: color .15s, background-color .15s, border-color .15s; }
@@ -1084,4 +1087,6 @@ fieldset:disabled .gb-foto:not(:has(input:checked)) { display: none; }
   .sb-toggle:focus-visible { outline: 2px solid var(--mod-ink, var(--color-primary)); outline-offset: 2px; }
   .sb-toggle svg { transition: transform .2s ease; }
   .sidebar-colapsado .sb-toggle svg { transform: rotate(180deg); }
+  .sidebar-colapsado #sidebar .sb-logo { height: 6rem; align-items: flex-start; padding-top: 1rem; }
+  .sidebar-colapsado .sb-toggle { top: 3.75rem; right: auto; left: calc(50% - 1rem); }
 }

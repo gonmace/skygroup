@@ -1,0 +1,9 @@
+{# Barras por semana (SVG sin estilos en línea). Pasar `datos` (de `resumen.barras_semanales`) y `titulo`. #}
+<div class="space-y-2">
+  <div class="flex items-baseline justify-between gap-2"><h3 class="text-sm font-semibold">{{ titulo }}</h3><span class="text-xs text-base-content/60"><span class="font-semibold tabular-nums text-base-content">{{ datos.total }}</span> en {{ datos.semanas }} semanas</span></div>
+  <svg viewBox="0 0 100 32" preserveAspectRatio="none" class="h-24 w-full" role="img" aria-label="{{ titulo }}: {% for b in datos.barras %}{{ b.etiqueta }}, {{ b.n }}{% if not forloop.last %}; {% endif %}{% endfor %}">
+    <rect x="0" y="30" width="100" height="0.4" class="fill-base-content/20"/>
+    {% for b in datos.barras %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="0.8" class="{% if b.n %}fill-primary{% else %}fill-base-content/15{% endif %}"><title>{{ b.etiqueta }}: {{ b.n }}</title></rect>{% endfor %}
+  </svg>
+  <div class="flex justify-between text-[0.7rem] text-base-content/60"><span>{{ datos.desde|date:"d/m" }}</span><span>esta semana</span></div>
+</div>

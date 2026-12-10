@@ -9,7 +9,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 import secrets
 
@@ -98,8 +98,12 @@ def impersonar(request, pk):
 
 
 @login_required
-@require_POST
+@require_http_methods(['GET', 'POST'])
 def impersonar_detener(request):
+    """Dejar de imitar: solo el POST del aviso amarillo cambia algo. Un GET (p. ej. el `next` de un inicio de sesión que se
+    venció justo al pulsar el botón) no cambia nada y lleva al inicio, en vez de mostrar un 405."""
+    if request.method == 'GET':
+        return redirect('/')
     real = request.impersonador
     if real is None:
         raise Http404

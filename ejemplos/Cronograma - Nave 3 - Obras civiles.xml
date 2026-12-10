@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+ <Name>Cronograma Nave 3 - Obras civiles</Name><Title>SCZ.ED.2801 Ampliación de planta de envasado – Nave 3 · Obras civiles</Title>
+ <StartDate>2026-11-02T08:00:00</StartDate><FinishDate>2027-03-31T17:00:00</FinishDate><CalendarUID>1</CalendarUID>
+ <Tasks>
+  <Task><UID>1</UID><ID>1</ID><Name>Obras preliminares</Name><WBS>1</WBS><OutlineNumber>1</OutlineNumber>
+   <OutlineLevel>1</OutlineLevel><Summary>1</Summary><Manual>0</Manual>
+   <Start>2026-11-02T08:00:00</Start><Finish>2026-11-21T17:00:00</Finish><Duration>PT160H0M0S</Duration></Task>
+  <Task><UID>2</UID><ID>2</ID><Name>Instalación de faenas</Name><WBS>1.1</WBS><OutlineNumber>1.1</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-11-02T08:00:00</Start><Finish>2026-11-13T17:00:00</Finish><Duration>PT96H0M0S</Duration></Task>
+  <Task><UID>3</UID><ID>3</ID><Name>Replanteo y trazado</Name><WBS>1.2</WBS><OutlineNumber>1.2</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-11-06T08:00:00</Start><Finish>2026-11-17T17:00:00</Finish><Duration>PT96H0M0S</Duration></Task>
+  <Task><UID>4</UID><ID>4</ID><Name>Limpieza y desbroce de terreno</Name><WBS>1.3</WBS><OutlineNumber>1.3</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-11-10T08:00:00</Start><Finish>2026-11-21T17:00:00</Finish><Duration>PT96H0M0S</Duration></Task>
+  <Task><UID>5</UID><ID>5</ID><Name>Movimiento de tierras</Name><WBS>2</WBS><OutlineNumber>2</OutlineNumber>
+   <OutlineLevel>1</OutlineLevel><Summary>1</Summary><Manual>0</Manual>
+   <Start>2026-11-09T08:00:00</Start><Finish>2026-12-12T17:00:00</Finish><Duration>PT272H0M0S</Duration></Task>
+  <Task><UID>6</UID><ID>6</ID><Name>Excavación para fundaciones</Name><WBS>2.1</WBS><OutlineNumber>2.1</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-11-09T08:00:00</Start><Finish>2026-11-28T17:00:00</Finish><Duration>PT160H0M0S</Duration></Task>
+  <Task><UID>7</UID><ID>7</ID><Name>Relleno y compactado con material seleccionado</Name><WBS>2.2</WBS><OutlineNumber>2.2</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-11-16T08:00:00</Start><Finish>2026-12-05T17:00:00</Finish><Duration>PT160H0M0S</Duration></Task>
+  <Task><UID>8</UID><ID>8</ID><Name>Retiro de material excedente</Name><WBS>2.3</WBS><OutlineNumber>2.3</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-11-23T08:00:00</Start><Finish>2026-12-12T17:00:00</Finish><Duration>PT160H0M0S</Duration></Task>
+  <Task><UID>9</UID><ID>9</ID><Name>Fundaciones</Name><WBS>3</WBS><OutlineNumber>3</OutlineNumber>
+   <OutlineLevel>1</OutlineLevel><Summary>1</Summary><Manual>0</Manual>
+   <Start>2026-11-23T08:00:00</Start><Finish>2027-01-16T17:00:00</Finish><Duration>PT440H0M0S</Duration></Task>
+  <Task><UID>10</UID><ID>10</ID><Name>Hormigón pobre e=5 cm</Name><WBS>3.1</WBS><OutlineNumber>3.1</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-11-23T08:00:00</Start><Finish>2026-12-25T17:00:00</Finish><Duration>PT264H0M0S</Duration></Task>
+  <Task><UID>11</UID><ID>11</ID><Name>Zapatas de HºAº fck 21 MPa</Name><WBS>3.2</WBS><OutlineNumber>3.2</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-11-30T08:00:00</Start><Finish>2027-01-01T17:00:00</Finish><Duration>PT264H0M0S</Duration></Task>
+  <Task><UID>12</UID><ID>12</ID><Name>Vigas de fundación de HºAº</Name><WBS>3.3</WBS><OutlineNumber>3.3</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-12-08T08:00:00</Start><Finish>2027-01-09T17:00:00</Finish><Duration>PT264H0M0S</Duration></Task>
+  <Task><UID>13</UID><ID>13</ID><Name>Pedestales y pernos de anclaje para columnas metálicas</Name><WBS>3.4</WBS><OutlineNumber>3.4</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-12-15T08:00:00</Start><Finish>2027-01-16T17:00:00</Finish><Duration>PT264H0M0S</Duration></Task>
+  <Task><UID>14</UID><ID>14</ID><Name>Estructura de hormigón</Name><WBS>4</WBS><OutlineNumber>4</OutlineNumber>
+   <OutlineLevel>1</OutlineLevel><Summary>1</Summary><Manual>0</Manual>
+   <Start>2026-12-07T08:00:00</Start><Finish>2027-02-20T17:00:00</Finish><Duration>PT608H0M0S</Duration></Task>
+  <Task><UID>15</UID><ID>15</ID><Name>Columnas de HºAº</Name><WBS>4.1</WBS><OutlineNumber>4.1</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2026-12-07T08:00:00</Start><Finish>2027-01-21T17:00:00</Finish><Duration>PT368H0M0S</Duration></Task>
+  <Task><UID>16</UID><ID>16</ID><Name>Vigas de encadenado de HºAº</Name><WBS>4.2</WBS><OutlineNumber>4.2</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-01-06T08:00:00</Start><Finish>2027-02-20T17:00:00</Finish><Duration>PT368H0M0S</Duration></Task>
+  <Task><UID>17</UID><ID>17</ID><Name>Pisos</Name><WBS>5</WBS><OutlineNumber>5</OutlineNumber>
+   <OutlineLevel>1</OutlineLevel><Summary>1</Summary><Manual>0</Manual>
+   <Start>2027-01-04T08:00:00</Start><Finish>2027-03-13T17:00:00</Finish><Duration>PT552H0M0S</Duration></Task>
+  <Task><UID>18</UID><ID>18</ID><Name>Sub-base granular compactada e=20 cm</Name><WBS>5.1</WBS><OutlineNumber>5.1</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-01-04T08:00:00</Start><Finish>2027-02-13T17:00:00</Finish><Duration>PT328H0M0S</Duration></Task>
+  <Task><UID>19</UID><ID>19</ID><Name>Losa de piso industrial de HºAº e=15 cm con fibra</Name><WBS>5.2</WBS><OutlineNumber>5.2</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-01-18T08:00:00</Start><Finish>2027-02-27T17:00:00</Finish><Duration>PT328H0M0S</Duration></Task>
+  <Task><UID>20</UID><ID>20</ID><Name>Juntas de dilatación con sellante</Name><WBS>5.3</WBS><OutlineNumber>5.3</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-02-01T08:00:00</Start><Finish>2027-03-13T17:00:00</Finish><Duration>PT328H0M0S</Duration></Task>
+  <Task><UID>21</UID><ID>21</ID><Name>Muros y cerramientos</Name><WBS>6</WBS><OutlineNumber>6</OutlineNumber>
+   <OutlineLevel>1</OutlineLevel><Summary>1</Summary><Manual>0</Manual>
+   <Start>2027-01-18T08:00:00</Start><Finish>2027-03-06T17:00:00</Finish><Duration>PT384H0M0S</Duration></Task>
+  <Task><UID>22</UID><ID>22</ID><Name>Muro de bloque de cemento e=20 cm</Name><WBS>6.1</WBS><OutlineNumber>6.1</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-01-18T08:00:00</Start><Finish>2027-02-15T17:00:00</Finish><Duration>PT232H0M0S</Duration></Task>
+  <Task><UID>23</UID><ID>23</ID><Name>Revoque de cemento exterior</Name><WBS>6.2</WBS><OutlineNumber>6.2</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-01-28T08:00:00</Start><Finish>2027-02-25T17:00:00</Finish><Duration>PT232H0M0S</Duration></Task>
+  <Task><UID>24</UID><ID>24</ID><Name>Pintura látex exterior</Name><WBS>6.3</WBS><OutlineNumber>6.3</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-02-06T08:00:00</Start><Finish>2027-03-06T17:00:00</Finish><Duration>PT232H0M0S</Duration></Task>
+  <Task><UID>25</UID><ID>25</ID><Name>Instalaciones sanitarias y drenaje</Name><WBS>7</WBS><OutlineNumber>7</OutlineNumber>
+   <OutlineLevel>1</OutlineLevel><Summary>1</Summary><Manual>0</Manual>
+   <Start>2027-02-01T08:00:00</Start><Finish>2027-03-13T17:00:00</Finish><Duration>PT328H0M0S</Duration></Task>
+  <Task><UID>26</UID><ID>26</ID><Name>Canaleta de drenaje pluvial con rejilla</Name><WBS>7.1</WBS><OutlineNumber>7.1</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-02-01T08:00:00</Start><Finish>2027-02-25T17:00:00</Finish><Duration>PT200H0M0S</Duration></Task>
+  <Task><UID>27</UID><ID>27</ID><Name>Tubería PVC de desagüe pluvial 6"</Name><WBS>7.2</WBS><OutlineNumber>7.2</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-02-09T08:00:00</Start><Finish>2027-03-05T17:00:00</Finish><Duration>PT200H0M0S</Duration></Task>
+  <Task><UID>28</UID><ID>28</ID><Name>Cámaras de inspección</Name><WBS>7.3</WBS><OutlineNumber>7.3</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-02-17T08:00:00</Start><Finish>2027-03-13T17:00:00</Finish><Duration>PT200H0M0S</Duration></Task>
+  <Task><UID>29</UID><ID>29</ID><Name>Obras exteriores</Name><WBS>8</WBS><OutlineNumber>8</OutlineNumber>
+   <OutlineLevel>1</OutlineLevel><Summary>1</Summary><Manual>0</Manual>
+   <Start>2027-02-15T08:00:00</Start><Finish>2027-03-24T17:00:00</Finish><Duration>PT304H0M0S</Duration></Task>
+  <Task><UID>30</UID><ID>30</ID><Name>Acera perimetral de HºSº e=10 cm</Name><WBS>8.1</WBS><OutlineNumber>8.1</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-02-15T08:00:00</Start><Finish>2027-03-09T17:00:00</Finish><Duration>PT184H0M0S</Duration></Task>
+  <Task><UID>31</UID><ID>31</ID><Name>Pavimento rígido de acceso e=18 cm</Name><WBS>8.2</WBS><OutlineNumber>8.2</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-03-02T08:00:00</Start><Finish>2027-03-24T17:00:00</Finish><Duration>PT184H0M0S</Duration></Task>
+  <Task><UID>32</UID><ID>32</ID><Name>Limpieza y entrega</Name><WBS>9</WBS><OutlineNumber>9</OutlineNumber>
+   <OutlineLevel>1</OutlineLevel><Summary>1</Summary><Manual>0</Manual>
+   <Start>2027-03-22T08:00:00</Start><Finish>2027-03-31T17:00:00</Finish><Duration>PT80H0M0S</Duration></Task>
+  <Task><UID>33</UID><ID>33</ID><Name>Limpieza general y retiro de escombros</Name><WBS>9.1</WBS><OutlineNumber>9.1</OutlineNumber>
+   <OutlineLevel>2</OutlineLevel><Summary>0</Summary><Manual>0</Manual>
+   <Start>2027-03-22T08:00:00</Start><Finish>2027-03-31T17:00:00</Finish><Duration>PT80H0M0S</Duration></Task>
+ </Tasks>
+</Project>

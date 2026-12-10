@@ -1,12 +1,12 @@
 {# Acciones del informe: la franja compartida (reg_base/_acciones.html). #}
 {% if puede_emitir %}{% url 'reg_gabinete_base:emitir' r.pk as u_tg %}{% elif puede_reabrir %}{% url 'reg_gabinete_base:reabrir' r.pk as u_tg %}{% endif %}
-{% if request.user.is_superuser and not r.concluido %}{% url 'reg_gabinete_base:eliminar' r.pk as u_eliminar %}{% endif %}
-{% url 'reg_gabinete_base:pdf' r.pk as u_pdf %}
+{% if puede_eliminar %}{% url 'reg_gabinete_base:eliminar' r.pk as u_eliminar %}{% endif %}
+{% url 'reg_gabinete_base:pdf' r.pk as u_pdf %}{% if user.is_superuser %}{% url 'reg_gabinete_base:vista' r.pk as u_vista %}{% endif %}
 {% if puede_emitir and aviso_faltan %}
-{% include "reg_base/_acciones.html" with tg_url=u_tg tg_on=False tg_titulo=terminos.titulo_accion tg_sub=aviso_faltan tg_incompleto=True tg_ayuda=terminos.ayuda tg_confirmar=confirmar_incompleta tg_confirmar_titulo="Faltan datos" tg_aceptar="Emitir de todas formas" pdf_url=u_pdf eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
+{% include "reg_base/_acciones.html" with tg_url=u_tg tg_on=False tg_titulo=terminos.titulo_accion tg_sub=aviso_faltan tg_incompleto=True tg_ayuda=terminos.ayuda tg_confirmar=confirmar_incompleta tg_confirmar_titulo="Faltan datos" tg_aceptar="Emitir de todas formas" pdf_url=u_pdf vista_url=u_vista eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
 {% elif puede_emitir %}
-{% include "reg_base/_acciones.html" with tg_url=u_tg tg_on=False tg_titulo=terminos.titulo_accion tg_sub="Pasa a solo lectura; se corrige con una revisión" tg_ayuda=terminos.ayuda tg_confirmar=terminos.confirmar_accion pdf_url=u_pdf eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
+{% include "reg_base/_acciones.html" with tg_url=u_tg tg_on=False tg_titulo=terminos.titulo_accion tg_sub="Pasa a solo lectura; se corrige con una revisión" tg_ayuda=terminos.ayuda tg_confirmar=terminos.confirmar_accion pdf_url=u_pdf vista_url=u_vista eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
 {% elif puede_reabrir %}
-{% include "reg_base/_acciones.html" with tg_url=u_tg tg_on=True tg_titulo=terminos.titulo_hecho tg_sub="Apágalo para reabrir" tg_ayuda=terminos.ayuda tg_confirmar=terminos.confirmar_reabrir pdf_url=u_pdf eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
-{% elif r.concluido %}{% include "reg_base/_acciones.html" with tg_texto=terminos.Hecho pdf_url=u_pdf eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
-{% else %}{% include "reg_base/_acciones.html" with pdf_url=u_pdf eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}{% endif %}
+{% include "reg_base/_acciones.html" with tg_url=u_tg tg_on=True tg_titulo=terminos.titulo_hecho tg_sub="Apágalo para reabrir" tg_ayuda=terminos.ayuda tg_confirmar=terminos.confirmar_reabrir pdf_url=u_pdf vista_url=u_vista eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
+{% elif r.concluido %}{% include "reg_base/_acciones.html" with tg_texto=terminos.Hecho pdf_url=u_pdf vista_url=u_vista eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
+{% else %}{% include "reg_base/_acciones.html" with pdf_url=u_pdf vista_url=u_vista eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}{% endif %}

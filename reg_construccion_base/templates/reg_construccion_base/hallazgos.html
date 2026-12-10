@@ -1,14 +1,15 @@
 {% extends "shell.html" %}
 {% load interfaz %}
-{% block page_title %}Hallazgos{% endblock %}
+{% block page_title %}Observaciones{% endblock %}
 {% block content_main %}
-{% migas titulo="Hallazgos" %}
+{% migas titulo="Observaciones" %}
 {% with q="proyecto="|add:proyecto_txt|add:"&severidad="|add:severidad %}
-<div class="segmentado mb-3 sm:hidden" role="group" aria-label="Estado del hallazgo">
+<div class="segmentado mb-3 sm:hidden" role="group" aria-label="Estado de la observación">
   <a href="?{{ q }}{% if vencidos %}&vencidos=1{% endif %}" {% if not estado %}aria-current="true"{% endif %}>Pendientes</a>
-  <a href="?{{ q }}{% if vencidos %}&vencidos=1{% endif %}&estado=abierto" {% if estado == 'abierto' %}aria-current="true"{% endif %}>Abiertos</a>
+  <a href="?{{ q }}{% if vencidos %}&vencidos=1{% endif %}&estado=abierto" {% if estado == 'abierto' %}aria-current="true"{% endif %}>Abiertas</a>
   <a href="?{{ q }}{% if vencidos %}&vencidos=1{% endif %}&estado=en_proceso" {% if estado == 'en_proceso' %}aria-current="true"{% endif %}>En proceso</a>
-  <a href="?{{ q }}{% if vencidos %}&vencidos=1{% endif %}&estado=cerrado" {% if estado == 'cerrado' %}aria-current="true"{% endif %}>Cerrados</a>
+  <a href="?{{ q }}{% if vencidos %}&vencidos=1{% endif %}&estado=cerrado" {% if estado == 'cerrado' %}aria-current="true"{% endif %}>Cerradas</a>
+  <a href="?{{ q }}{% if vencidos %}&vencidos=1{% endif %}&estado=todos" {% if estado == 'todos' %}aria-current="true"{% endif %}>Todas</a>
 </div>
 {% endwith %}
 <form method="get" class="mb-4 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:items-end">
@@ -18,8 +19,9 @@
     {% for p in proyectos %}<option value="{{ p.pk }}" {% if proyecto == p.pk %}selected{% endif %}>{{ p.codigo|default:"" }} {{ p.nombre }}</option>{% endfor %}
   </select>
   <select name="estado" class="select select-bordered select-sm hidden sm:block" aria-label="Estado">
-    <option value="">Pendientes (abiertos y en proceso)</option>
+    <option value="">Pendientes (abiertas y en proceso)</option>
     {% for v, l in estados %}<option value="{{ v }}" {% if estado == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    <option value="todos" {% if estado == 'todos' %}selected{% endif %}>Todas</option>
   </select>
   <select name="severidad" class="select select-bordered select-sm w-full sm:w-auto" aria-label="Severidad">
     <option value="">Toda severidad</option>
@@ -43,7 +45,7 @@
         <td class="whitespace-nowrap text-sm">{{ h.plazo|date:"d/m/Y"|default:"—" }}</td>
         <td class="whitespace-nowrap text-right"><a href="{% url 'reg_construccion_base:hallazgo_detalle' h.pk %}" class="btn-icono icono-ver" title="Ver" aria-label="Ver {{ h.codigo }}">{% include "components/icon.html" with name="eye" cls="size-5" %}</a></td>
       </tr>
-    {% empty %}<tr><td colspan="8" class="py-8 text-center text-base-content/60">No hay hallazgos con esos filtros.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="8" class="py-8 text-center text-base-content/60">{% if not estado and cerrados and not vencidos %}No hay observaciones pendientes: {% if cerrados == 1 %}la registrada está cerrada{% else %}las {{ cerrados }} registradas están cerradas{% endif %}. <a class="link" href="?proyecto={{ proyecto_txt }}&severidad={{ severidad }}&estado=cerrado">Ver cerradas</a>{% else %}No hay observaciones con esos filtros.{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
@@ -63,7 +65,7 @@
       </div>
     </a>
   </li>
-  {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-sm text-base-content/60">No hay hallazgos con esos filtros.</li>{% endfor %}
+  {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-sm text-base-content/60">{% if not estado and cerrados and not vencidos %}No hay observaciones pendientes: {% if cerrados == 1 %}la registrada está cerrada{% else %}las {{ cerrados }} registradas están cerradas{% endif %}. <a class="link" href="?proyecto={{ proyecto_txt }}&severidad={{ severidad }}&estado=cerrado">Ver cerradas</a>{% else %}No hay observaciones con esos filtros.{% endif %}</li>{% endfor %}
 </ul>
 {% include "tar_tickets/parciales/_paginacion.html" %}
 {% endblock %}

@@ -1,0 +1,7 @@
+{# Interruptor de una supervisión (Campo o Gabinete) de un servicio. Usa: p, s, t ('campo'/'gabinete'), nombre, encendido, siguiente. #}
+<form method="post" action="{% url 'reg_base:servicio_supervision' p.pk s.pk t %}" class="inline-flex">{% csrf_token %}
+  {% if siguiente %}<input type="hidden" name="next" value="{{ siguiente }}">{% endif %}
+  <input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" {% if encendido %}checked{% endif %}
+         aria-label="{{ nombre }} de {{ s.nombre }}" title="{% if encendido %}Dejar de ofrecer{% else %}Ofrecer{% endif %} en {{ nombre }}"
+         data-autoenviar="{% if encendido %}¿Dejar de ofrecer «{{ s.nombre }}» en {{ nombre }}? No se borra nada: sus reportes{% if t == 'gabinete' %} y su línea base{% endif %} se conservan, pero no se podrán crear reportes nuevos.{% endif %}">
+</form>

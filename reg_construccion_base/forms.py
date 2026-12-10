@@ -7,6 +7,7 @@ from django.db.models import Q
 from panel.forms import EstiloMixin, _estilizar
 from proyectos import eleccion_servicio
 from proyectos.models import Proyecto
+from reg_base import habilitacion
 from reg_base.alcance import responsables_posibles
 
 from .models import Hallazgo, RegConstruccionBase
@@ -16,33 +17,35 @@ FECHA = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
 
 def _contratistas(campo, empresa):
     campo.queryset = empresa.contratistas.filter(is_deleted=False, activo=True)
-    campo.label_from_instance = lambda c: c.nombre
+    campo.label_from_instance = str   # «Nombre (CÓDIGO)»
     campo.required = False
 
 
 class NuevaVisitaForm(EstiloMixin, forms.Form):
     proyecto = forms.ModelChoiceField(label='Proyecto', queryset=Proyecto.objects.none())
     fecha = forms.DateField(label='Fecha de la visita', initial=date.today, widget=FECHA)
-    contratista = forms.ModelChoiceField(label='Contratista', queryset=None, required=False)
-    user = forms.ModelChoiceField(label='Supervisor', queryset=None, required=False)
+    # Ni el supervisor ni el contratista se eligen aquí: salen del servicio (Reportes → Proyectos): el equipo
+    # (`habilitacion.responsable_para`) y el contratista de su contrato.
 
-    def __init__(self, *args, empresa, usuario, puede_elegir_responsable, puede_gestionar_servicios=False, **kwargs):
+    def __init__(self, *args, empresa, usuario, puede_gestionar_servicios=False, solo_equipo=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['proyecto'].label = empresa.termino_proyecto_singular or 'Proyecto'
-        self.fields['proyecto'].queryset = Proyecto.objects.de_empresa(empresa).activos().select_related('tipo')
+        # Solo los proyectos con algún servicio habilitado para Supervisión Campo (Reportes → Proyectos); el
+        # supervisor sin `reg.activar` (`solo_equipo`), solo los servicios en cuyo equipo es supervisor.
+        libres = (habilitacion.servicios_supervisados(usuario, empresa, 'campo') if solo_equipo
+                  else habilitacion.servicios_habilitados(empresa, 'campo'))
+        self.fields['proyecto'].queryset = (Proyecto.objects.filter(pk__in=libres.values('proyecto_id'))
+                                            .select_related('tipo').order_by('codigo', 'nombre'))
         self.fields['fecha'].input_formats = ['%Y-%m-%d']
-        _contratistas(self.fields['contratista'], empresa)
-        if puede_elegir_responsable:
-            self.fields['user'].queryset = responsables_posibles(usuario, empresa)
-            self.fields['user'].required = True
-        else:
-            del self.fields['user']
-        eleccion_servicio.agregar_campo(self, empresa, url_servicios=puede_gestionar_servicios)
+        eleccion_servicio.agregar_campo(self, empresa, libres,
+                                        url_servicios='reg_base:proyecto' if puede_gestionar_servicios else False)
         _estilizar(self)
 
     def clean(self):
         datos = super().clean()
         eleccion_servicio.resolver(self)
+        if datos.get('proyecto') and not datos.get('servicio') and not self.errors:
+            self.add_error('proyecto', 'No tiene servicios habilitados para Supervisión Campo.')
         return datos
 
 
@@ -56,9 +59,15 @@ class DatosVisitaForm(EstiloMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         empresa = self.instance.empresa
         self.fields['fecha'].input_formats = ['%Y-%m-%d']
-        _contratistas(self.fields['contratista'], empresa)
+        if self.instance.servicio_id:
+            del self.fields['contratista']   # es el del contrato del servicio (Reportes → Proyectos)
+        else:
+            _contratistas(self.fields['contratista'], empresa)
         if puede_cambiar_responsable:
             posibles = responsables_posibles(usuario, empresa)
+            supervisores, _ = habilitacion.equipo(self.instance.servicio) if self.instance.servicio_id else ([], [])
+            if supervisores:   # con equipo fijado en Reportes → Proyectos, solo sus supervisores
+                posibles = posibles.filter(pk__in=[m.user_id for m in supervisores])
             self.fields['user'].queryset = get_user_model().objects.filter(
                 Q(pk__in=posibles.values('pk')) | Q(pk=self.instance.user_id)).order_by('first_name', 'email')
             self.fields['user'].label = 'Supervisor'

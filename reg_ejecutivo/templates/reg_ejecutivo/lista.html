@@ -1,0 +1,61 @@
+{% extends "shell.html" %}
+{% load static interfaz %}
+{% block page_title %}Reporte ejecutivo{% endblock %}
+{% block wrap_max %}max-w-5xl{% endblock %}
+{% block content_main %}
+{% encabezado titulo="Reporte ejecutivo" descripcion="Una vista de gerencia del proyecto, lista para presentar: reúne todos sus servicios con el último reporte de Supervisión Gabinete de cada uno y se descarga en PDF y en PowerPoint." %}{% endencabezado %}
+
+{% if not hay_algo %}
+<div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="file-text" cls="size-5" %}</span>Todavía no hay reportes de Supervisión Gabinete. El reporte ejecutivo se arma a partir de ellos: crea el primero en Supervisión Gabinete.</div>
+{% else %}
+<form method="get" class="superficie mb-4 grid gap-4 p-4 sm:grid-cols-2" data-re-selector>
+  <div class="sm:col-span-2 sm:max-w-md"><label for="re-proyecto" class="mb-1 block text-sm font-medium">Proyecto</label>
+    <select id="re-proyecto" name="proyecto" class="select w-full" data-autoenviar>
+      {% if not proyecto %}<option value="">Elige…</option>{% endif %}
+      {% for p in proyectos %}<option value="{{ p.pk }}"{% if proyecto and p.pk == proyecto.pk %} selected{% endif %}>{{ p.codigo }}{% if p.codigo %} · {% endif %}{{ p.nombre }}</option>{% endfor %}
+    </select></div>
+  <noscript><button class="btn btn-primary sm:col-span-2">Elegir</button></noscript>
+</form>
+
+{% if proyecto %}
+<section class="superficie mb-4 p-4 sm:p-5" aria-labelledby="re-incluye">
+  <div class="mb-3 flex flex-wrap items-start gap-3">
+    <span class="ficha">{% include "components/icon.html" with name="file-text" cls="size-5" %}</span>
+    <div class="min-w-0 flex-1">
+      <h2 id="re-incluye" class="font-semibold">{{ proyecto.nombre }}</h2>
+      <p class="text-sm text-base-content/70">{% if varios_servicios %}Un reporte nuevo incluye los {{ fuentes|length }} servicios con su último reporte de Gabinete{% else %}Un reporte nuevo se arma con el último reporte de Gabinete{% endif %}. Después puedes elegir otro reporte de cada servicio.</p>
+    </div>
+    <form method="post" action="{% url 'reg_ejecutivo:crear' %}">{% csrf_token %}<input type="hidden" name="proyecto" value="{{ proyecto.pk }}">
+      <button class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo reporte ejecutivo</button></form>
+  </div>
+  <ul class="grid gap-2 text-sm sm:grid-cols-2">
+    {% for s, r in fuentes %}<li class="dato-tile flex items-center justify-between gap-2"><span class="font-medium">{{ s.nombre }}</span>
+      <span class="text-base-content/70">#{{ r.numero }} · {{ r.fecha|date:"d/m/Y" }} · {% if r.concluido %}Emitido{% else %}Borrador{% endif %}</span></li>{% endfor %}
+  </ul>
+</section>
+
+<div class="table-card overflow-x-auto"><table class="table">
+  <thead><tr><th>N.º</th><th>Corte</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead>
+  <tbody>
+  {% for e in reportes %}
+    <tr>
+      <td class="font-semibold tabular-nums">#{{ e.numero }}</td>
+      <td class="tabular-nums">{{ e.fecha|date:"d/m/Y" }}</td>
+      <td>{% if e.guardado %}<span class="badge badge-success badge-soft badge-sm">Guardado {{ e.guardado_en|date:"d/m/Y H:i" }}</span>{% else %}<span class="badge badge-warning badge-soft badge-sm">Sin guardar</span>{% endif %}</td>
+      <td><div class="flex flex-wrap items-center justify-end gap-2">
+        <a href="{% url 'reg_ejecutivo:editar' e.pk %}" class="btn btn-sm btn-primary gap-1">{% include "components/icon.html" with name="pencil" cls="size-4" %} {% if e.guardado %}Revisar{% else %}Completar{% endif %}</a>
+        {% include "reg_ejecutivo/_descargas.html" with guardado=e.guardado formatos=e.formatos chico=True %}
+        <form method="post" action="{% url 'reg_ejecutivo:eliminar' e.pk %}" class="inline-flex">{% csrf_token %}
+          <button class="btn-icono icono-peligro" title="Eliminar este reporte ejecutivo" aria-label="Eliminar el reporte ejecutivo {{ e.numero }}" data-confirmar="¿Eliminar el reporte ejecutivo #{{ e.numero }}? No se puede deshacer.">{% include "components/icon.html" with name="trash" cls="size-5" %}</button></form>
+      </div></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4" class="text-center text-base-content/60">Este proyecto todavía no tiene reportes ejecutivos. Crea el primero con «Nuevo reporte ejecutivo».</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+{% else %}
+<div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="file-text" cls="size-5" %}</span>Elige el proyecto para ver o crear sus reportes ejecutivos.</div>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-ejecutivo.js' %}" defer></script>{% endblock %}

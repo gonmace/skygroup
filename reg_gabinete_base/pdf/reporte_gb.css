@@ -12,3 +12,56 @@
 .marca-vacio { color: #991b1b; background: #fee2e2; }
 .nota-metodo { font-size: 6.5pt; color: #666666; }
 .firma-img { width: 160pt; }
+
+.estado-general { margin: 3mm 0 1mm; }
+
+/* Descripción del proyecto: última fila del cuadro «Proyecto», a todo el ancho del cuadro, con título y texto con sangría. */
+/* Avance financiero: etiquetas largas («Desembolsado total (anticipo + planillas pagadas)») en una sola línea. */
+.datos-2col.datos-financiero th { width: 55%; white-space: nowrap; }
+.datos-2col .desc-proyecto { padding-top: 5px; }
+.desc-titulo { color: #6b7280; }
+.desc-texto { margin-top: 1px; padding-left: 12px; text-align: justify; }
+
+/* Cuadros «Proyecto» y «Contrato y reporte»: ninguna etiqueta ni dato en negrilla. */
+.fichas .datos-2col th, .fichas .datos-2col td, .desc-titulo, .desc-texto { font-weight: 400; }
+.marca-alerta { color: #9a3412; background: #ffedd5; }
+.cifra-detalle .marca { font-weight: bold; margin-right: 2pt; }
+.grupo-nota { font-weight: normal; color: #6b7280; }
+/* Plazo e hitos: el estado («Cumplido con atraso», «En riesgo»…) cabe en una sola línea. */
+.tabla-hallazgos .col-estado { width: 3.8cm; }
+.subdato-linea { font-size: 7pt; color: #6b7280; white-space: nowrap; }
+.tabla-hallazgos .col-estado, .tabla-hallazgos td .marca, .tabla-hallazgos td.nowrap { white-space: nowrap; }   /* «En revisión» en una sola línea */
+/* Cierre del reporte: conclusiones, recomendaciones y firma van juntas en una misma hoja. */
+.cierre { break-inside: avoid; }
+.cierre .firmas { margin-top: 4.2cm; }   /* más espacio para firmar a mano antes de la línea */
+/* La firma nunca queda sola en una hoja: viaja con las últimas líneas de las recomendaciones. */
+.cierre .parrafos { break-after: avoid; }
+.cierre .parrafos p { orphans: 3; widows: 3; }
+.cierre .firmas { break-before: avoid; }
+
+/* Ítems afectados de un cambio: subtabla compacta bajo su fila */
+.tabla-items-cambio { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; font-size: 7.5pt; }
+.tabla-items-cambio th { background: #f3f4f6; color: #374151; font-weight: 700; text-align: left; padding: 1.2mm 1.5mm; border-bottom: .5px solid #d1d5db; }
+.tabla-items-cambio td { padding: 1mm 1.5mm; border-bottom: .5px solid #e5e7eb; vertical-align: top; }
+.tabla-items-cambio .num { text-align: right; white-space: nowrap; }
+.tabla-items-cambio .total td { font-weight: 700; border-top: .5px solid #9ca3af; border-bottom: 0; }
+.tabla-hallazgos .fila-items > td { border-top: 0; padding-top: 0; }
+
+/* Observación cerrada desde Gabinete: argumento e imágenes del cierre bajo su fila. */
+.cierre-obs { font-size: 7.5pt; page-break-inside: avoid; }
+.cierre-obs p { margin: 0 0 1.5mm; }
+.cierre-obs-fotos img { height: 2.6cm; max-width: 4.2cm; object-fit: cover; margin: 0 2mm 2mm 0; border: 0.2mm solid #cccccc; }
+
+/* Tarjetas del resumen ejecutivo coloreadas según su valor (mismos tonos que las marcas de estado). */
+.cifras td.cifra-ok { background: #dcfce7; border-color: #86efac; }
+.cifras td.cifra-parcial { background: #fef9c3; border-color: #fde047; }
+.cifras td.cifra-alerta { background: #ffedd5; border-color: #fdba74; }
+.cifras td.cifra-vacio { background: #fee2e2; border-color: #fca5a5; }
+.cifras td.cifra-ok .cifra { color: #166534; }
+.cifras td.cifra-parcial .cifra { color: #854d0e; }
+.cifras td.cifra-alerta .cifra { color: #9a3412; }
+.cifras td.cifra-vacio .cifra { color: #991b1b; }
+.cifras td.cifra-info { background: #dbeafe; border-color: #93c5fd; }
+.cifras td.cifra-info .cifra { color: #1e40af; }
+.marca-info { color: #1e40af; background: #dbeafe; border-color: #93c5fd; }
+.leyenda-tonos .marca { margin: 0 1pt; }

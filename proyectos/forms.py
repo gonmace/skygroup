@@ -3,6 +3,7 @@ from django.forms import inlineformset_factory
 from django.utils import timezone
 
 from panel.forms import EstiloMixin
+from panel.widgets import MontoField
 
 from .campos import campos_de
 from .estados import FASES, clave_inicial, enlazar_fase_y_estado, opciones
@@ -17,6 +18,7 @@ class ProyectoForm(EstiloMixin, forms.ModelForm):
                   'cuenta', 'presupuesto', 'descripcion')
         widgets = {'descripcion': forms.Textarea(attrs={'rows': 3}),
                    'fecha_estado': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
+        field_classes = {'presupuesto': MontoField}
 
     def __init__(self, *args, empresa, es_superusuario=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -125,3 +127,15 @@ class ServicioForm(EstiloMixin, forms.ModelForm):
         if repetidos.exists():
             raise forms.ValidationError('Este proyecto ya tiene un servicio con ese nombre.')
         return nombre
+
+    def save(self, commit=True):
+        servicio = super().save(commit)
+        if commit and 'contratista' in self.changed_data:
+            # La línea base de Supervisión Gabinete usa el contratista del servicio (no se elige allí).
+            from django.apps import apps
+            try:
+                ProyectoGabinete = apps.get_model('reg_gabinete_base', 'ProyectoGabinete')
+            except LookupError:
+                return servicio
+            ProyectoGabinete.objects.filter(servicio=servicio).update(contratista=servicio.contratista)
+        return servicio

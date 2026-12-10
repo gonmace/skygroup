@@ -1,0 +1,7 @@
+{# Un campo suelto de un formulario, con el mismo marcado que campos.html. Uso: {% include "components/campo.html" with campo=form.nombre %} #}
+<div class="{{ clase }}">
+  <label for="{{ campo.id_for_label }}" class="mb-1 block text-sm font-medium">{{ campo.label }}{% if campo.field.required %}<span class="text-error" aria-hidden="true"> *</span>{% endif %}</label>
+  {{ campo }}
+  {% if campo.help_text %}<p class="mt-1 text-xs text-base-content/70">{{ campo.help_text }}</p>{% endif %}
+  {% for e in campo.errors %}<p class="mt-1 text-sm text-error">{{ e }}</p>{% endfor %}
+</div>

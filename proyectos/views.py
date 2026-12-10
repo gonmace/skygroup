@@ -200,12 +200,19 @@ def editar(request, pk=None):
                         es_superusuario=request.user.is_superuser)
     formset = UbicacionFormSet(request.POST or None, instance=proyecto or Proyecto(empresa=empresa))
     if request.method == 'POST' and form.is_valid() and formset.is_valid():
+        if 'estado' in form.changed_data:
+            form.instance.estado_por, form.instance.estado_motivo = request.user, ''
         proyecto = form.save()
         formset.instance = proyecto
         formset.save()
         messages.success(request, f'{request.empresa.termino_proyecto_singular} «{proyecto.nombre}» guardado.')
+        volver = _volver(request)
+        if volver and pk is None:
+            # Creado desde otro formulario (p. ej. Reportes → Habilitar proyecto): de vuelta allí, ya elegido.
+            return redirect(f'{volver}{"&" if "?" in volver else "?"}proyecto={proyecto.pk}')
         return redirect('proyectos:detalle', pk=proyecto.pk)
-    return render(request, 'proyectos/form.html', {'form': form, 'formset': formset, 'obj': proyecto})
+    return render(request, 'proyectos/form.html', {'form': form, 'formset': formset, 'obj': proyecto,
+                                                   'volver': _volver(request) if pk is None else ''})
 
 
 @requiere_capacidad('proyectos.manage')
@@ -308,6 +315,17 @@ def _volver(request):
     return ''
 
 
+def _servicios_en_reportes(request, proyecto):
+    """URL de Reportes → Proyectos para este proyecto, si la empresa usa Supervisión Campo o Gabinete."""
+    from reg_base.tipos import esta_habilitado
+    empresa = request.empresa
+    if not (empresa.tiene_modulo('reg') and any(esta_habilitado(empresa, c) for c in ('construccion-base', 'gabinete-base'))):
+        return ''
+    url = reverse('reg_base:proyecto', args=[proyecto.pk])
+    volver = _volver(request)
+    return f'{url}?next={volver}' if volver else url
+
+
 def _a_servicios(request, proyecto):
     url = reverse('proyectos:servicios', args=[proyecto.pk])
     volver = _volver(request)
@@ -316,8 +334,12 @@ def _a_servicios(request, proyecto):
 
 @requiere_capacidad('proyectos.manage')
 def servicios(request, pk):
-    """Servicios del proyecto: cada uno con su contrato en Supervisión Gabinete y sus reportes de campo."""
+    """Servicios del proyecto: cada uno con su contrato en Supervisión Gabinete y sus reportes de campo. Si la empresa
+    usa Supervisión Campo o Gabinete, se gestionan en Reportes → Proyectos (con qué supervisión se hace de cada uno)."""
     proyecto = get_object_or_404(Proyecto.objects.de_empresa(_empresa(request)).activos(), pk=pk)
+    destino = _servicios_en_reportes(request, proyecto)
+    if destino:
+        return redirect(destino)
     form = ServicioForm(request.POST or None, proyecto=proyecto, prefix='nuevo')
     if request.method == 'POST' and form.is_valid():
         s = form.save(commit=False)

@@ -1,0 +1,16 @@
+{% load gabinete %}{# Una fila de la tabla opcional de ítems afectados de un cambio. Contexto: i (dict o None → fila vacía), f, b. #}
+<tr data-sub-fila>
+  <td class="min-w-56 align-top">
+    <select class="select select-sm w-full" name="{{ b.prefijo }}__it_item_{{ f.k }}" aria-label="Ítem" data-sub-existente>
+      <option value="">+ Actividad nueva</option>{% for it in b.items_base %}<option value="{{ it.id }}" data-cod="{{ it.codigo }}" data-desc="{{ it.descripcion }}" data-und="{{ it.unidad }}" data-pu="{{ it.precio_unitario }}"{% if i.item == it.id %} selected{% endif %}>{{ it.codigo }} {{ it.descripcion|truncatechars:40 }}</option>{% endfor %}</select>
+    <input type="hidden" name="{{ b.prefijo }}__it_cod_{{ f.k }}" value="{{ i.codigo }}" data-sub-cod>
+    <div class="mt-1 flex gap-1" data-sub-nueva{% if i.item %} hidden{% endif %}>
+      <input class="input input-sm min-w-0 flex-1" maxlength="300" name="{{ b.prefijo }}__it_desc_{{ f.k }}" value="{{ i.descripcion }}" aria-label="Nombre de la actividad nueva" placeholder="Nombre de la actividad" data-sub-desc>
+      <input class="input input-sm w-16" maxlength="20" name="{{ b.prefijo }}__it_und_{{ f.k }}" value="{{ i.unidad }}" aria-label="Unidad" placeholder="Unid." data-sub-und>
+    </div>
+  </td>
+  <td class="align-top"><input class="input input-sm w-full text-right tabular-nums" inputmode="decimal" name="{{ b.prefijo }}__it_cant_{{ f.k }}" value="{{ i.cantidad }}" aria-label="Cantidad (+ aumenta, − disminuye)" placeholder="+ / −" data-sub-cant></td>
+  <td class="align-top"><input class="input input-sm w-full text-right tabular-nums" inputmode="decimal" autocomplete="off" data-miles name="{{ b.prefijo }}__it_pu_{{ f.k }}" value="{% if i.precio_unitario != '0' %}{{ i.precio_unitario|monto_campo }}{% endif %}" aria-label="Precio unitario" placeholder="0,00" data-sub-pu></td>
+  <td class="whitespace-nowrap text-right align-top leading-8 tabular-nums" data-sub-monto>{% if i.monto %}{{ i.monto|dinero }}{% else %}0,00{% endif %}</td>
+  <td class="align-top"><button type="button" class="btn-icono icono-peligro" data-sub-quitar title="Quitar ítem" aria-label="Quitar este ítem">{% include "components/icon.html" with name="trash" cls="size-4" %}</button></td>
+</tr>

@@ -2,7 +2,8 @@
 <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-4">
   <div><dt class="text-base-content/60">Días transcurridos</dt><dd class="font-semibold tabular-nums">{{ b.med.ind.dias_transcurridos }} de {{ b.med.ind.plazo_dias }}</dd></div>
   <div><dt class="text-base-content/60">Plazo consumido</dt><dd class="font-semibold tabular-nums">{{ b.med.ind.pct_plazo|floatformat:1 }} %</dd></div>
-  <div><dt class="text-base-content/60">Fin contractual</dt><dd class="font-semibold tabular-nums">{{ b.med.ind.fecha_fin|date:"d/m/Y" }}</dd></div>
+  <div><dt class="text-base-content/60">Fin contractual</dt><dd class="font-semibold tabular-nums">{{ b.med.ind.fecha_fin|date:"d/m/Y" }}</dd></div>{% if b.med.ind.exceso_cronograma %}
+  <div><dt class="text-base-content/60">Fin del cronograma</dt><dd class="font-semibold tabular-nums">{{ b.med.ind.fin_programado|date:"d/m/Y" }} (+{{ b.med.ind.exceso_cronograma }} d)</dd></div>{% endif %}
   <div><dt class="text-base-content/60">Fin proyectado (estimado)</dt><dd class="font-semibold tabular-nums">{{ b.med.ind.fin_proyectado|date:"d/m/Y"|default:"—" }}{% if b.med.ind.atraso_proyectado > 0 %} (+{{ b.med.ind.atraso_proyectado }} d){% endif %}</dd></div>
 </dl>
 {% if b.med.hitos %}
@@ -10,11 +11,20 @@
   <thead><tr><th>Hito</th><th class="text-right">Ítems</th><th>Fecha programada</th><th class="text-right">% programado</th><th class="text-right">% real</th><th>Estado</th></tr></thead>
   <tbody>{% for h in b.med.hitos %}
     <tr class="fila-estado{% if h.fila %} fila-estado-{{ h.fila }}{% endif %}">
-      <td class="font-medium">{{ h.nombre }}</td><td class="text-right tabular-nums">{{ h.items|length }}</td>
+      <td class="font-medium">{{ h.nombre }}</td>
+      <td class="text-right tabular-nums">{% if h.tipo == 'contrato' %}<span class="badge badge-ghost badge-sm" title="Hito sin ítems de la planilla, con fecha propia">Fecha propia</span>{% else %}{{ h.items|length }}{% endif %}</td>
       <td class="tabular-nums">{{ h.fecha|date:"d/m/Y"|default:"—" }}</td>
+      {% if h.tipo == 'contrato' %}
+      <td colspan="2">{% if puede_escribir and h.id in b.editables %}
+        <label class="flex items-center justify-end gap-2 text-xs text-base-content/70">Cumplido el
+          <input type="date" class="input input-sm w-auto" name="{{ b.prefijo }}__cumplido_{{ h.id }}" value="{{ h.cumplido_el|date:'Y-m-d' }}" max="{{ b.med.corte|date:'Y-m-d' }}" aria-label="Fecha en que se cumplió {{ h.nombre }} (vacío si aún no)"></label>
+        {% else %}<span class="block text-right text-xs text-base-content/60">{% if h.cumplido_el %}Cumplido el {{ h.cumplido_el|date:"d/m/Y" }}{% else %}Sin cumplir{% endif %}</span>{% endif %}</td>
+      {% else %}
       <td class="text-right tabular-nums">{{ h.programado|floatformat:1 }}</td><td class="text-right tabular-nums">{{ h.avance|floatformat:1 }}</td>
-      <td>{% include "reg_gabinete_base/widgets/_insignia_hito.html" %}{% if h.cumplido_el %}<span class="block text-xs text-base-content/60">en el corte del {{ h.cumplido_el|date:"d/m/Y" }}</span>{% endif %}</td></tr>
+      {% endif %}
+      <td>{% include "reg_gabinete_base/widgets/_insignia_hito.html" %}{% if h.tipo == 'contrato' %}{% if h.atraso %}<span class="block text-xs text-base-content/60">{{ h.atraso }} día{{ h.atraso|pluralize }} de atraso</span>{% endif %}{% elif h.cumplido_el %}<span class="block text-xs text-base-content/60">en el corte del {{ h.cumplido_el|date:"d/m/Y" }}</span>{% endif %}</td></tr>
   {% endfor %}</tbody>
 </table></div>
+{% if puede_escribir and b.editables %}<p class="text-xs text-base-content/60">En los hitos con fecha propia, escribe la fecha en que se cumplieron (deja vacío si aún no). Se guarda con el capítulo.</p>{% endif %}
 {% else %}<p class="text-sm text-base-content/60">La línea base no tiene hitos.</p>{% endif %}
 {% endif %}

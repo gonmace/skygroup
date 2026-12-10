@@ -1,18 +1,25 @@
 """Curva S y valor ganado (PMBOK). Python puro: trabaja sobre la foto de la línea base (`LineaBase.datos`).
 
 - BAC: suma de cantidad × precio unitario de los ítems.
-- PV (valor planificado) a una fecha: cada ítem se reparte linealmente, día por día, entre su inicio y su fin.
+- PV (valor planificado) a una fecha: cada ítem se reparte linealmente, día por día, entre su inicio y su fin. Un ítem
+  sin fechas (el contratista no lo programó) no suma al PV, pero su avance sí suma al EV.
 - EV (valor ganado): cantidad ejecutada × precio unitario, con tope en la cantidad contratada del ítem.
 - SPI = EV / PV · SV = EV − PV. No se calcula costo real (el supervisor no lo conoce).
-- Fin proyectado = inicio + plazo / SPI. Es una estimación gruesa: cerca del final el SPI tiende a 1.
+- Fin proyectado: con el cronograma dentro de la tolerancia, el fin programado + el atraso actual en días (el atraso no
+  se repite); fuera de ella, inicio + duración / SPI. La duración es la del plazo o, si el cronograma de la línea base
+  pasa del plazo, la del cronograma. Es una estimación gruesa: al inicio y cerca del final el SPI es poco fiable.
 """
+import re
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from math import ceil
+from typing import NamedTuple
 
 CERO, UNO, CIEN = Decimal(0), Decimal(1), Decimal(100)
 TOLERANCIA_RIESGO = Decimal(2)   # puntos porcentuales por debajo de lo programado para marcar «en riesgo»
 SPI_CRITICO = Decimal('0.85')
+SPI_TOLERADO = Decimal('0.90')        # desde aquí no se reporta atraso (±10 %)
+SPI_FUERA_CONTROL = Decimal('0.80')   # por debajo, y con atraso en días, el estado es «Crítico»
 
 
 def d(valor):
@@ -31,8 +38,20 @@ def bac(items):
     return sum((monto(i) for i in items), CERO)
 
 
+def programado(item):
+    """¿Tiene inicio y fin? Sin ellos el ítem no entra en el valor planificado."""
+    return bool(item.get('inicio') and item.get('fin'))
+
+
+def fin_cronograma(items):
+    """Último fin programado de los ítems (None si ninguno tiene fechas)."""
+    return max((fecha(i['fin']) for i in items if programado(i)), default=None)
+
+
 def fraccion_programada(item, al):
-    """Parte del ítem (0–1) que debía estar ejecutada al terminar el día `al`."""
+    """Parte del ítem (0–1) que debía estar ejecutada al terminar el día `al` (0 si no está programado)."""
+    if not programado(item):
+        return CERO
     inicio, fin = fecha(item['inicio']), fecha(item['fin'])
     if al < inicio:
         return CERO
@@ -43,6 +62,27 @@ def fraccion_programada(item, al):
 
 def pv(items, al):
     return sum((monto(i) * fraccion_programada(i, al) for i in items), CERO)
+
+
+def dias_de_atraso(items, ganado, corte):
+    """Tiempo ganado (PMBOK, «earned schedule»): días entre el corte y el día en que lo planificado igualaba lo ganado.
+    Positivo = atraso; negativo = adelanto. None si no hay nada programado o lo ganado supera todo lo planificado."""
+    if not any(programado(i) for i in items):
+        return None
+    inicio = min(fecha(i['inicio']) for i in items if programado(i))
+    if pv(items, inicio - timedelta(days=1)) >= ganado and ganado > 0:
+        return None
+    fin = fin_cronograma(items)
+    if pv(items, fin) < ganado:
+        return None
+    bajo, alto = inicio - timedelta(days=1), fin      # pv(bajo) < ganado <= pv(alto)
+    while (alto - bajo).days > 1:
+        medio = bajo + (alto - bajo) // 2
+        if pv(items, medio) >= ganado:
+            alto = medio
+        else:
+            bajo = medio
+    return (corte - alto).days if ganado > 0 else (corte - inicio).days + 1
 
 
 def ev_item(item, acumulado):
@@ -67,12 +107,19 @@ def indicadores(base, acumulados, corte):
     spi = ganado / planificado if planificado else None
     inicio, plazo = fecha(base['fecha_inicio']), int(base['plazo_dias'])
     fin = inicio + timedelta(days=plazo - 1)
+    fin_programado = fin_cronograma(items)
+    duracion = max(plazo, (fin_programado - inicio).days + 1 if fin_programado else 0)
     transcurridos = max((corte - inicio).days + 1, 0)
+    atraso = dias_de_atraso(items, ganado, corte)
+    clase = _clase(spi, atraso, plazo, umbrales_de(base))
     fin_proyectado = None
     if total and ganado >= total:
         fin_proyectado = corte
+    elif clase == 'ok' and atraso is not None:
+        # Dentro de la tolerancia no se extrapola el SPI (al inicio exagera): el atraso actual se suma al fin programado.
+        fin_proyectado = inicio + timedelta(days=duracion - 1 + atraso)
     elif spi:
-        dias = ceil(Decimal(plazo) / spi)
+        dias = ceil(Decimal(duracion) / spi)
         if dias < 36500:
             fin_proyectado = inicio + timedelta(days=dias - 1)
     return {
@@ -84,26 +131,76 @@ def indicadores(base, acumulados, corte):
         'pct_plazo': min(porcentaje(Decimal(transcurridos), Decimal(plazo)), Decimal(999)),
         'fin_proyectado': fin_proyectado,
         'atraso_proyectado': (fin_proyectado - fin).days if fin_proyectado else None,
+        # El cronograma de la línea base puede pasar del plazo del contrato (p. ej. el del contratista, sin ampliación
+        # aprobada): se informa, no se corrige.
+        'fin_programado': fin_programado,
+        'exceso_cronograma': max((fin_programado - fin).days, 0) if fin_programado else 0,
+        'sin_programar': sum(1 for i in items if not programado(i)),
+        'estado_cronograma': estado_cronograma(spi, umbrales_de(base), atraso, plazo),
+        'atraso_dias': atraso,
     }
 
 
-def estado_sugerido(ind):
-    """('ok' | 'parcial' | 'vacio', texto) según el SPI y el plazo."""
-    spi, avance = ind['spi'], ind['pct_real']
-    if ind['dias_restantes'] < 0 and avance < CIEN:
+class Umbrales(NamedTuple):
+    """Umbrales de control del cronograma (PMBOK los deja al plan de gestión del cronograma). Son RELATIVOS, para que
+    valgan igual en un proyecto de un mes que en uno de tres años; cada empresa los ajusta."""
+    spi_tolerado: Decimal = SPI_TOLERADO          # desde aquí no se reporta atraso (±10 %)
+    spi_critico: Decimal = SPI_FUERA_CONTROL      # por debajo, y con atraso fuera de tolerancia, es «Crítico»
+    atraso_pct: Decimal = Decimal('3')            # atraso tolerado, en % del plazo del contrato
+
+
+def umbrales_de(base):
+    """Umbrales de control de una línea base; las anteriores a esto usan los de partida."""
+    u, p = base.get('umbrales') or {}, Umbrales()
+    return Umbrales(d(u.get('spi_tolerado', p.spi_tolerado)), d(u.get('spi_critico', p.spi_critico)),
+                    d(u.get('atraso_pct', p.atraso_pct)))
+
+
+def _clase(spi, atraso, plazo, u):
+    """'ok' | 'parcial' | 'vacio' del cronograma contra los umbrales. En plazo: SPI ≥ `spi_tolerado` O atraso dentro de la
+    tolerancia (`atraso_pct` % del plazo). Fuera de ella: «parcial» si el SPI está sobre `spi_critico`, «vacio» si no.
+    Sin atraso en días (no hay cronograma que lo mida) decide solo el SPI."""
+    if spi is None or spi >= u.spi_tolerado:
+        return 'ok'
+    if atraso is not None and Decimal(atraso) <= Decimal(plazo) * u.atraso_pct / CIEN:
+        return 'ok'
+    return 'vacio' if spi < u.spi_critico else 'parcial'
+
+
+def estado_cronograma(spi, u=None, atraso=None, plazo=0):
+    """('ok' | 'parcial' | 'vacio' | '', texto) del valor ganado frente al planificado (PMBOK: SV y SPI), con los mismos
+    umbrales que el estado general. El EV siempre es positivo; lo que dice si hay atraso es su comparación con el PV."""
+    if spi is None:
+        return '', 'Sin valor planificado'
+    clase = _clase(spi, atraso, plazo, u or Umbrales())
+    if clase == 'ok':
+        if spi > Decimal('1.02'):
+            return 'ok', 'Adelantado'
+        # «Al día» solo con SPI ≥ 1: un atraso dentro de la tolerancia no es estar al día.
+        return ('ok', 'Al día') if spi >= 1 else ('ok', 'Dentro de la tolerancia')
+    return ('vacio', 'Atraso crítico') if clase == 'vacio' else ('parcial', 'Atrasado')
+
+
+def estado_sugerido(ind, umbrales=None):
+    """('ok' | 'parcial' | 'vacio', texto) del estado general propuesto (el supervisor lo confirma). Mismos umbrales que
+    `estado_cronograma` (ver `_clase`); además, «Crítico» si el plazo ya venció sin terminar.
+    Con atraso: SPI entre `spi_critico` y `spi_tolerado` y atraso fuera de tolerancia; Crítico: SPI bajo `spi_critico`."""
+    if ind['dias_restantes'] < 0 and ind['pct_real'] < CIEN:
         return 'vacio', 'Crítico'
-    if spi is None or spi >= Decimal('0.98'):
-        return 'ok', 'En plazo'
-    return ('vacio', 'Crítico') if spi < SPI_CRITICO else ('parcial', 'Con atraso')
+    clase = _clase(ind['spi'], ind.get('atraso_dias'), ind['plazo_dias'], umbrales or Umbrales())
+    return {'ok': ('ok', 'En plazo'), 'parcial': ('parcial', 'Con atraso'), 'vacio': ('vacio', 'Crítico')}[clase]
 
 
-def hito(base, datos_hito, historia, corte):
+def hito(base, datos_hito, historia, corte, cumplidos=None):
     """Estado de un hito a la fecha de corte. `historia`: [(fecha de corte, {id: acumulado}), …] en orden, incluida la
-    actual: sirve para saber en qué informe se cumplió."""
+    actual: sirve para saber en qué informe se cumplió. Un hito de contrato (sin ítems) usa su fecha programada y
+    `cumplidos` ({id del hito: fecha real}); se ve cumplido solo si esa fecha no pasa del corte."""
+    if not datos_hito['items'] and datos_hito.get('fecha'):
+        return hito_de_contrato(datos_hito, corte, (cumplidos or {}).get(datos_hito.get('id')))
     ids = set(datos_hito['items'])
     items = [i for i in base['items'] if i['id'] in ids]
     total = bac(items)
-    planificada = max((fecha(i['fin']) for i in items), default=None)
+    planificada = fin_cronograma(items)
     acumulados = historia[-1][1] if historia else {}
 
     def completo(acc):
@@ -126,7 +223,24 @@ def hito(base, datos_hito, historia, corte):
         estado = ('en_plazo', 'En plazo', 'ok')
     return {'nombre': datos_hito['nombre'], 'items': items, 'fecha': planificada, 'avance': avance,
             'programado': programado, 'cumplido_el': cumplido_el, 'estado': estado[0], 'estado_texto': estado[1],
-            'fila': estado[2]}
+            'fila': estado[2], 'tipo': 'items', 'id': datos_hito.get('id')}
+
+
+def hito_de_contrato(datos_hito, corte, cumplido):
+    """Hito sin ítems: no tiene avance en %, solo si se cumplió (y cuándo) contra su fecha programada."""
+    planificada = fecha(datos_hito['fecha'])
+    cumplido_el = cumplido if cumplido and cumplido <= corte else None
+    if cumplido_el:
+        estado = ('cumplido', 'Cumplido', 'ok') if cumplido_el <= planificada else ('cumplido', 'Cumplido con atraso', 'parcial')
+    elif corte > planificada:
+        estado = ('atrasado', 'Atrasado', 'vacio')
+    else:
+        estado = ('pendiente', 'Pendiente', '')
+    return {'nombre': datos_hito['nombre'], 'items': [], 'fecha': planificada, 'avance': None, 'programado': None,
+            'cumplido_el': cumplido_el, 'estado': estado[0], 'estado_texto': estado[1], 'fila': estado[2],
+            'tipo': 'contrato', 'id': datos_hito.get('id'),
+            'atraso': (cumplido_el - planificada).days if cumplido_el and cumplido_el > planificada
+            else ((corte - planificada).days if not cumplido_el and corte > planificada else 0)}
 
 
 def semanas(inicio, fin):
@@ -144,9 +258,26 @@ def curva_s(base, reales):
     items = base['items']
     total = bac(items)
     inicio = fecha(base['fecha_inicio'])
-    fin = max([fecha(i['fin']) for i in items] + [inicio + timedelta(days=int(base['plazo_dias']) - 1)])
+    fin = max([fin_cronograma(items) or inicio, inicio + timedelta(days=int(base['plazo_dias']) - 1)])
     cero = (inicio - timedelta(days=1), CERO)
     return {
         'programado': [cero] + [(f, porcentaje(pv(items, f), total)) for f in semanas(inicio, fin)],
         'real': [cero] + [(f, porcentaje(v, total)) for f, v in reales],
     }
+
+
+def leer_monto(texto):
+    """Decimal de un monto escrito en un campo con separador de miles: «1.234.567,89» (punto de miles, coma decimal), o
+    sin miles («1234,5», «1234.5»). None si no es un número razonable (finito, menor de 1e11)."""
+    t = str(texto if texto is not None else '').strip().replace(' ', '')
+    if not t:
+        return None
+    if ',' in t:
+        t = t.replace('.', '').replace(',', '.')
+    elif re.fullmatch(r'-?\d{1,3}(\.\d{3})+', t):
+        t = t.replace('.', '')
+    try:
+        valor = Decimal(t)
+    except InvalidOperation:
+        return None
+    return valor if valor.is_finite() and abs(valor) < Decimal('1e11') else None

@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'reg_construccion_base',
     'reg_gabinete_base',
     'reg_fotos',
+    'reg_ejecutivo',
     'reg_actividades',
     'jor_empleados',
     'jor_diario',

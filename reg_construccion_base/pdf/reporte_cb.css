@@ -13,8 +13,8 @@ html { font-size: 10pt; color: #1f2937; line-height: 1.35; }
 /* Cabecera y pie */
 #page-header { position: running(page-header); padding-bottom: 6px; border-bottom: .5pt solid #000; }
 #page-footer { position: running(page-footer); font-size: 8pt; color: #6b7280; white-space: nowrap; }
-.header-title h1 { font-size: 11.5pt; color: #111827; letter-spacing: .02em; }
-.header-proyecto { font-size: 11.5pt; line-height: 1.2; font-weight: 700; color: var(--pdf-texto); margin-top: 2px; }
+.header-title h1 { font-size: 11pt; font-weight: 600; color: #111827; letter-spacing: .03em; }
+.header-proyecto { font-size: 10.5pt; line-height: 1.25; font-weight: 500; color: #111827; margin-top: 2px; }
 .header-fecha { font-size: 8.5pt; color: #4b5563; }
 .header-logo.left img, .header-logo.right img { display: block; margin: 0 auto; max-height: 40px; max-width: 100%; height: auto; width: auto; border: none; }
 
@@ -88,7 +88,8 @@ h3 { margin: 0 0 3px; font-size: 9pt; font-weight: 700; letter-spacing: .06em; c
 .ubicacion-mapa img { display: block; width: auto; max-width: 13.4cm; object-fit: contain; border: 1px solid #d1d5db; }
 
 /* Firma del supervisor */
-.firmas { width: 8cm; margin: 2.2cm auto 0; text-align: center; break-inside: avoid; }
+.firmas { width: 8cm; margin: 2.2cm auto 0; text-align: center; break-inside: avoid;
+  break-before: avoid; }   /* nunca sola en una hoja: se lleva consigo lo último del capítulo anterior */
 .firmas .linea { border-top: .5px solid #111827; padding-top: 4px; font-size: 9pt; }
 .firmas .emitido { margin-top: 3px; font-size: 8pt; color: #6b7280; }
 
@@ -98,3 +99,11 @@ h3 { margin: 0 0 3px; font-size: 9pt; font-weight: 700; letter-spacing: .06em; c
 .anexo .fotos-tabla { width: 100%; margin: 0; border-spacing: 8px; }
 .anexo .foto-card-landscape { margin-bottom: 0; }
 .anexo h2 { margin-top: 8px; margin-bottom: 0; }
+/* Imágenes dentro de su capítulo (observaciones, verificación, libro de obras). */
+.fotos-capitulo { margin-top: 8px; }
+.fotos-capitulo h3 { text-transform: uppercase; }
+.fotos-capitulo .fotos-tabla { width: 100%; margin: 0; border-spacing: 8px; }
+.fotos-capitulo .foto-card-landscape { margin-bottom: 0; }
+
+/* Fotos: la tarjeta entera (imagen y descripción) va centrada verticalmente en su fila */
+.anexo .foto-td, .fotos-capitulo .foto-td { vertical-align: middle; }

@@ -41,7 +41,7 @@
   </div></section>
 
   {% url 'reg_construccion_base:hallazgos' as url_hallazgos %}{% with pid=r.proyecto_id|stringformat:"s" %}{% with enlace=url_hallazgos|add:"?proyecto="|add:pid %}
-  {% reg_tarjeta "Hallazgos de esta visita" contador=hallazgos|length enlace_url=enlace enlace_texto="Ver todos" icono="alert-triangle" %}
+  {% reg_tarjeta "Observaciones de esta visita" contador=hallazgos|length enlace_url=enlace enlace_texto="Ver todos" icono="alert-triangle" %}
     {% if hallazgos %}<ul class="space-y-2">
     {% for h in hallazgos %}
       <li><a href="{% url 'reg_construccion_base:hallazgo_detalle' h.pk %}" class="reg-fila fila-estado {% if h.estado == 'cerrado' %}fila-estado-ok{% elif h.vencido %}fila-estado-vacio{% else %}fila-estado-parcial{% endif %}">
@@ -53,7 +53,7 @@
         {% include "components/icon.html" with name="chevron-right" cls="size-4 shrink-0 text-base-content/40" %}
       </a></li>
     {% endfor %}</ul>
-    {% else %}<div class="reg-vacio">Sin hallazgos en esta visita.</div>{% endif %}
+    {% else %}<div class="reg-vacio">Sin observaciones en esta visita.</div>{% endif %}
     {% if pendientes %}<div class="flex items-center gap-3 text-sm"><span class="ficha ficha-aviso">{% include "components/icon.html" with name="clock" cls="size-5" %}</span><p>Hay {{ pendientes }} observación{{ pendientes|pluralize:"es" }} de visitas anteriores por verificar.</p></div>{% endif %}
   {% endreg_tarjeta %}
   {% endwith %}{% endwith %}

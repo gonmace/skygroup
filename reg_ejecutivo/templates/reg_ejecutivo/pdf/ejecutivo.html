@@ -1,0 +1,201 @@
+{% load gabinete %}<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>{{ c.titulo }} · {{ c.subtitulo }}</title></head>
+<body style="--c: {{ c.colores.color }}; --c-texto: {{ c.colores.texto }}; --c-tinta: {{ c.colores.tinta }};">
+
+{% comment %} 1 · Portada: copia de la lámina de título del modelo {% endcomment %}
+<section class="lamina portada">
+  <img class="p-trazo" src="{{ c.portada.trazo_uri }}" alt="" style="left: 0; top: {{ c.portada.trazo_rect.1|stringformat:'.2f' }}px; width: {{ c.portada.trazo_rect.2|stringformat:'.2f' }}px; height: {{ c.portada.trazo_rect.3|stringformat:'.2f' }}px;">
+  <h1 class="p-titulo" style="left: {{ c.portada.titulo_pos.0|stringformat:'.2f' }}px; top: {{ c.portada.titulo_pos.1|stringformat:'.2f' }}px; width: {{ c.portada.titulo_pos.2|stringformat:'.2f' }}px; font-size: {{ c.portada.tam_titulo|stringformat:'.2f' }}px;">Reporte diario ejecutivo<br>#{{ c.fijos.numero }}</h1>
+  <p class="p-subtitulo" style="left: {{ c.portada.subtitulo_pos.0|stringformat:'.2f' }}px; top: {{ c.portada.subtitulo_pos.1|stringformat:'.2f' }}px; width: {{ c.portada.subtitulo_pos.2|stringformat:'.2f' }}px; font-size: {{ c.portada.tam_subtitulo|stringformat:'.2f' }}px;">{{ c.subtitulo }}</p>
+  {% if c.fijos.borrador %}<p class="p-borrador" style="left: {{ c.portada.titulo_pos.0|stringformat:'.2f' }}px;">Borrador: el reporte de Gabinete aún no se emitió</p>{% endif %}
+  {% if c.portada.logo_cliente %}<img class="p-logo" src="{{ c.portada.logo_cliente }}" alt="" style="left: {{ c.portada.logo_cliente_rect.0|stringformat:'.2f' }}px; top: {{ c.portada.logo_cliente_rect.1|stringformat:'.2f' }}px; width: {{ c.portada.logo_cliente_rect.2|stringformat:'.2f' }}px; height: {{ c.portada.logo_cliente_rect.3|stringformat:'.2f' }}px;">{% endif %}
+  <img class="p-mosaico" src="{{ c.portada.mosaico_uri }}" alt="" style="left: {{ c.portada.mosaico_rect.0|stringformat:'.2f' }}px; top: {{ c.portada.mosaico_rect.1|stringformat:'.2f' }}px; width: {{ c.portada.mosaico_rect.2|stringformat:'.2f' }}px; height: {{ c.portada.mosaico_rect.3|stringformat:'.2f' }}px;">
+</section>
+
+{% comment %} 2 · Desempeño del proyecto {% endcomment %}
+<section class="lamina">
+  <h2 class="titulo">Desempeño del proyecto <span>· {{ c.f.corte }}</span></h2>
+  <div class="cab3">
+    <div class="caja equipo">
+      <h3>Equipo del proyecto</h3>
+      <ul>
+        <li><b>Patrocinador:</b> {{ c.patrocinador|default:"—" }}</li>
+        <li><b>Propietario del producto:</b> {{ c.propietario|default:"—" }}</li>
+        <li><b>Supervisor:</b> {{ c.supervisor|default:"—" }}</li>
+        <li><b>PMO responsable:</b> {{ c.pmo|default:"—" }}</li>
+        <li><b>Actualizado en fecha:</b> {{ c.f.actualizado }}</li>
+      </ul>
+    </div>
+    <div class="caja objetivo"><h3>Objetivo general</h3><p>{{ c.objetivo|default:"—" }}</p></div>
+    <div class="caja salud"><img class="sem" src="{{ c.semaforo_uri }}" alt="Semáforo: {{ c.semaforo_texto }}">
+      <div class="salud-cuerpo"><h3>Estado de salud</h3><p class="salud-texto t-{{ c.semaforo }}">{{ c.semaforo_texto }}</p>
+        <p class="mini">SPI {{ c.f.spi }}<br>Brecha {{ c.f.brecha }}</p></div></div>
+  </div>
+  <div class="cuerpo2">
+    <div class="izq">
+      <div class="tarjeta t-eco"><h4 class="tit">Económico<img class="ico-t" src="{{ c.iconos.economico }}" alt=""></h4>
+        <div class="par"><div><small>Total contrato</small><b class="grande">{{ c.f.total }}</b></div><div><small>Saldo por ejecutar</small><b>{{ c.f.saldo }}</b></div></div>
+        <div class="barra"><div class="fila"><span>Ejecutado · {{ c.f.ejecutado }}</span><b>{{ c.f.real }}</b></div><div class="pista"><i class="b-azul" style="width: {{ c.f.barras.real|stringformat:'.1f' }}%"></i></div></div>
+        <div class="barra"><div class="fila"><span>Desembolsado · {{ c.f.desembolsado_monto }}</span><b>{{ c.f.desembolsado }}</b></div><div class="pista"><i class="b-turquesa" style="width: {{ c.f.barras.desembolsado|stringformat:'.1f' }}%"></i></div></div></div>
+      <div class="tarjeta t-cro"><h4 class="tit">Cronograma<img class="ico-t" src="{{ c.iconos.cronograma }}" alt=""></h4>
+        <div class="barra"><div class="fila"><span>Avanzado</span><b>{{ c.f.real }}</b></div><div class="pista grueso"><i class="b-azul" style="width: {{ c.f.barras.real|stringformat:'.1f' }}%"></i></div></div>
+        <div class="barra"><div class="fila"><span>Planificado</span><b>{{ c.f.plan }}</b></div><div class="pista grueso"><i class="b-naranja" style="width: {{ c.f.barras.plan|stringformat:'.1f' }}%"></i></div></div>
+        <div class="chips"><span class="chip ch-{{ c.f.tono_brecha }}">Brecha {{ c.f.brecha }}</span><span class="chip ch-gris">SPI {{ c.f.spi }}</span><span class="chip ch-gris">Fin {{ c.f.fin_corto }}</span></div></div>
+      <div class="tarjeta t-con"><h4 class="tit">Contratos / OCs / acuerdos<img class="ico-t" src="{{ c.iconos.contratos }}" alt=""></h4>
+        {% for x in c.f.contratos|slice:":3" %}<div class="fila-c"><span class="txt">{{ x.texto }}</span><b>{{ x.monto }}</b></div>{% empty %}<p class="vacio">Sin contratista asignado</p>{% endfor %}
+        {% if c.f.contratos|length > 3 %}<p class="mini">y {{ c.f.contratos|length|add:"-3" }} más</p>{% endif %}</div>
+      <div class="tarjeta t-hit"><h4 class="tit">Hitos<img class="ico-t" src="{{ c.iconos.hitos }}" alt=""></h4>
+        <div class="hit-top"><b>{{ c.f.hitos }}</b><span>cumplidos</span>{% if c.fijos.hitos_atrasados %}<span class="chip ch-rojo">{{ c.fijos.hitos_atrasados }} atrasado{{ c.fijos.hitos_atrasados|pluralize }}</span>{% endif %}</div>
+        <div class="pista"><i class="b-verde" style="width: {{ c.f.barras.hitos|stringformat:'.1f' }}%"></i></div>
+        <ul class="puntos">{% for h in c.hitos_periodo|slice:":2" %}<li>{{ h }}</li>{% empty %}<li class="vacio">Ninguno en el período</li>{% endfor %}</ul></div>
+    </div>
+    <div class="der">
+      <div class="cuad q-bloqueo"><h4>Bloqueo</h4><ul>{% for x in c.bloqueo|slice:":4" %}<li>{{ x|truncatechars:150 }}</li>{% empty %}<li class="vacio">Sin bloqueos</li>{% endfor %}</ul></div>
+      <div class="cuad q-riesgo"><h4>Riesgo</h4><ul>{% for x in c.riesgos|slice:":4" %}<li>{{ x|truncatechars:150 }}</li>{% empty %}<li class="vacio">Sin riesgos identificados</li>{% endfor %}</ul></div>
+      <div class="cuad q-mitigacion"><h4>Acciones de mitigación</h4><ul>{% for x in c.mitigacion|slice:":4" %}<li>{{ x|truncatechars:150 }}</li>{% empty %}<li class="vacio">Sin acciones registradas</li>{% endfor %}</ul></div>
+      <div class="cuad q-lookahead"><h4>Lookahead</h4><ul>{% for x in c.lookahead|slice:":4" %}<li>{{ x|truncatechars:150 }}</li>{% empty %}<li class="vacio">Sin próximos hitos</li>{% endfor %}</ul></div>
+    </div>
+  </div>
+  {% include "reg_ejecutivo/pdf/_pie.html" %}
+</section>
+
+{% comment %} 3 · Estado del reporte {% endcomment %}
+<section class="lamina">
+  <h2 class="titulo">Estado del reporte</h2>
+  <div class="kpis3">
+    <div><small>Último avance cuantificado (real / plan)</small><b class="grande">{{ c.f.real }} / {{ c.f.plan }}</b><p>Avance global del proyecto con corte al {{ c.f.corte }}.</p></div>
+    <div><small>Fecha de corte</small><b class="grande">{{ c.f.corte_corto }}</b><p>Período {{ c.f.periodo }}.</p></div>
+    <div><small>Contratistas</small><b class="grande">{{ c.f.contratos|length }} contratista{{ c.f.contratos|length|pluralize }}</b><p>{% for x in c.f.contratos %}{{ x.texto }}{% if not forloop.last %} · {% endif %}{% endfor %}</p></div>
+  </div>
+  <div class="dos">
+    <div class="bloque"><h3>Lo ejecutado en el período</h3>
+      <ul class="lista-media">{% for x in c.fijos.resumen|slice:":5" %}<li>{{ x }}</li>{% empty %}<li class="vacio">Sin actividades registradas en Gabinete.</li>{% endfor %}</ul></div>
+    {% if c.fijos.estado_justificacion %}<div class="bloque"><h3>Estado general: {{ c.semaforo_texto }}</h3><p class="parrafo">{{ c.fijos.estado_justificacion }}</p></div>{% endif %}
+  </div>
+  <div class="bloque decision"><h3>Puntos que requieren decisión o confirmación</h3>
+    <ul class="lista-grande">{% for x in c.decisiones|slice:":5" %}<li>{{ x }}</li>{% empty %}<li class="vacio">Ninguno por ahora.</li>{% endfor %}</ul></div>
+  {% include "reg_ejecutivo/pdf/_pie.html" %}
+</section>
+
+{% if c.fijos.varios %}
+{% comment %} 3b · Avance por servicio (solo con dos o más servicios) {% endcomment %}
+<section class="lamina">
+  <h2 class="titulo">Avance por servicio <span>· Corte al {{ c.f.corte }}</span></h2>
+  <table class="tabla">
+    <thead><tr><th>Servicio</th><th>Contratista</th><th class="num">Contrato</th><th class="num">Real</th><th class="num">Plan</th><th>Brecha</th><th class="num">SPI</th><th>Fin contractual</th><th>Estado</th></tr></thead>
+    <tbody>{% for s in c.f.servicios %}<tr>
+      <td class="nombre">{{ s.nombre }}</td><td>{{ s.contratista }}</td><td class="num">{{ s.monto }}</td>
+      <td class="num"><b>{{ s.real }}</b></td><td class="num">{{ s.plan }}</td>
+      <td><span class="chip ch-{{ s.tono_brecha }}">{{ s.brecha }}</span></td><td class="num">{{ s.spi }}</td><td>{{ s.fin }}</td>
+      <td><span class="punto p-{{ s.semaforo }}"></span> {{ s.estado }}</td></tr>{% endfor %}
+    <tr class="total"><td class="nombre">Proyecto</td><td></td><td class="num">{{ c.f.total }}</td><td class="num"><b>{{ c.f.real }}</b></td><td class="num">{{ c.f.plan }}</td>
+      <td><span class="chip ch-{{ c.f.tono_brecha }}">{{ c.f.brecha }}</span></td><td class="num">{{ c.f.spi }}</td><td>{{ c.f.fecha_fin }}</td><td><span class="punto p-{{ c.semaforo }}"></span> {{ c.semaforo_texto }}</td></tr></tbody>
+  </table>
+  <div class="barras-servicios">{% for s in c.f.servicios %}<div class="bs"><span class="bs-n">{{ s.nombre }}</span>
+    <div class="pista grueso"><i class="b-azul" style="width: {{ s.real_n|stringformat:'.1f' }}%"></i></div>
+    <div class="pista grueso plan"><i class="b-naranja" style="width: {{ s.plan_n|stringformat:'.1f' }}%"></i></div></div>{% endfor %}</div>
+  {% include "reg_ejecutivo/pdf/_pie.html" %}
+</section>
+{% endif %}
+
+{% comment %} 4 · Avance del proyecto {% endcomment %}
+<section class="lamina">
+  <h2 class="titulo">Avance del proyecto <span>· Corte al {{ c.f.corte }}</span></h2>
+  <div class="tarjetas4">
+    <div class="k k-real"><small>Avance real</small><b>{{ c.f.real }}</b><span>al corte</span></div>
+    <div class="k k-plan"><small>Avance plan</small><b>{{ c.f.plan }}</b><span>al corte</span></div>
+    <div class="k k-brecha t-{{ c.f.tono_brecha }}"><small>Brecha</small><b>{{ c.f.brecha }}</b><span>vs plan{% if c.f.spi != '—' %} · SPI {{ c.f.spi }}{% endif %}</span></div>
+    <div class="k k-fin"><small>Término plan</small><b>{{ c.f.fin_corto }}</b><span>{% if c.fijos.fin_proyectado %}proyectado {{ c.f.fin_proyectado }}{% else %}fin contractual {{ c.f.fecha_fin }}{% endif %}</span></div>
+  </div>
+  <div class="curva">{% if c.curva_svg %}<img src="{{ c.curva_svg }}" alt="Curva S">{% else %}<p class="vacio">Sin datos suficientes para la curva S.</p>{% endif %}</div>
+  {% include "reg_ejecutivo/pdf/_pie.html" %}
+</section>
+
+{% comment %} 4b · Hitos {% endcomment %}
+{% for pagina in c.paginas_hitos %}
+<section class="lamina">
+  <h2 class="titulo">Hitos <span>· {{ c.f.hitos }} cumplidos{% if c.paginas_hitos|length > 1 %} · {{ forloop.counter }} de {{ c.paginas_hitos|length }}{% endif %}</span></h2>
+  {% with lh=c.f.linea_hitos %}
+  <div class="lh" style="width: {{ lh.ancho }}px;">
+    <div class="lh-eje"></div><div class="lh-hecho" style="width: {{ lh.corte_x|stringformat:'.1f' }}px;"></div>
+    {% for t in lh.ticks %}<span class="lh-tick" style="left: {{ t.x|stringformat:'.1f' }}px;"></span><span class="lh-mes" style="left: {{ t.x|stringformat:'.1f' }}px;">{{ t.texto }}</span>{% endfor %}
+    <div class="lh-corte" style="left: {{ lh.corte_x|stringformat:'.1f' }}px;"></div><span class="lh-corte-t" style="left: {{ lh.corte_x|stringformat:'.1f' }}px;">Corte {{ lh.corte }}</span>
+    {% for m in lh.hitos %}<span class="lh-hito" style="left: {{ m.x|stringformat:'.1f' }}px; background: #{{ m.hex }};">{{ m.n }}</span>{% endfor %}
+  </div>
+  {% endwith %}
+  <table class="tabla tabla-hitos">
+    <thead><tr><th class="num">N.º</th><th>Hito</th><th>Fecha prevista</th><th>Cumplido el</th><th>Estado</th></tr></thead>
+    <tbody>{% for h in pagina %}<tr><td class="num"><span class="nro ch-{{ h.tono }}">{{ h.n }}</span></td><td class="nombre">{{ h.nombre }}</td><td>{{ h.fecha }}</td><td>{{ h.cumplido }}</td>
+      <td><span class="chip ch-{{ h.tono }}">{{ h.texto }}</span></td></tr>{% endfor %}</tbody>
+  </table>
+  {% include "reg_ejecutivo/pdf/_pie.html" %}
+</section>
+{% endfor %}
+
+{% comment %} 4c · Cambios y reclamos (si el reporte los incluye) {% endcomment %}
+{% for pagina in c.paginas_cambios %}
+<section class="lamina">
+  <h2 class="titulo">Cambios y reclamos <span>· {{ c.cambios_incluidos|length }}{% if c.paginas_cambios|length > 1 %} · {{ forloop.counter }} de {{ c.paginas_cambios|length }}{% endif %}</span></h2>
+  <p class="nota-cambios">Solicitudes identificadas para que se conozcan: no modifican el contrato ni la línea base.</p>
+  <table class="tabla tabla-cambios">
+    <thead><tr><th>Código</th>{% if c.fijos.varios %}<th>Servicio</th>{% endif %}<th>Necesidad identificada</th><th>Qué cambia</th><th class="num">Precio</th><th class="num">Plazo</th><th>Estado</th></tr></thead>
+    <tbody>{% for x in pagina %}<tr>
+      <td class="nombre">{{ x.codigo }}{% if x.nuevo %}<br><span class="chip ch-azul">Nuevo</span>{% endif %}</td>
+      {% if c.fijos.varios %}<td>{{ x.servicio }}</td>{% endif %}
+      <td class="necesidad">{{ x.necesidad }}<small>Identificado el {{ x.fecha }}</small></td><td>{{ x.que_cambia }}</td>
+      <td class="num">{{ x.precio }}</td><td class="num">{{ x.plazo }}</td>
+      <td><span class="chip ch-{{ x.tono }}">{{ x.estado }}</span>{% if x.cierre %}<small>el {{ x.cierre }}{% if x.comentario %} · {{ x.comentario }}{% endif %}</small>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% include "reg_ejecutivo/pdf/_pie.html" %}
+</section>
+{% endfor %}
+
+{% comment %} 4d · Nueva línea base (si el reporte la explica) {% endcomment %}
+{% for pagina in c.paginas_bases %}
+<section class="lamina">
+  <h2 class="titulo">Nueva línea base <span>· {{ c.bases_incluidas|length }}{% if c.paginas_bases|length > 1 %} · {{ forloop.counter }} de {{ c.paginas_bases|length }}{% endif %}</span></h2>
+  <p class="nota-cambios">La línea base cambia por un cambio aprobado: desde su fecha de vigencia el avance se mide contra la versión nueva (hasta entonces, contra la anterior).</p>
+  {% for b in pagina %}
+  <div class="lb-card">
+    <div class="lb-cab">{% if b.servicio %}<span class="chip ch-azul">{{ b.servicio }}</span>{% endif %}<b>Versión {{ b.version }}</b><span>rige desde {{ b.desde }}</span>{% if b.futura %}<span class="chip ch-amarillo">Aprobada · aún no rige</span>{% endif %}{% if b.nueva %}<span class="chip ch-azul">Nueva</span>{% endif %}</div>
+    <div class="lb-cols">
+      <div class="lb-txt">
+        <p><small>Documento de respaldo</small>{{ b.documento }}</p>
+        <p><small>Motivo</small>{{ b.motivo }}</p>
+        {% if b.atiende %}<p><small>Atiende los cambios y reclamos</small>{{ b.atiende }} {% if b.futura %}<span class="chip ch-amarillo">Se resuelven al regir</span>{% else %}<span class="chip ch-verde">Resueltos</span>{% endif %}</p>{% endif %}
+        {% if b.aprobada %}<p><small>Aprobada el</small>{{ b.aprobada }}</p>{% endif %}
+      </div>
+      <div class="lb-der">
+        {% if b.valores %}<table class="tabla tabla-lb"><thead><tr><th>Qué cambió</th><th class="num">Antes</th><th class="num">Ahora</th></tr></thead>
+          <tbody>{% for v in b.valores %}<tr><td>{{ v.etiqueta }}</td><td class="num">{{ v.antes }}</td><td class="num"><b>{{ v.ahora }}</b></td></tr>{% endfor %}</tbody></table>{% endif %}
+        <ul class="lb-det">{% for d in b.detalle %}<li><b>{{ d.etiqueta }} ({{ d.n }}):</b> {{ d.texto }}</li>{% empty %}{% if not b.valores %}<li class="vacio">Sin diferencias en valores, ítems ni hitos.</li>{% endif %}{% endfor %}</ul>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  {% include "reg_ejecutivo/pdf/_pie.html" %}
+</section>
+{% endfor %}
+
+{% comment %} 5 · Próximas actividades {% endcomment %}
+<section class="lamina">
+  <h2 class="titulo">Próximas actividades</h2>
+  {% if c.lookahead_grupos %}
+  <div class="prox-grupos">{% for nombre, items in c.lookahead_grupos %}<div class="prox-g">
+    {% if nombre %}<h3>{{ nombre }}</h3>{% endif %}
+    <ul>{% for x in items %}<li>{{ x }}</li>{% empty %}<li class="vacio">Sin próximos hitos pendientes.</li>{% endfor %}</ul></div>{% endfor %}</div>
+  {% else %}
+  <ul class="lista-grande proximas">{% for x in c.lookahead %}<li>{{ x }}</li>{% empty %}<li class="vacio">Sin próximos hitos pendientes.</li>{% endfor %}</ul>
+  {% endif %}
+  {% include "reg_ejecutivo/pdf/_pie.html" %}
+</section>
+
+{% comment %} 6+ · Registro fotográfico {% endcomment %}
+{% for pagina in c.paginas_fotos %}
+<section class="lamina">
+  <h2 class="titulo">Registro fotográfico <span>· {{ c.fotos|length }} foto{{ c.fotos|length|pluralize:'s' }}</span>{% if c.paginas_fotos|length > 1 %} <span>· {{ forloop.counter }} de {{ c.paginas_fotos|length }}</span>{% endif %}</h2>
+  <div class="fotos g{{ pagina|length }}">{% for f in pagina %}<figure><div class="marco"><img src="{{ f.url }}" alt=""></div><figcaption><b>{{ f.titulo }}</b>{% if f.leyenda %} · {{ f.leyenda }}{% endif %}</figcaption></figure>{% endfor %}</div>
+  {% include "reg_ejecutivo/pdf/_pie.html" %}
+</section>
+{% endfor %}
+</body></html>

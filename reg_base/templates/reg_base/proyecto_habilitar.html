@@ -1,0 +1,66 @@
+{% extends "shell.html" %}
+{% load interfaz static %}
+{% block page_title %}Habilitar {{ termino_proyecto|lower }} para supervisión{% endblock %}
+{% block content_main %}
+{% url 'reg_base:proyectos' as url_lista %}
+{% encabezado titulo=titulo descripcion="Elige qué servicio se supervisa, con el nombre que tiene en su contrato (el del proyecto es otro), y qué supervisión se hace de él. Si el contrato está dividido en varios servicios, enciende «El proyecto tiene más de un servicio»." volver_url=url_lista volver_texto=termino_proyectos %}{% endencabezado %}
+<form method="post" class="card max-w-4xl bg-base-100" id="form-habilitar"><div class="card-body gap-4">
+  {% csrf_token %}
+  {% if errores %}<div role="alert" class="alert alert-error text-sm">{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}
+    <ul class="list-none">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <label for="id_proyecto" class="mb-1 block text-sm font-medium">{{ termino_proyecto }}<span class="text-error" aria-hidden="true"> *</span></label>
+      <select id="id_proyecto" name="proyecto" class="select w-full" required>
+        <option value="">Elige el {{ termino_proyecto|lower }}…</option>
+        {% for c in candidatos %}<option value="{{ c.pk }}"{% if c == proyecto_sel %} selected{% endif %}>{% if c.codigo %}{{ c.codigo }} · {% endif %}{{ c.nombre }}</option>{% endfor %}
+        {% if url_nuevo_proyecto %}<option value="" data-ir="{{ url_nuevo_proyecto }}" class="opcion-agregar">＋ Agregar {{ termino_proyecto|lower }}…</option>{% endif %}
+      </select>
+      {% if url_nuevo_proyecto %}<p class="mt-1 text-xs text-base-content/70">¿No está en la lista? Elige la última opción para crearlo; al guardarlo vuelves aquí con él elegido.</p>{% endif %}
+    </div>
+    <div>
+      <span class="mb-1 block text-sm font-medium">Servicios</span>
+      <label for="id_varios" class="flex h-10 cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" role="switch" id="id_varios" name="varios" class="toggle toggle-success" aria-describedby="ayuda-varios">
+        El proyecto tiene más de un servicio
+      </label>
+      <p id="ayuda-varios" class="mt-1 text-xs text-base-content/70">Enciéndelo si el proyecto se contrató por partes (p. ej. obra civil, suministro y montaje): cada servicio se supervisa por separado. Apagado, se supervisa uno solo.</p>
+    </div>
+  </div>
+  <div class="grid gap-3" id="servicios-filas" aria-live="polite"></div>
+  <div><button type="button" class="btn btn-ghost btn-sm gap-1" id="agregar-servicio" hidden>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar servicio</button></div>
+  <div class="card-actions justify-end">
+    <a href="{{ url_lista }}" class="btn btn-ghost">Cancelar</a>
+    <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Habilitar</button>
+  </div>
+</div></form>
+<template id="plantilla-servicio">
+  <div class="superficie grid items-start gap-3 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_auto_auto]" data-fila>
+    <input type="hidden" name="fila" value="__K__">
+    <input type="hidden" name="id___K__" data-campo="id">
+    <div>
+      <label for="nombre___K__" class="mb-1 block text-sm font-medium">Nombre del servicio<span class="text-error" aria-hidden="true"> *</span></label>
+      <input id="nombre___K__" name="nombre___K__" data-campo="nombre" class="input w-full" maxlength="120" placeholder="Construcción" required aria-describedby="ayuda-nombre___K__">
+      <p id="ayuda-nombre___K__" class="mt-1 text-xs text-base-content/70">Como en el contrato</p>
+    </div>
+    <div>
+      <label for="contratista___K__" class="mb-1 block text-sm font-medium">Contratista</label>
+      <select id="contratista___K__" name="contratista___K__" data-campo="contratista" data-contratistas class="select w-full">
+        <option value="">—</option>
+        {% for c in contratistas %}<option value="{{ c.pk }}">{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <fieldset class="grid gap-1 sm:pt-6">
+      <legend class="sr-only">Supervisión</legend>
+      {% for t, nombre in tipos_activos %}
+      <label class="flex items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" name="{{ t }}___K__" data-campo="{{ t }}" class="checkbox checkbox-sm"> {{ nombre }}</label>
+      {% endfor %}
+    </fieldset>
+    {% include "reg_base/_equipo_casillas.html" with clave="__K__" %}
+    <button type="button" class="btn-icono icono-peligro sm:col-start-4 sm:row-start-1 sm:mt-7" data-quitar title="Quitar este servicio" aria-label="Quitar este servicio">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
+  </div>
+</template>
+{% if puede_contratistas %}{% include "components/contratista_rapido.html" %}{% endif %}
+{{ datos_js|json_script:"datos-habilitar" }}
+<script src="{% static 'js/reg-habilitar-proyecto.js' %}" defer></script>
+{% endblock %}

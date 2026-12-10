@@ -11,7 +11,7 @@ from reg_actividades.widgets import registrar
 from reg_actividades.widgets.base import WidgetBase
 
 from . import calculo, grafico, servicios
-from .models import OrdenCambio, PlanillaPago
+from .models import Hito, OrdenCambio, PlanillaPago
 
 PLANTILLAS = 'reg_gabinete_base/widgets/'
 
@@ -58,6 +58,7 @@ class AvanceItemsWidget(WidgetBase):
 
     POST: `__q_<id>` (cantidad), `__j_<id>` (justificación) y `__sin_avance`."""
     slug = 'avance_items_widget'
+    titulo_propio = True   # el detalle no repite su título ni la marca «opcional»: lo pinta su plantilla
     nombre = 'Avance físico por ítem'
     plantilla = PLANTILLAS + 'avance.html'
     icono = 'chart'
@@ -122,7 +123,8 @@ class AvanceItemsWidget(WidgetBase):
             f['justificacion'] = justificaciones.get(str(f['id']), '')
         grupos = list(dict.fromkeys(f['agrupador'] for f in filas if f['agrupador']))
         return {**base, 'filas': filas, 'grupos': grupos, 'sin_avance': bool(datos.get('sin_avance')),
-                'curva_svg': grafico.svg_curva(med['curva'], corte=ctx.registro.fecha), 'ind': med['ind'],
+                'curva_svg': grafico.svg_curva(med['curva'], corte=ctx.registro.fecha,
+                                                    valores={'programado': med['ind']['pct_programado'], 'real': med['ind']['pct_real']}), 'ind': med['ind'],
                 'visitas': cache(ctx, 'visitas', lambda: servicios.fotos_de_campo(ctx.registro))}
 
 
@@ -134,25 +136,127 @@ class SoloLectura(WidgetBase):
 
 
 @registrar
-class HitosWidget(SoloLectura):
+class EstadoGeneralWidget(WidgetBase):
+    """Estado general del proyecto en la semana. Lo fija el supervisor, pero parte del análisis de lo ejecutado: el
+    sistema propone el estado (SPI y plazo, `calculo.estado_sugerido`) y la persona lo confirma. Si elige otro,
+    debe justificarlo. Sin el avance físico cargado no hay análisis y no se puede fijar.
+    POST: `__estado` y `__justificacion`. Datos: {estado, sugerido, justificacion}."""
+    slug = 'estado_general_widget'
+    nombre = 'Estado general'
+    plantilla = PLANTILLAS + 'estado_general.html'
+    icono = 'chart'
+    OPCIONES = ('En plazo', 'Con atraso', 'Crítico')
+
+    def _sugerido(self, ctx):
+        med = medicion(ctx)
+        return med['estado_sugerido'][1] if med else None
+
+    def _analisis_listo(self, ctx):
+        return cache(ctx, 'avance_cargado', lambda: servicios.avance_cargado(ctx.registro))
+
+    def leer(self, post, files, config, ctx=None):
+        if not self._analisis_listo(ctx):
+            return {}, []   # sin análisis no hay estado que fijar; el resto del capítulo sí se guarda y el estado queda pendiente
+        sugerido = self._sugerido(ctx)
+        estado = str(post.get(self.nombre_campo('estado')) or '').strip() or sugerido
+        justificacion = ' '.join(str(post.get(self.nombre_campo('justificacion')) or '').split())
+        if estado not in self.OPCIONES:
+            return {}, ['Elige el estado general: En plazo, Con atraso o Crítico.']
+        if estado != sugerido and len(justificacion) < 10:
+            return {}, [f'El análisis del avance indica «{sugerido}». Para fijar «{estado}», explica por qué (mínimo 10 caracteres).']
+        return {'estado': estado, 'sugerido': sugerido, 'justificacion': justificacion if estado != sugerido else ''}, []
+
+    def nivel(self, datos, config, ctx):
+        return 3 if (datos or {}).get('estado') else 1
+
+    def contexto(self, datos, config, ctx):
+        datos = datos or {}
+        med = medicion(ctx)
+        sugerido = self._sugerido(ctx)
+        listo = self._analisis_listo(ctx)
+        elegido = datos.get('estado') or (sugerido if listo else '')
+        return {'etiqueta': config.get('label', self.nombre), 'med': med, 'prefijo': self.slug, 'opciones': self.OPCIONES,
+                'sugerido': sugerido, 'listo': listo, 'elegido': elegido, 'justificacion': datos.get('justificacion', ''),
+                'cambio_analisis': bool(datos.get('estado') and datos.get('sugerido') and datos['sugerido'] != sugerido),
+                'guardado_sugerido': datos.get('sugerido', ''), 'capitulo_avance': 'gb_avance_fisico'}
+
+
+@registrar
+class HitosWidget(WidgetBase):
+    """Plazo e hitos. Los hitos de ítems se calculan solos; en los de contrato (sin ítems) el supervisor marca la
+    fecha en que se cumplieron. Esa fecha vive en `Hito.cumplido` (no en el informe, como las planillas): cada informe la lee contra su
+    corte. POST: `__cumplido_<id del hito>` (fecha o vacío)."""
     slug = 'hitos_widget'
     nombre = 'Plazo e hitos'
     plantilla = PLANTILLAS + 'hitos.html'
     icono = 'calendar'
 
+    def _de_contrato(self, ctx):
+        """Hitos de contrato de la línea base vigente al corte, con su fila (para leer y guardar `cumplido`)."""
+        med = medicion(ctx)
+        if not med:
+            return []
+        ids = [h['id'] for h in med['hitos'] if h['tipo'] == 'contrato' and h['id']]
+        filas = Hito.objects.filter(base=med['pg'], pk__in=ids).in_bulk()
+        return [(h, filas[h['id']]) for h in med['hitos'] if h['tipo'] == 'contrato' and h['id'] in filas]
+
+    def editables(self, ctx):
+        """Los que este informe puede marcar: sin cumplir, o cumplidos hasta su corte (uno marcado desde un informe
+        posterior no se toca aquí)."""
+        corte = ctx.registro.fecha
+        return [(h, o) for h, o in self._de_contrato(ctx) if o.cumplido is None or o.cumplido <= corte]
+
+    def leer(self, post, files, config, ctx=None):
+        corte, cambios, errores = ctx.registro.fecha, {}, []
+        for h, o in self.editables(ctx):
+            campo = self.nombre_campo(f'cumplido_{o.pk}')
+            if campo not in post:
+                continue
+            texto = str(post.get(campo) or '').strip()
+            valor = _fecha(texto) if texto else None
+            if texto and valor is None:
+                errores.append(f'«{o.nombre}»: la fecha de cumplimiento no es válida.')
+            elif valor and valor > corte:
+                errores.append(f'«{o.nombre}»: no puede cumplirse después del corte del reporte ({corte:%d/%m/%Y}).')
+            elif valor != o.cumplido:
+                cambios[o.pk] = valor
+        return ({'cumplidos': cambios} if cambios else {}), errores
+
+    def persistir(self, datos, config, ctx):
+        for pk, valor in datos.pop('cumplidos', {}).items():   # en `DatoPaso` no queda nada
+            Hito.objects.filter(pk=pk).update(cumplido=valor)
+        olvidar(ctx)
+
+    def nivel(self, datos, config, ctx):
+        return 3
+
+    def vacio(self, datos):
+        return True
+
     def contexto(self, datos, config, ctx):
-        return {'etiqueta': config.get('label', self.nombre), 'med': medicion(ctx)}
+        editables = {o.pk for _, o in self.editables(ctx)}
+        return {'etiqueta': config.get('label', self.nombre), 'med': medicion(ctx), 'editables': editables,
+                'prefijo': self.slug}
 
 
 @registrar
 class ResumenHallazgosWidget(SoloLectura):
     slug = 'resumen_hallazgos_widget'
-    nombre = 'Hallazgos de campo'
+    nombre = 'Observaciones de campo'
     plantilla = PLANTILLAS + 'hallazgos.html'
     icono = 'alert-triangle'
 
+    def nivel(self, datos, config, ctx):
+        """Sin observaciones en el período no hay nada que mostrar. Una abierta al corte sin comentario de este reporte deja
+        el capítulo con pendientes (las cerradas después del corte ya no se tocan desde aquí); cerrada o comentada, atendida."""
+        resumen = cache(ctx, 'hallazgos', lambda: servicios.hallazgos_del_periodo(ctx.registro))
+        if not resumen['lista']:
+            return 1
+        return 2 if any(not h.cerrado_al_corte and h.estado != 'cerrado' and not h.comentario for h in resumen['lista']) else 3
+
     def contexto(self, datos, config, ctx):
-        return {'etiqueta': config.get('label', self.nombre),
+        return {'etiqueta': config.get('label', self.nombre), 'registro_pk': ctx.registro.pk, 'corte': ctx.registro.fecha,
+                'puede_cerrar': bool(ctx.puede_escribir and not ctx.registro.concluido),
                 'resumen': cache(ctx, 'hallazgos', lambda: servicios.hallazgos_del_periodo(ctx.registro))}
 
 
@@ -168,11 +272,18 @@ class RecursosSemanaWidget(SoloLectura):
                 'visitas': cache(ctx, 'visitas', lambda: servicios.fotos_de_campo(ctx.registro))}
 
 
+ETAPA_ANEXO = 'gb_anexos'   # etapa (de `reg_fotos.Foto`) de las imágenes propias que se suben al anexo
+
+
 @registrar
 class FotosCampoWidget(WidgetBase):
-    """Elige, entre las fotos de las visitas de campo del período, las que van al informe. POST: `__foto` (ids)."""
+    """Anexo del reporte: elige, entre las fotos de las visitas de campo del período, las que van al informe, y agrega
+    imágenes propias (planos, capturas, documentos…; no exigen fecha ni ubicación y van todas al anexo).
+    POST: `__foto` (ids de campo) y `__desc_<id>` (pie de cada imagen propia). Las propias se suben con su propio botón
+    (`views.anexo_subir`, AJAX), no con este formulario."""
     slug = 'fotos_campo_widget'
-    nombre = 'Fotos de campo para el anexo'
+    titulo_propio = True   # el detalle no repite su título ni «opcional»: lo pinta su plantilla en dos secciones
+    nombre = 'Anexos'
     plantilla = PLANTILLAS + 'fotos_campo.html'
     icono = 'camera'
     MAXIMO = 40
@@ -180,20 +291,46 @@ class FotosCampoWidget(WidgetBase):
     def _visitas(self, ctx):
         return cache(ctx, 'visitas', lambda: servicios.fotos_de_campo(ctx.registro))
 
+    def propias(self, ctx):
+        from django.contrib.contenttypes.models import ContentType
+        from reg_fotos.models import Foto
+        ct = ContentType.objects.get_for_model(type(ctx.registro))
+        return list(Foto.objects.filter(content_type=ct, object_id=ctx.registro.pk, etapa=ETAPA_ANEXO))
+
     def leer(self, post, files, config, ctx=None):
         validas = {str(f.pk) for v in self._visitas(ctx) for f in v['fotos']}
         elegidas = [int(x) for x in _lista(post, self.nombre_campo('foto')) if x in validas]
-        errores = [f'Elige como máximo {self.MAXIMO} fotos.'] if len(elegidas) > self.MAXIMO else []
-        return ({'fotos': elegidas} if elegidas else {}), errores
+        propias = self.propias(ctx)
+        errores = [f'Elige como máximo {self.MAXIMO} fotos de campo.'] if len(elegidas) > self.MAXIMO else []
+        pies = {str(f.pk): ' '.join(str(post.get(self.nombre_campo(f'desc_{f.pk}'), f.descripcion) or '').split())[:128]
+                for f in propias}
+        datos = {}
+        if elegidas:
+            datos['fotos'] = elegidas
+        if pies:
+            datos['pies'] = pies   # se guarda en cada Foto (persistir) y no queda en el paso
+        return datos, errores
+
+    def persistir(self, datos, config, ctx):
+        pies = datos.pop('pies', {})
+        for f in self.propias(ctx):
+            nuevo = pies.get(str(f.pk))
+            if nuevo is not None and nuevo != f.descripcion:
+                f.descripcion = nuevo
+                f.save(update_fields=['descripcion'])
 
     def nivel(self, datos, config, ctx):
-        return 3 if (datos or {}).get('fotos') else 1
+        return 3 if (datos or {}).get('fotos') or self.propias(ctx) else 1
 
     def contexto(self, datos, config, ctx):
+        from django.urls import reverse
         elegidas = set((datos or {}).get('fotos') or [])
         visitas = [v for v in self._visitas(ctx) if v['fotos']]
+        pk = ctx.registro.pk
         return {'etiqueta': config.get('label', self.nombre), 'campo': self.nombre_campo('foto'), 'visitas': visitas,
-                'elegidas': elegidas, 'maximo': self.MAXIMO}
+                'elegidas': elegidas, 'maximo': self.MAXIMO, 'propias': self.propias(ctx), 'prefijo': self.slug,
+                'url_subir': reverse('reg_gabinete_base:anexo_subir', args=[pk]),
+                'url_quitar': reverse('reg_gabinete_base:anexo_quitar', args=[pk, 0])}
 
 
 class FilasWidget(WidgetBase):
@@ -267,12 +404,14 @@ class FilasWidget(WidgetBase):
 @registrar
 class PlanillasWidget(FilasWidget):
     slug = 'planillas_widget'
+    titulo_propio = True   # el detalle no repite su título ni la marca «opcional»: lo pinta su plantilla
     nombre = 'Planillas de pago'
     plantilla = PLANTILLAS + 'planillas.html'
     icono = 'file-text'
     modelo = PlanillaPago
-    CAMPOS = ('numero', 'monto', 'presentada', 'aprobada', 'pagada')
+    CAMPOS = ('tipo', 'numero', 'monto', 'presentada', 'aprobada', 'pagada')
     CAMPO_FECHA = 'presentada'
+    TIPOS = PlanillaPago.Tipo.choices
 
     def leer(self, post, files, config, ctx=None):
         existentes = {str(o.pk): o for o in self.objetos(ctx)}
@@ -281,13 +420,16 @@ class PlanillasWidget(FilasWidget):
         for f in self._crudas(post):
             if not any(f[c] for c in ('id', 'numero', 'monto')):
                 continue   # fila en blanco
+            f['tipo'] = f['tipo'] or PlanillaPago.Tipo.AVANCE
             pk = f.pop('id')
             if pk and pk not in existentes:
                 errores.append('Una planilla del formulario ya no existe: vuelve a abrir el capítulo.')
                 continue
             filas.append({'id': int(pk) if pk else None, **f})
-            nombre = f'Planilla {f["numero"] or len(filas)}'
-            monto = _decimal(f['monto'])
+            nombre = f'{"Anticipo" if f["tipo"] == PlanillaPago.Tipo.ANTICIPO else "Planilla"} {f["numero"] or len(filas)}'
+            if f['tipo'] not in PlanillaPago.Tipo.values:
+                errores.append(f'{nombre}: el tipo no es válido.')
+            monto = calculo.leer_monto(f['monto'])
             fechas = {c: _fecha(f[c]) for c in ('presentada', 'aprobada', 'pagada')}
             if not f['numero'] or len(f['numero']) > 30:
                 errores.append(f'{nombre}: indica su número (hasta 30 caracteres).')
@@ -298,7 +440,7 @@ class PlanillasWidget(FilasWidget):
             elif fechas['presentada'] is None:
                 errores.append(f'{nombre}: indica cuándo se presentó.')
             elif fechas['presentada'] > ctx.registro.fecha:
-                errores.append(f'{nombre}: la presentación no puede ser posterior al corte del informe.')
+                errores.append(f'{nombre}: la presentación no puede ser posterior al corte del reporte.')
             elif fechas['aprobada'] and fechas['aprobada'] < fechas['presentada']:
                 errores.append(f'{nombre}: no puede aprobarse antes de presentarse.')
             elif fechas['pagada'] and (not fechas['aprobada'] or fechas['pagada'] < fechas['aprobada']):
@@ -309,7 +451,7 @@ class PlanillasWidget(FilasWidget):
         return datos, errores
 
     def valores(self, f):
-        return {'numero': f['numero'], 'monto': _decimal(f['monto']).quantize(Decimal('0.01')),
+        return {'tipo': f['tipo'], 'numero': f['numero'], 'monto': calculo.leer_monto(f['monto']).quantize(Decimal('0.01')),
                 'presentada': _fecha(f['presentada']), 'aprobada': _fecha(f['aprobada']), 'pagada': _fecha(f['pagada'])}
 
     def contexto(self, datos, config, ctx):
@@ -318,7 +460,7 @@ class PlanillasWidget(FilasWidget):
         corte = ctx.registro.fecha
         vista = [{'o': o, 'estado': o.estado_al(corte)[0], 'estado_texto': o.estado_al(corte)[1]} for o in todas]
         return {'etiqueta': config.get('label', self.nombre), 'prefijo': self.slug, 'med': med, 'filas': filas,
-                'vista': vista, 'fila_nueva': {'k': '__k__', 'o': None, 'numero': '', 'monto': '',
+                'vista': vista, 'tipos': self.TIPOS, 'fila_nueva': {'k': '__k__', 'o': None, 'tipo': PlanillaPago.Tipo.AVANCE, 'numero': '', 'monto': '',
                                                'presentada': corte.isoformat(), 'aprobada': '', 'pagada': ''}}
 
 
@@ -329,21 +471,72 @@ class CambiosWidget(FilasWidget):
     plantilla = PLANTILLAS + 'cambios.html'
     icono = 'user-switch'
     modelo = OrdenCambio
-    CAMPOS = ('tipo', 'descripcion', 'monto', 'dias', 'fecha_solicitud', 'estado', 'fecha_resolucion')
+    CAMPOS = ('descripcion', 'dias', 'fecha_solicitud', 'estado', 'fecha_resolucion')
+    CAMPOS_ITEM = ('item', 'cod', 'desc', 'und', 'cant', 'pu')   # una lista por campo: la fila i de cada una es un ítem
     CAMPO_FECHA = 'fecha_solicitud'
 
-    def _aprueba(self, ctx):
-        return ctx.user is not None and tiene_capacidad(ctx.user, 'reg.gabinete_base.linea_base', ctx.registro.empresa)
+    def _items_base(self, ctx):
+        """Ítems de la versión de la línea base vigente al corte (de donde se eligen los ítems existentes)."""
+        pg = cache(ctx, 'pg', lambda: servicios.proyecto_habilitado(ctx.registro))
+        version = servicios.version_al(pg, ctx.registro.fecha) if pg else None
+        return [{'id': i['id'], 'codigo': i.get('codigo') or '', 'descripcion': i['descripcion'], 'unidad': i['unidad'],
+                 'cantidad': i['cantidad'], 'precio_unitario': i['precio_unitario']} for i in (version.datos['items'] if version else [])]
+
+    def _crudas(self, post):
+        for k in _lista(post, self.nombre_campo('fila')):
+            valor = lambda campo, k=k: str(post.get(self.nombre_campo(f'{campo}_{k}')) or '').strip()   # noqa: E731
+            listas = {c: [str(x).strip() for x in _lista(post, self.nombre_campo(f'it_{c}_{k}'))] for c in self.CAMPOS_ITEM}
+            n = max((len(v) for v in listas.values()), default=0)
+            items = [{c: (listas[c][i] if i < len(listas[c]) else '') for c in self.CAMPOS_ITEM} for i in range(n)]
+            yield {'id': valor('id'), **{c: valor(c) for c in self.CAMPOS}, 'comentario': valor('comentario'),
+                   'tipos': [t.strip() for t in _lista(post, self.nombre_campo(f'tipo_{k}'))], 'items_crudos': items}
+
+    def _leer_items(self, crudos, base, nombre, errores):
+        """Filas de la tabla de ítems ya validadas ([] si no hay). Las filas totalmente vacías se ignoran."""
+        por_id = {str(i['id']): i for i in base}
+        salida = []
+        for n, c in enumerate(crudos, 1):
+            if not any(c[x] for x in ('item', 'cod', 'desc', 'und', 'cant', 'pu')):
+                continue
+            etiqueta = f'{nombre}, ítem {n}'
+            accion = 'cantidad' if c['item'] else 'nueva'   # con ítem del contrato = cambia su cantidad; sin ítem = actividad nueva
+            existente = por_id.get(c['item']) if c['item'] else None
+            if c['item'] and existente is None:
+                errores.append(f'{etiqueta}: el ítem elegido ya no está en la línea base vigente.')
+                continue
+            if existente:
+                c['cod'] = c['cod'] or existente['codigo']
+                c['desc'] = c['desc'] or existente['descripcion']
+                c['und'] = c['und'] or existente['unidad']
+                c['pu'] = c['pu'] or existente['precio_unitario']
+            cant, pu = _decimal(c['cant']), calculo.leer_monto(c['pu'] or '0')
+            if not c['desc'] or len(c['desc']) > 300:
+                errores.append(f'{etiqueta}: escribe la descripción (hasta 300 caracteres).')
+            elif cant is None or cant == 0 or (accion == 'nueva' and cant < 0):
+                errores.append(f'{etiqueta}: la cantidad debe ser un número distinto de cero'
+                               f'{" y positivo" if accion == "nueva" else ""}.')
+            elif pu is None or pu < 0:
+                errores.append(f'{etiqueta}: el precio unitario no es válido.')
+            else:
+                salida.append({'accion': accion, 'item': int(c['item']) if c['item'] else None, 'codigo': c['cod'][:30],
+                               'descripcion': c['desc'], 'unidad': c['und'][:20], 'cantidad': str(cant), 'precio_unitario': format(pu.normalize(), 'f')})
+        return salida
 
     def bloqueado(self, objeto, ctx):
-        """Lo ya recogido en la línea base no se toca; lo resuelto solo lo edita quien puede aprobar."""
-        return objeto.linea_base_id is not None or (objeto.estado in OrdenCambio.RESUELTOS and not self._aprueba(ctx))
+        """Una solicitud es solo seguimiento: nunca se bloquea."""
+        return False
+
+    @staticmethod
+    def heredado(objeto, ctx):
+        """Identificado en un reporte anterior (antes del período de este): en este solo se le cambia el estado."""
+        return bool(ctx.registro.periodo_desde and objeto.fecha_solicitud < ctx.registro.periodo_desde)
 
     def leer(self, post, files, config, ctx=None):
         existentes = {str(o.pk): o for o in self.objetos(ctx)}
+        base = self._items_base(ctx)
         eliminar, errores, filas = [], [], []
         for x in _lista(post, self.nombre_campo('eliminar')):
-            if x in existentes and not self.bloqueado(existentes[x], ctx):
+            if x in existentes and not self.bloqueado(existentes[x], ctx) and not self.heredado(existentes[x], ctx):
                 eliminar.append(existentes[x].pk)
         for f in self._crudas(post):
             if not any(f[c] for c in ('id', 'descripcion')):
@@ -352,46 +545,80 @@ class CambiosWidget(FilasWidget):
             if pk and (pk not in existentes or self.bloqueado(existentes[pk], ctx)):
                 errores.append('Un cambio del formulario ya no se puede editar: vuelve a abrir el capítulo.')
                 continue
+            nombre = existentes[pk].codigo if pk else f'Cambio {len(filas) + 1}'
+            f['historial'] = list(existentes[pk].historial or []) if pk else []
+            if pk and self.heredado(existentes[pk], ctx):
+                o = existentes[pk]   # de un reporte anterior: se conserva todo y solo se toma el estado (y su fecha de cierre)
+                f.pop('items_crudos')
+                f.update(descripcion=o.descripcion, tipos=list(o.tipos or []), dias=str(o.dias or ''),
+                         fecha_solicitud=o.fecha_solicitud.isoformat(), items=list(o.items or []))
+            else:
+                f['items'] = self._leer_items(f.pop('items_crudos'), base, nombre, errores)
             filas.append({'id': int(pk) if pk else None, **f})
-            nombre = existentes[pk].codigo if pk else f'Cambio {len(filas)}'
             solicitud, resolucion = _fecha(f['fecha_solicitud']), _fecha(f['fecha_resolucion'])
             if not f['descripcion'] or len(f['descripcion']) > 2000:
                 errores.append(f'{nombre}: escribe la descripción (hasta 2000 caracteres).')
-            if f['tipo'] not in OrdenCambio.Tipo.values or f['estado'] not in OrdenCambio.Estado.values:
-                errores.append(f'{nombre}: tipo o estado no válidos.')
+            if not f['tipos'] or any(t not in OrdenCambio.Tipo.values for t in f['tipos']):
+                errores.append(f'{nombre}: marca al menos una opción (qué cambia o su impacto).')
                 continue
-            if f['monto'] and _decimal(f['monto']) is None:
-                errores.append(f'{nombre}: el monto no es válido.')
+            if f['estado'] not in OrdenCambio.Estado.values:
+                errores.append(f'{nombre}: estado no válido.')
+                continue
+            if pk and f['estado'] != existentes[pk].estado:
+                comentario = ' '.join(f['comentario'].split())
+                if len(comentario) < 10:
+                    errores.append(f'{nombre}: explica por qué cambia el estado (al menos 10 caracteres).')
+                else:
+                    usuario = ctx.user
+                    f['historial'].append({
+                        'fecha': date.today().strftime('%d/%m/%Y'), 'reporte': ctx.registro.numero,
+                        'de': OrdenCambio.Estado(existentes[pk].estado).label, 'a': OrdenCambio.Estado(f['estado']).label,
+                        'comentario': comentario[:500],
+                        'por': (usuario.get_full_name() or usuario.get_username()) if usuario else ''})
+            if 'plazo' not in f['tipos']:
+                f['dias'] = ''   # sin «Impacto en el plazo» no hay días
+            elif not f['dias'] or (f['dias'].lstrip('+-').isdigit() and not int(f['dias'])):
+                errores.append(f'{nombre}: si marcas «Impacto en el plazo», indica los días (+/−).')
             if f['dias'] and not (f['dias'].lstrip('+-').isdigit() and abs(int(f['dias'])) <= 3650):
                 errores.append(f'{nombre}: los días deben ser un número entero.')
             if solicitud is None:
-                errores.append(f'{nombre}: indica la fecha de solicitud.')
+                errores.append(f'{nombre}: indica la fecha de identificación.')
             elif solicitud > ctx.registro.fecha:
-                errores.append(f'{nombre}: la solicitud no puede ser posterior al corte del informe.')
+                errores.append(f'{nombre}: la fecha de identificación no puede ser posterior al corte del reporte.')
             if f['estado'] in OrdenCambio.RESUELTOS:
-                if not self._aprueba(ctx):
-                    errores.append(f'{nombre}: aprobar o rechazar requiere el permiso de línea base.')
-                elif resolucion is None or (solicitud and resolucion < solicitud) or resolucion > date.today():
-                    errores.append(f'{nombre}: indica la fecha de aprobación o rechazo (entre la solicitud y hoy).')
+                if resolucion is None or (solicitud and resolucion < solicitud) or resolucion > date.today():
+                    errores.append(f'{nombre}: indica la fecha de cierre (entre la identificación y hoy).')
         return ({'filas': filas, 'eliminar': eliminar} if filas or eliminar else {}), errores
 
     def valores(self, f):
         resuelto = f['estado'] in OrdenCambio.RESUELTOS
-        return {'tipo': f['tipo'], 'descripcion': f['descripcion'], 'estado': f['estado'],
-                'monto': (_decimal(f['monto']) or calculo.CERO).quantize(Decimal('0.01')), 'dias': int(f['dias'] or 0),
+        return {'tipos': [t for t in OrdenCambio.Tipo.values if t in f['tipos']], 'items': f['items'],
+                'descripcion': f['descripcion'], 'estado': f['estado'], 'historial': f['historial'],
+                'monto': sum((OrdenCambio.impacto_item(i['accion'], i['cantidad'], i['precio_unitario']) for i in f['items']), calculo.CERO),
+                'dias': int(f['dias'] or 0) if 'plazo' in f['tipos'] else 0,
                 'fecha_solicitud': _fecha(f['fecha_solicitud']),
                 'fecha_resolucion': _fecha(f['fecha_resolucion']) if resuelto else None}
+
+    def _filas_form(self, datos, ctx):
+        filas, bloqueadas, todas = super()._filas_form(datos, ctx)
+        errores = 'filas' in (datos or {}) or 'eliminar' in (datos or {})
+        for fila in filas:
+            fila['heredado'] = fila['o'] is not None and self.heredado(fila['o'], ctx)
+            if fila['heredado'] or (not errores and fila['o'] is not None):
+                fila['tipos'], fila['items'] = fila['o'].tipos, fila['o'].items
+            fila['items'] = [{**i, 'monto': OrdenCambio.impacto_item(i['accion'], i['cantidad'], i['precio_unitario'])}
+                             for i in fila.get('items') or []]
+        return filas, bloqueadas, todas
 
     def contexto(self, datos, config, ctx):
         filas, bloqueadas, todas = self._filas_form(datos, ctx)
         corte = ctx.registro.fecha
         vista = [{'o': o, 'estado': o.estado_al(corte)} for o in todas]
         pg = cache(ctx, 'pg', lambda: servicios.proyecto_habilitado(ctx.registro))
-        aprueba = self._aprueba(ctx)
-        estados = [(v, t) for v, t in OrdenCambio.Estado.choices if aprueba or v not in OrdenCambio.RESUELTOS]
+        estados = OrdenCambio.Estado.choices
         return {'etiqueta': config.get('label', self.nombre), 'prefijo': self.slug, 'filas': filas,
-                'bloqueadas': bloqueadas, 'vista': vista, 'tipos': OrdenCambio.Tipo.choices, 'estados': estados,
-                'aprueba': aprueba, 'pg': pg,
-                'por_aplicar': servicios.cambios_por_aplicar(pg).count() if pg else 0,
-                'fila_nueva': {'k': '__k__', 'o': None, 'tipo': 'cambio', 'descripcion': '', 'monto': '', 'dias': '',
+                'bloqueadas': bloqueadas, 'vista': vista, 'tipos': [(v, t, OrdenCambio.AYUDAS[v]) for v, t in OrdenCambio.Tipo.choices if v not in OrdenCambio.IMPACTOS],
+                'impactos': [(v, t, OrdenCambio.AYUDAS[v]) for v, t in OrdenCambio.Tipo.choices if v in OrdenCambio.IMPACTOS], 'estados': estados,
+                'items_base': self._items_base(ctx),
+                'fila_nueva': {'k': '__k__', 'o': None, 'tipos': [], 'items': [], 'descripcion': '', 'dias': '',
                                'fecha_solicitud': corte.isoformat(), 'estado': 'solicitada', 'fecha_resolucion': ''}}

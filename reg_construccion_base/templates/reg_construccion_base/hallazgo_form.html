@@ -1,11 +1,11 @@
 {% extends "shell.html" %}
-{% block page_title %}{% if h %}Editar {{ h.codigo }}{% else %}Nuevo hallazgo{% endif %}{% endblock %}
+{% block page_title %}{% if h %}Editar {{ h.codigo }}{% else %}Nueva observación{% endif %}{% endblock %}
 {% block content_main %}
 <form method="post" class="card max-w-2xl bg-base-100"><div class="card-body gap-4">
   {% csrf_token %}
-  <p class="text-sm text-base-content/70">{% if h %}Hallazgo {{ h.codigo }}{% else %}Hallazgo de la visita {{ visita.numero }}{% endif %} · {{ visita.proyecto.nombre }}.</p>
+  <p class="text-sm text-base-content/70">{% if h %}Observación {{ h.codigo }}{% else %}Observación de la visita {{ visita.numero }}{% endif %} · {{ visita.proyecto.nombre }}.</p>
   {% include "components/campos.html" %}
-  <p class="text-xs text-base-content/60">Describe cada hallazgo de forma objetiva y medible: qué se observó, dónde y en qué magnitud.</p>
+  <p class="text-xs text-base-content/60">Describe cada observación de forma objetiva y medible: qué se observó, dónde y en qué magnitud.</p>
   {% include "reg_construccion_base/_criterios_severidad.html" %}
   <div class="card-actions justify-end">
     <a href="{% if h %}{% url 'reg_construccion_base:hallazgo_detalle' h.pk %}{% else %}{% url 'reg_construccion_base:detalle' visita.pk %}{% endif %}" class="btn btn-ghost">Cancelar</a>

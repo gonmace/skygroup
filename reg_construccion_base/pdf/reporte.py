@@ -20,7 +20,7 @@ from reg_fotos.models import Foto
 from ..models import Hallazgo, RegConstruccionBase, SeguimientoHallazgo
 
 CSS_CB = Path(__file__).with_name('reporte_cb.css')
-SECCIONES_FOTOS = (('actividades', 'Actividades'), ('hallazgos', 'Hallazgos'), ('seguimiento', 'Verificación'),
+SECCIONES_FOTOS = (('actividades', 'Actividades'), ('hallazgos', 'Observaciones'), ('seguimiento', 'Verificación'),
                    ('libro', 'Libro de obras'))
 SEVERIDADES = (('critica', 'Crítica'), ('mayor', 'Mayor'), ('menor', 'Menor'))
 ORDEN_SEVERIDAD = {clave: n for n, (clave, _) in enumerate(SEVERIDADES)}
@@ -90,6 +90,13 @@ def _estado_a_la_fecha(hallazgo, numero):
     if hallazgo.estado == Hallazgo.Estado.CERRADO and hallazgo.cerrado_en and hallazgo.cerrado_en.numero > numero:
         return Hallazgo.Estado.ABIERTO.value
     return hallazgo.estado
+
+
+def _inicio_contrato(registro):
+    if not registro.servicio_id:
+        return None
+    from reg_gabinete_base.models import ProyectoGabinete
+    return ProyectoGabinete.objects.filter(servicio_id=registro.servicio_id).values_list('fecha_inicio', flat=True).first()
 
 
 def _observaciones_proyecto(registro):
@@ -196,8 +203,11 @@ def contexto(registro, columnas):
     """`columnas`: {'actividades'|'hallazgos'|'seguimiento'|'libro': 1 | 2}."""
     p = registro.proyecto
     ct = ContentType.objects.get_for_model(RegConstruccionBase)
-    inicio = (RegConstruccionBase.objects.filter(proyecto=p, empresa=registro.empresa, is_deleted=False)
-              .order_by('fecha').values_list('fecha', flat=True).first())
+    # Días transcurridos del proyecto: desde el inicio del contrato del servicio (orden de proceder, si su línea base
+    # de Gabinete ya lo fijó); si no, desde la primera visita.
+    inicio = _inicio_contrato(registro) or (
+        RegConstruccionBase.objects.filter(proyecto=p, empresa=registro.empresa, is_deleted=False)
+        .order_by('fecha').values_list('fecha', flat=True).first())
     ubic = (_dato(registro, ct, 'cb_datos').datos if _dato(registro, ct, 'cb_datos') else {}).get('ubicacion_widget') or {}
     lat, lon = ubic.get('lat'), ubic.get('lon')
     imagen = mapas.mapa_ubicacion(registro, 'cb_datos', ubic)            # solo si se marcó incluirla
@@ -216,19 +226,23 @@ def contexto(registro, columnas):
                         .order_by('hallazgo__numero'))
     observaciones = _observaciones_proyecto(registro)
     de_la_visita = [h for h in observaciones if h.visita_id == registro.pk]
-    # Las de visitas anteriores, en cualquier estado: primero las pendientes, por severidad y plazo. Las de esta
-    # visita no van aquí: aparecen en el reporte siguiente.
-    anteriores = sorted((h for h in observaciones if h.visita_id != registro.pk),
+    # Las de visitas anteriores: primero las pendientes, por severidad y plazo. Las de esta visita no van aquí:
+    # aparecen en el reporte siguiente. Una ya cerrada en una visita ANTERIOR y sin nada que decir en esta no se
+    # muestra (su cierre está en el reporte de esa visita).
+    anteriores = sorted((h for h in observaciones if h.visita_id != registro.pk
+                         and not (h.estado_fecha == Hallazgo.Estado.CERRADO and h.verificacion is None)),
                         key=lambda h: (h.estado_fecha == Hallazgo.Estado.CERRADO, ORDEN_SEVERIDAD.get(h.severidad, 9),
                                        h.plazo is None, h.plazo.toordinal() if h.plazo else 0, h.numero))
     sin_hallazgos = bool(_buscar(_dato(registro, ct, 'cb_hallazgos'), 'sin_hallazgos'))
 
-    f_act = _fotos(registro, ct, ['cb_actividades'], 1)
+    # Las imágenes se numeran en el orden en que se leen: las de observaciones, verificación y libro de obras van en
+    # su capítulo; las de actividades, en el anexo del final.
     et_hal = ['cb_hallazgos'] + [h.etapa_fotos for h in hallazgos]
-    f_hal = _fotos(registro, ct, et_hal, len(f_act) + 1, {h.etapa_fotos: h.codigo for h in hallazgos})
+    f_hal = _fotos(registro, ct, et_hal, 1, {h.etapa_fotos: h.codigo for h in hallazgos})
     et_seg = ['cb_seguimiento'] + [s.etapa_fotos for s in seguimientos]
-    f_seg = _fotos(registro, ct, et_seg, len(f_act) + len(f_hal) + 1, {s.etapa_fotos: s.hallazgo.codigo for s in seguimientos})
-    f_lib = _fotos(registro, ct, ['cb_libro'], len(f_act) + len(f_hal) + len(f_seg) + 1)
+    f_seg = _fotos(registro, ct, et_seg, len(f_hal) + 1, {s.etapa_fotos: s.hallazgo.codigo for s in seguimientos})
+    f_lib = _fotos(registro, ct, ['cb_libro'], len(f_hal) + len(f_seg) + 1)
+    f_act = _fotos(registro, ct, ['cb_actividades'], len(f_hal) + len(f_seg) + len(f_lib) + 1)
     cols = lambda k: columnas.get(k, 2)   # noqa: E731
     empresa = registro.empresa
     return {
@@ -236,7 +250,10 @@ def contexto(registro, columnas):
         'logo_empresa': _logo_data_uri(empresa.logo_claro) if getattr(empresa, 'logo_claro', None) else None,
         'logo_proveedor': logo_proveedor(empresa)[0], 'proveedor': logo_proveedor(empresa)[1],
         'borrador': not registro.concluido, 'supervisor': registro.responsable_nombre,
+        # El servicio inspeccionado solo se nombra si el proyecto tiene más de uno (regla de Reportes).
+        'servicio': registro.servicio if registro.servicio_id and p and p.servicios.count() > 1 else None,
         'fecha_inicio': inicio, 'dias_transcurridos': (registro.fecha - inicio).days if inicio else None,
+
         'motivo': _buscar(d_datos, 'motivo') or '', 'situacion': _buscar(d_datos, 'situacion') or '',
         'comentario': str(_buscar(d_datos, 'comentario') or '').strip(),
         'mapa_llegada': mapa_llegada,
@@ -253,7 +270,7 @@ def contexto(registro, columnas):
         'colores': _colores_pdf(empresa),
         'con_gps': con_gps, 'hay_coordenadas': lat is not None and lon is not None,
         'precision': round(float(precision)) if precision not in (None, '') else None,
-        'hay_anexo': bool(f_act or f_hal or f_seg or f_lib),
+        'hay_anexo': bool(f_act),
         'instrucciones': _lista(registro, ct, 'cb_instrucciones'),
         'fotos_actividades': f_act, 'fotos_actividades_cols': cols('actividades'),
         'fotos_hallazgos': f_hal, 'fotos_hallazgos_cols': cols('hallazgos'),

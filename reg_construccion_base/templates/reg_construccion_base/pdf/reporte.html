@@ -10,7 +10,7 @@
   <table class="header-table"><tr>
     <td class="header-logo left">{% if logo_empresa %}<img src="{{ logo_empresa }}" alt="{{ empresa.nombre }}">{% endif %}</td>
     <td class="header-title">
-      <h1>Reporte de Supervisión de campo</h1>
+      <h1>Reporte - Supervisión de campo</h1>
       <div class="header-proyecto">{% if codigo %}{{ codigo }} · {% endif %}{{ proyecto.nombre }}</div>
       <div class="header-fecha">{{ registro.fecha|date:"d/m/Y" }}</div>
     </td>
@@ -25,15 +25,16 @@
     <table class="datos-2col">
       {% for etiqueta, valor in ficha_proyecto %}<tr><th>{{ etiqueta }}</th><td>{{ valor|linebreaksbr }}</td></tr>
       {% endfor %}
+      {% if servicio %}<tr><th>Servicio</th><td>{{ servicio.nombre }}</td></tr>{% endif %}
       <tr><th>Contratista</th><td>{{ registro.contratista.nombre|default:"—" }}</td></tr>
+      <tr><th>Días transcurridos</th><td>{{ dias_transcurridos|default_if_none:"—" }}</td></tr>
     </table>
   </td>
   <td class="ficha-separador"></td>
   <td class="ficha">
-    <h3>Visita</h3>
+    <h3>Inspección</h3>
     <table class="datos-2col">
       <tr><th>Fecha</th><td>{{ registro.fecha|date:"d/m/Y" }} · semana {{ registro.fecha|date:"W" }}</td></tr>
-      <tr><th>Días desde 1.ª visita</th><td>{{ dias_transcurridos|default_if_none:"—" }}</td></tr>
       <tr><th>Supervisor</th><td>{{ supervisor|default:"—" }}</td></tr>
       <tr><th>Tipo de visita</th><td>{{ motivo|default:"—" }}</td></tr>
       <tr><th>Trabajos</th><td>{{ situacion|default:"—" }}</td></tr>
@@ -115,6 +116,7 @@
   </table>
   {% elif sin_hallazgos %}<p class="sin-datos">Sin observaciones en esta visita.</p>
   {% else %}<p class="sin-datos">Sin observaciones registradas.</p>{% endif %}
+  {% if fotos_hallazgos %}<div class="fotos-capitulo">{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_hallazgos cols=fotos_hallazgos_cols %}</div>{% endif %}
 </article>
 
 <article id="estado-observaciones">
@@ -136,12 +138,14 @@
     </tbody>
   </table>
   {% else %}<p class="sin-datos">Sin observaciones de visitas anteriores.</p>{% endif %}
+  {% if fotos_seguimiento %}<div class="fotos-capitulo">{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_seguimiento cols=fotos_seguimiento_cols %}</div>{% endif %}
 </article>
 
-{% if instrucciones %}
+{% if instrucciones or fotos_libro %}
 <article id="instrucciones">
   <h2>Instrucciones y Acuerdos</h2>
-  <ol class="lista-numerada">{% for i in instrucciones %}<li>{{ i|linebreaksbr }}</li>{% endfor %}</ol>
+  {% if instrucciones %}<ol class="lista-numerada">{% for i in instrucciones %}<li>{{ i|linebreaksbr }}</li>{% endfor %}</ol>{% endif %}
+  {% if fotos_libro %}<div class="fotos-capitulo">{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_libro cols=fotos_libro_cols %}</div>{% endif %}
 </article>
 {% endif %}
 
@@ -152,9 +156,6 @@
 <div class="anexo">
   <p class="anexo-titulo">Anexo: Reporte fotográfico</p>
   {% if fotos_actividades %}<article id="fotos-actividades"><h2>Actividades</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_actividades cols=fotos_actividades_cols %}</article>{% endif %}
-  {% if fotos_hallazgos %}<article id="fotos-hallazgos"><h2>Observaciones</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_hallazgos cols=fotos_hallazgos_cols %}</article>{% endif %}
-  {% if fotos_seguimiento %}<article id="fotos-seguimiento"><h2>Verificación</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_seguimiento cols=fotos_seguimiento_cols %}</article>{% endif %}
-  {% if fotos_libro %}<article id="libro-obras"><h2>Libro de Obras</h2>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos_libro cols=fotos_libro_cols %}</article>{% endif %}
 </div>
 {% endif %}
 {% endif %}

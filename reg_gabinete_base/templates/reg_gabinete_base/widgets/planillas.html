@@ -1,17 +1,29 @@
 {% load gabinete %}
 {% if b.med %}
+{% with ind=b.med.ind ec=b.med.ind.estado_cronograma %}
+<h4 class="text-sm font-semibold">Valor ganado</h4>
 <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-  <div class="dato-tile"><p class="text-xs text-base-content/60">Valor planificado (PV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.ind.pv|dinero }}</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60">Valor ganado (EV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.ind.ev|dinero }}</p><p class="text-xs tabular-nums">en la semana {{ b.med.ev_semana|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Lo que debía estar hecho a la fecha de corte según la línea base">Valor planificado (PV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ ind.pv|dinero }}</p><p class="text-xs tabular-nums">{{ ind.pct_programado|floatformat:1 }} % del contrato</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Lo hecho, a precios del contrato: siempre es positivo; se lee comparado con el PV">Valor ganado (EV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ ind.ev|dinero }}</p><p class="text-xs tabular-nums">{{ ind.pct_real|floatformat:1 }} % · en el período {{ b.med.ev_semana|dinero }}</p></div>
+  <div class="dato-tile gb-kpi gb-kpi-{{ ec.0|default:'neutro' }}"><p class="text-xs text-base-content/60" title="Variación del cronograma = EV − PV. Negativa: se ejecutó menos de lo programado">Variación del cronograma (SV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ ind.sv|dinero }}</p><p class="text-xs tabular-nums">EV − PV · {{ ind.desviacion|floatformat:1 }} puntos</p></div>
+  <div class="dato-tile gb-kpi gb-kpi-{{ ec.0|default:'neutro' }}"><p class="text-xs text-base-content/60" title="Índice de desempeño del cronograma = EV ÷ PV. 1 = al día">SPI</p><p class="text-lg font-semibold tabular-nums">{{ ind.spi|floatformat:2|default:"—" }}</p>
+    <p class="mt-0.5">{% if ec.0 %}<span class="badge badge-xs gap-1 {% if ec.0 == 'ok' %}badge-success{% elif ec.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% if ec.0 == 'ok' %}{% include "components/icon.html" with name="check" cls="size-3" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3" %}{% endif %} {{ ec.1 }}</span>{% else %}<span class="text-xs">{{ ec.1 }}</span>{% endif %}</p></div>
+</div>
+<p class="text-xs text-base-content/60">El valor ganado es lo ejecutado a precios del contrato y siempre es positivo: el atraso se mide comparándolo con el valor planificado (SV y SPI). El costo real del contratista no se conoce, así que no se calculan CV ni CPI.</p>
+{% endwith %}
+<h4 class="text-sm font-semibold">Pagos</h4>
+<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
   <div class="dato-tile"><p class="text-xs text-base-content/60">Certificado (aprobado)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.certificado|dinero }}</p><p class="text-xs tabular-nums">pagado {{ b.med.pagado|dinero }}</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60">Saldo del presupuesto</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.saldo|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Adelanto pagado al contratista: no es avance de obra: no se certifica ni baja el saldo por certificar, pero sí cuenta como desembolsado">Anticipo otorgado</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.anticipo|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Saldo por certificar</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.saldo|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Presupuesto del contrato menos lo ya desembolsado (anticipo + planillas pagadas)">Saldo por desembolsar</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.saldo_desembolsar|dinero }}</p><p class="text-xs tabular-nums">desembolsado {{ b.med.desembolsado|dinero }}</p></div>
 </div>
 {% endif %}
 <h4 class="text-sm font-semibold">Planillas de pago</h4>
 {% if puede_escribir %}
 <div data-filas>
   <div class="table-card"><table class="table table-sm">
-    <thead><tr><th>N°</th><th>Monto</th><th>Presentada</th><th>Aprobada</th><th>Pagada</th><th><span class="sr-only">Quitar</span></th></tr></thead>
+    <thead><tr><th>Tipo</th><th>N°</th><th>Monto</th><th>Presentada</th><th>Aprobada</th><th>Pagada</th><th><span class="sr-only">Quitar</span></th></tr></thead>
     <tbody data-filas-lista>{% for f in b.filas %}{% include "reg_gabinete_base/widgets/_fila_planilla.html" %}{% endfor %}</tbody>
   </table></div>
   <div data-filas-eliminados data-prefijo="{{ b.prefijo }}__eliminar"></div>
@@ -20,8 +32,8 @@
 </div>
 {% elif b.vista %}
 <div class="table-card"><table class="table table-sm">
-  <thead><tr><th>N°</th><th class="text-right">Monto</th><th>Presentada</th><th>Estado al corte</th></tr></thead>
-  <tbody>{% for p in b.vista %}<tr><td>{{ p.o.numero }}</td><td class="text-right tabular-nums">{{ p.o.monto|dinero }}</td><td class="tabular-nums">{{ p.o.presentada|date:"d/m/Y" }}</td>
+  <thead><tr><th>Tipo</th><th>N°</th><th class="text-right">Monto</th><th>Presentada</th><th>Estado al corte</th></tr></thead>
+  <tbody>{% for p in b.vista %}<tr><td>{% if p.o.es_anticipo %}<span class="badge badge-sm badge-soft badge-info">Anticipo</span>{% else %}<span class="text-base-content/70">Avance</span>{% endif %}</td><td>{{ p.o.numero }}</td><td class="text-right tabular-nums">{{ p.o.monto|dinero }}</td><td class="tabular-nums">{{ p.o.presentada|date:"d/m/Y" }}</td>
     <td><span class="badge badge-sm badge-soft gap-1 {% if p.estado == 'pagada' %}badge-success{% elif p.estado == 'aprobada' %}badge-info{% else %}badge-warning{% endif %}">{% if p.estado == 'presentada' %}{% include "components/icon.html" with name="clock" cls="size-3" %}{% else %}{% include "components/icon.html" with name="check" cls="size-3" %}{% endif %} {{ p.estado_texto }}</span></td></tr>{% endfor %}</tbody>
 </table></div>
 {% else %}<p class="text-sm text-base-content/60">Sin planillas hasta la fecha de corte.</p>{% endif %}

@@ -1,0 +1,22 @@
+{# Ventana para crear un contratista sin salir del formulario (static/js/contratista-rapido.js). Incluir una vez por página, solo si la persona tiene `empresas.contratistas.manage`. Cada selector de contratista lleva `data-contratistas`: el JS le agrega como última opción «＋ Nuevo contratista…», que abre esta ventana. #}
+{% load static %}
+<dialog id="contratista-rapido" class="modal" data-url="{% url 'panel:contratista_rapido' %}">
+  <form method="dialog" class="modal-box grid max-w-md gap-4" novalidate>
+    <h3 class="text-lg font-semibold">Nuevo contratista</h3>
+    <div>
+      <label for="cr-nombre" class="mb-1 block text-sm font-medium">Nombre<span class="text-error" aria-hidden="true"> *</span></label>
+      <input id="cr-nombre" name="nombre" class="input w-full" maxlength="200" required autocomplete="off">
+    </div>
+    <div>
+      <label for="cr-codigo" class="mb-1 block text-sm font-medium">Código</label>
+      <input id="cr-codigo" name="codigo" class="input w-full" maxlength="50" autocomplete="off">
+      <p class="mt-1 text-xs text-base-content/70">Opcional: si lo dejas vacío se arma con las iniciales del nombre.</p>
+    </div>
+    <div class="modal-action mt-0">
+      <button type="button" class="btn btn-ghost" data-cerrar>Cancelar</button>
+      <button type="submit" class="btn btn-success gap-1" value="crear">{% include "components/icon.html" with name="check" cls="size-4" %} Crear</button>
+    </div>
+  </form>
+  <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
+</dialog>
+<script src="{% static 'js/contratista-rapido.js' %}" defer></script>

@@ -128,3 +128,53 @@ class RegistroBase(models.Model):
         if not self.user:
             return '—'
         return self.user.get_full_name().strip() or self.user.email
+
+
+class ServicioReportes(models.Model):
+    """Un servicio del proyecto habilitado en Reportes, y qué supervisión se hace de él: Supervisión Campo
+    (visitas) y/o Supervisión Gabinete (línea base y reporte semanal). Un proyecto está habilitado en Reportes si
+    tiene al menos un servicio así (`reg_base.habilitacion`). Sin habilitar, las supervisiones no lo ofrecen."""
+
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='+')
+    servicio = models.OneToOneField('proyectos.ServicioProyecto', on_delete=models.CASCADE, related_name='reportes')
+    campo = models.BooleanField('Supervisión Campo', default=False)
+    gabinete = models.BooleanField('Supervisión Gabinete', default=False)
+    habilitado_en = models.DateTimeField(default=timezone.now)
+    habilitado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                       related_name='+')
+    # PMO responsable del servicio (una persona; sale en el Reporte ejecutivo). No es parte del equipo de supervisión: no
+    # da acceso a los reportes ni ocupa un papel de `EquipoServicio`, así que puede ser también supervisor o especialista.
+    pmo = models.ForeignKey('cuentas.Membresia', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+                            verbose_name='PMO responsable')
+
+    class Meta:
+        verbose_name = 'Servicio habilitado en Reportes'
+        verbose_name_plural = 'Servicios habilitados en Reportes'
+
+    def __str__(self):
+        return f'{self.servicio.proyecto} · {self.servicio}'
+
+
+class EquipoServicio(models.Model):
+    """Persona del equipo de supervisión de un servicio habilitado: supervisores (Rol Ejecutor en Reportes) y
+    especialistas (Rol Especialista). Se fija en Reportes → Proyectos. Los supervisores son los responsables de los
+    reportes del servicio y, con los especialistas, ven todos los reportes de ese servicio (`reg_base.alcance`)."""
+
+    class Papel(models.TextChoices):
+        SUPERVISOR = 'supervisor', 'Supervisor'
+        ESPECIALISTA = 'especialista', 'Especialista'
+
+    servicio = models.ForeignKey(ServicioReportes, on_delete=models.CASCADE, related_name='equipo')
+    membresia = models.ForeignKey('cuentas.Membresia', on_delete=models.CASCADE, related_name='equipos_reportes',
+                                  verbose_name='Persona')
+    papel = models.CharField('Papel', max_length=20, choices=Papel.choices)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['servicio', 'papel', 'pk']
+        verbose_name = 'Persona del equipo de un servicio'
+        verbose_name_plural = 'Equipo de los servicios'
+        constraints = [models.UniqueConstraint(fields=['servicio', 'membresia'], name='reg_equipo_persona_unica')]
+
+    def __str__(self):
+        return f'{self.servicio} · {self.membresia} ({self.get_papel_display()})'

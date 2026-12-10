@@ -3,11 +3,11 @@
   <input type="hidden" name="{{ b.prefijo }}__fila" value="{{ f.k }}">
   <input type="hidden" name="{{ b.prefijo }}__id_{{ f.k }}" value="{% if f.h %}{{ f.h.pk }}{% endif %}">
   <div class="flex min-h-8 items-center justify-between gap-2">
-    <span class="text-sm font-semibold tabular-nums">{% if f.h %}{{ f.h.codigo }}{% else %}Nuevo hallazgo{% endif %}</span>
+    <span class="text-sm font-semibold tabular-nums">{% if f.h %}{{ f.h.codigo }}{% else %}Nueva observación{% endif %}</span>
     {% if f.bloqueado %}<span class="text-xs text-base-content/60">Con seguimiento: no se puede eliminar</span>
     {% else %}<button type="button" class="btn-icono icono-peligro" data-hallazgo-quitar title="Quitar" aria-label="Quitar">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>{% endif %}
   </div>
-  <textarea name="{{ b.prefijo }}__descripcion_{{ f.k }}" rows="3" maxlength="2000" aria-label="Descripción del hallazgo" placeholder="Describe lo encontrado" autocapitalize="sentences" class="textarea textarea-bordered w-full text-base">{{ f.descripcion }}</textarea>
+  <textarea name="{{ b.prefijo }}__descripcion_{{ f.k }}" rows="3" maxlength="2000" aria-label="Descripción de la observación" placeholder="Describe lo encontrado" autocapitalize="sentences" class="textarea textarea-bordered w-full text-base">{{ f.descripcion }}</textarea>
   <div role="radiogroup" aria-label="Severidad" class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
     <span class="text-xs font-medium text-base-content/70" aria-hidden="true">Severidad</span>
     <div class="segmentado">{% for v, l in b.severidades %}<label class="relative"><input type="radio" class="sr-only" name="{{ b.prefijo }}__severidad_{{ f.k }}" value="{{ v }}"{% if v == f.severidad %} checked{% endif %}>{{ l }}</label>{% endfor %}</div>

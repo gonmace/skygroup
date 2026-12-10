@@ -223,7 +223,13 @@ class VisitasVistasTests(Base):
         self.assertEqual((self.v.numero, v2.numero, v3.numero), (1, 2, 1))
 
     def test_crear_visita_desde_la_vista(self):
+        from reg_base import habilitacion
         self.client.force_login(self.pmo)
+        # Supervisión Campo solo ofrece los proyectos habilitados en Reportes → Proyectos.
+        r = self.client.get(self.url('nueva/'))
+        self.assertNotIn(self.p1, r.context['form'].fields['proyecto'].queryset)
+        habilitacion.habilitar(self.p1, [{'servicio': None, 'nombre': 'Construcción', 'contratista': None,
+                                          'campo': True, 'gabinete': False}])
         r = self.client.post(self.url('nueva/'), {'proyecto': self.p1.pk, 'fecha': date.today().isoformat(),
                                                   'user': self.ito1.pk, 'contratista': self.c1.pk})
         nueva = RegConstruccionBase.objects.exclude(pk=self.v.pk).get()
@@ -245,6 +251,10 @@ class VisitasVistasTests(Base):
         self.assertEqual(self.client.get(f'/otra/reportes/construccion-base/{self.v.pk}/').status_code, 404)
 
     def test_la_lista_tiene_la_estructura_de_construccion(self):
+        from reg_base import habilitacion
+        habilitacion.habilitar(self.v.proyecto, [{'servicio': None, 'nombre': 'Construcción', 'contratista': None, 'campo': True, 'gabinete': False}])
+        from proyectos.models import ServicioProyecto
+        ServicioProyecto.objects.filter(proyecto=self.v.proyecto).update(fecha_inicio=date.today() - timedelta(days=3))   # los días cuentan desde la orden de proceder
         Proyecto.objects.filter(pk=self.v.proyecto_id).update(fase='CONSTRUCCION', estado='EN_CURSO')
         self.client.force_login(self.pmo)
         r = self.client.get(self.url(), {'proyecto': self.v.proyecto_id})
@@ -254,9 +264,9 @@ class VisitasVistasTests(Base):
         self.assertGreaterEqual(sitio['dias'], 0)
         html = r.content.decode()
         for esperado in ('>Fase</th>', '>Estado</th>', '>Reportes</th>', '>Días</th>', 'estado-toast-apilado',
-                         'fila-estado-sobria', 'data-autobuscar="3"', f'{self.v.pk}/nueva-visita/'):
+                         'fila-estado-sobria', 'data-autobuscar="3"', f'proyecto/{self.v.proyecto_id}/reporte/'):
             self.assertIn(esperado, html)
-        self.assertEqual(html.count('nueva-visita/'), 1)                      # un solo «+ Reporte»
+        self.assertEqual(r.context['sitio_sel']['servicio_id'], r.context['sel'])   # una fila por servicio
         self.assertNotIn('Abrir la última visita', html)
 
     def test_al_volver_de_un_reporte_se_conservan_los_filtros(self):
@@ -268,6 +278,10 @@ class VisitasVistasTests(Base):
         self.assertEqual(self.client.get(self.url(f'{self.v.pk}/')).context['url_lista'], self.url())
 
     def test_lista_muestra_solo_la_revision_vigente(self):
+        from reg_base import habilitacion
+        habilitacion.habilitar(self.v.proyecto, [{'servicio': None, 'nombre': 'Construcción', 'contratista': None, 'campo': True, 'gabinete': False}])
+        self.client.force_login(self.pmo)
+        self.client.get(self.url(), {'proyecto': self.v.proyecto_id})   # elige el servicio del proyecto
         rev = revisiones.crear_revision(self.v, self.pmo, 'Cambia el frente')
         self.client.force_login(self.pmo)
         r = self.client.get(self.url())
@@ -306,7 +320,7 @@ class VisitasVistasTests(Base):
         r = self.client.get(self.url(f'{self.v.pk}/pdf/'))
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.content.startswith(b'%PDF'))
-        self.assertEqual(h.codigo, 'H-001')
+        self.assertEqual(h.codigo, 'OBS-001')
 
     def test_el_pdf_muestra_las_observaciones_como_estaban_en_la_fecha_de_la_visita(self):
         from reg_construccion_base.pdf import reporte
@@ -322,15 +336,15 @@ class VisitasVistasTests(Base):
                     for o in reporte.contexto(visita, {})['anteriores']]
 
         self.assertEqual(anteriores(self.v), [])   # las de la propia visita salen en el reporte siguiente
-        self.assertEqual(anteriores(v2), [('H-001', 'en_proceso', True, 10)])
-        self.assertEqual(anteriores(v3), [('H-001', 'cerrado', False, 20)])
+        self.assertEqual(anteriores(v2), [('OBS-001', 'en_proceso', True, 10)])
+        self.assertEqual(anteriores(v3), [('OBS-001', 'cerrado', False, 20)])
 
     def test_panel_del_resumen(self):
         self.hallazgo(severidad='critica')
         self.client.force_login(self.pmo)
         r = self.client.get('/tekon/reportes/')
-        self.assertContains(r, 'Hallazgos abiertos')
-        self.assertContains(r, 'Hallazgos críticos abiertos')
+        self.assertContains(r, 'Observaciones abiertas')
+        self.assertContains(r, 'Observaciones críticas abiertas')
         self.assertIn(CLAVE, [p['tipo'].clave for p in r.context['paneles']])
 
 
@@ -455,11 +469,11 @@ class HallazgosTests(Base):
 
     def test_codigo_correlativo_por_proyecto_y_vencimiento(self):
         a, b = self.hallazgo(), self.hallazgo(plazo=date.today() - timedelta(days=1))
-        self.assertEqual((a.codigo, b.codigo), ('H-001', 'H-002'))
+        self.assertEqual((a.codigo, b.codigo), ('OBS-001', 'OBS-002'))
         self.assertFalse(a.vencido)
         self.assertTrue(b.vencido)
         otro = self.hallazgo(visita=self.visita_nueva(self.t1))
-        self.assertEqual(otro.codigo, 'H-001')
+        self.assertEqual(otro.codigo, 'OBS-001')
 
     def test_crear_hallazgo_desde_la_vista(self):
         self.client.force_login(self.ito1)
@@ -1017,10 +1031,10 @@ class MenuAgrupadoTests(Base):
     def test_supervision_campo_y_hallazgos_van_bajo_el_encabezado_supervision(self):
         items = self.items(self.pmo)
         agrupados = [(i['nombre'], i['seccion']) for i in items if i['seccion'] == 'Supervisión']
-        self.assertEqual(agrupados, [('Supervisión Campo', 'Supervisión'), ('Hallazgos', 'Supervisión')])
+        self.assertEqual(agrupados, [('Sitios', 'Supervisión'), ('Supervisión Campo', 'Supervisión'), ('Observaciones', 'Supervisión')])   # Sitios = Reportes → Proyectos
         nombres = [i['nombre'] for i in items]
         # el grupo es contiguo y va después de las entradas sin sección
-        self.assertEqual(nombres.index('Hallazgos'), nombres.index('Supervisión Campo') + 1)
+        self.assertEqual(nombres.index('Observaciones'), nombres.index('Supervisión Campo') + 1)
         self.assertLess(nombres.index('Construcción'), nombres.index('Supervisión Campo'))
 
     def test_el_encabezado_se_pinta_una_sola_vez(self):
@@ -1059,7 +1073,7 @@ class HallazgoSinUbicacionTests(Base):
         w = obtener('hallazgos_widget')
         pw = self.paso('cb_hallazgos').widgets.get(widget_slug='hallazgos_widget')
         html = w.html_pdf(pw, {}, mock.Mock(registro=self.v), None)
-        self.assertIn('H-001', html)
+        self.assertIn('OBS-001', html)
         self.assertNotIn('Ubicación', html)
 
     def test_la_migracion_actualiza_el_texto_del_paso_solo_si_es_el_estandar(self):

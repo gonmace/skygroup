@@ -1,0 +1,4 @@
+{# PDF y PowerPoint del reporte ejecutivo: solo se habilitan con el reporte guardado (`guardado`); en «Completar» se vuelven a bloquear al editar sin guardar (reg-ejecutivo.js). Usa: informe, guardado, chico (opcional). #}
+{% for formato, nombre, icono, url in formatos %}
+<span data-re-envoltorio{% if not guardado %} title="Guarda el reporte ejecutivo para habilitar la descarga en {{ nombre }}"{% endif %}><a href="{{ url }}" data-re-descarga class="btn{% if chico %} btn-sm{% endif %} gap-1{% if not guardado %} btn-disabled{% endif %}"{% if not guardado %} aria-disabled="true" tabindex="-1"{% endif %}>{% include "components/icon.html" with name=icono cls="size-4" %} {{ nombre }}</a></span>
+{% endfor %}

@@ -7,13 +7,59 @@
 </div>
 {% if b.resumen.lista %}
 <div class="table-card"><table class="table table-sm">
-  <thead><tr><th>Cód.</th><th>Observación</th><th>Tipo</th><th>Severidad</th><th>Plazo</th><th>Estado al corte</th></tr></thead>
+  <thead><tr><th>Cód.</th><th>Observación</th><th>Tipo</th><th>Severidad</th><th>Plazo</th><th>Estado al corte</th>{% if b.puede_cerrar %}<th></th>{% endif %}</tr></thead>
   <tbody>{% for h in b.resumen.lista %}
     <tr class="fila-estado {% if h.cerrado_al_corte %}fila-estado-ok{% elif h.vencido_al_corte %}fila-estado-vacio{% else %}fila-estado-parcial{% endif %}">
       <td class="whitespace-nowrap"><a class="link font-semibold tabular-nums" href="{% url 'reg_construccion_base:hallazgo_detalle' h.pk %}" target="_blank" rel="noopener">{{ h.codigo }}</a></td>
       <td>{{ h.descripcion|truncatechars:160 }}</td><td>{{ h.get_tipo_display }}</td><td>{{ h.get_severidad_display }}</td>
       <td class="tabular-nums">{{ h.plazo|date:"d/m/Y"|default:"—" }}</td>
-      <td>{% if h.cerrado_al_corte %}<span class="badge badge-success badge-soft badge-sm gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Cerrado</span>{% elif h.vencido_al_corte %}<span class="badge badge-error badge-soft badge-sm gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Vencido</span>{% else %}<span class="badge badge-warning badge-soft badge-sm gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Pendiente</span>{% endif %}</td></tr>
+      <td>{% if h.cerrado_al_corte %}<span class="badge badge-success badge-soft badge-sm gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Cerrado</span>{% elif h.vencido_al_corte %}<span class="badge badge-error badge-soft badge-sm gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Vencido</span>{% else %}<span class="badge badge-warning badge-soft badge-sm gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Pendiente</span>{% endif %}{% if not h.cerrado_al_corte and h.estado == 'cerrado' %}<span class="mt-1 block whitespace-nowrap text-xs text-base-content/60">Se cerró el {{ h.cerrado_fecha|date:"d/m/Y" }}, después del corte</span>{% endif %}</td>
+      {% if b.puede_cerrar %}<td class="whitespace-nowrap text-right">{% if h.cierre and h.cierre.informe_id == b.registro_pk %}<button type="button" class="btn-icono" data-gb-reabrir data-url="{% url 'reg_gabinete_base:observacion_reabrir' b.registro_pk h.pk %}" data-codigo="{{ h.codigo }}" title="Reabrir {{ h.codigo }}" aria-label="Reabrir {{ h.codigo }}">{% include "components/icon.html" with name="restore" cls="size-5" %}</button>{% elif not h.cerrado_al_corte and h.estado != 'cerrado' %}<button type="button" class="btn-icono icono-editar" data-gb-obs-abrir title="Comentar o cerrar {{ h.codigo }}" aria-label="Comentar o cerrar {{ h.codigo }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</button>{% endif %}</td>{% endif %}
+    </tr>
+    {% if h.cierre %}<tr><td></td><td colspan="{% if b.puede_cerrar %}6{% else %}5{% endif %}" class="!pt-0">
+      <div class="rounded-xl border border-success/30 bg-success/5 p-3 text-sm">
+        <p class="mb-1 flex items-center gap-1 text-xs font-semibold text-success">{% include "components/icon.html" with name="check-circle" cls="size-4" %} Cerrada desde Gabinete el {{ h.cerrado_fecha|date:"d/m/Y" }}</p>
+        <p class="whitespace-pre-line">{{ h.cierre.argumento }}</p>
+        {% if not h.cierre.fotos_lista %}<p class="mt-1 text-xs text-base-content/60">Sin imágenes de respaldo.</p>{% endif %}
+        {% if h.cierre.fotos_lista %}<div class="mt-2 flex flex-wrap gap-2">{% for f in h.cierre.fotos_lista %}<a href="{% url 'reg_fotos:imagen' f.pk %}" class="block"><img src="{% url 'reg_fotos:miniatura' f.pk %}" alt="Imagen {{ forloop.counter }} del cierre de {{ h.codigo }}" loading="lazy" class="size-20 rounded-xl border border-base-300 object-cover"></a>{% endfor %}</div>{% endif %}
+      </div></td></tr>
+    {% endif %}
+    {% if h.comentario and not h.cierre %}<tr><td></td><td colspan="{% if b.puede_cerrar %}6{% else %}5{% endif %}" class="!pt-0">
+      <div class="rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm">
+        <p class="mb-1 flex flex-wrap items-center gap-1 text-xs font-semibold text-warning">{% include "components/icon.html" with name="chat" cls="size-4" %} Comentario del supervisor · {{ h.comentario.actualizado|date:"d/m/Y" }}{% if b.puede_cerrar %}<button type="button" class="btn-icono icono-peligro ml-auto" data-gb-coment-quitar data-url="{% url 'reg_gabinete_base:observacion_comentario_quitar' b.registro_pk h.pk %}" data-codigo="{{ h.codigo }}" title="Quitar el comentario de {{ h.codigo }}" aria-label="Quitar el comentario de {{ h.codigo }}">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>{% endif %}</p>
+        <p class="whitespace-pre-line">{{ h.comentario.texto }}</p>
+      </div></td></tr>{% endif %}
+    {% if b.puede_cerrar and not h.cerrado_al_corte and h.estado != 'cerrado' %}<tr hidden data-gb-obs-panel><td></td><td colspan="6" class="!pt-0">
+      <div class="space-y-3 rounded-xl border border-base-300 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-sm font-medium">{{ h.codigo }}</p>
+          <div class="segmentado" role="radiogroup" aria-label="Qué hacer con {{ h.codigo }}"><label class="relative"><input type="radio" class="sr-only" name="obs_modo_{{ h.pk }}" value="comentar" data-gb-obs-modo checked>Comentar</label><label class="relative"><input type="radio" class="sr-only" name="obs_modo_{{ h.pk }}" value="cerrar" data-gb-obs-modo>Cerrar</label></div>
+        </div>
+        <div class="space-y-2" data-gb-obs-seccion="comentar" data-gb-coment data-gb-cierre data-url="{% url 'reg_gabinete_base:observacion_comentar' b.registro_pk h.pk %}" data-codigo="{{ h.codigo }}">
+          <textarea class="textarea w-full text-sm font-normal text-base-content" rows="2" maxlength="2000" data-gb-coment-texto placeholder="Cómo va, qué se hizo o qué falta para cerrarla" aria-label="Comentario sobre {{ h.codigo }}">{{ h.comentario.texto }}</textarea>
+          <p class="text-xs text-base-content/60">La observación sigue abierta; el comentario queda en este reporte.</p>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn btn-sm btn-ghost" data-gb-obs-cancelar>Cancelar</button>
+            <button type="button" class="btn btn-sm btn-success gap-1" data-gb-coment-enviar>{% include "components/icon.html" with name="check" cls="size-4" %} Guardar comentario</button>
+          </div>
+        </div>
+        <div class="space-y-2" hidden data-gb-obs-seccion="cerrar" data-gb-cierre data-url="{% url 'reg_gabinete_base:observacion_cerrar' b.registro_pk h.pk %}" data-codigo="{{ h.codigo }}">
+
+          <label class="block text-xs font-medium text-base-content/70">Argumento del cierre
+            <textarea class="textarea mt-1 w-full text-sm font-normal text-base-content" rows="3" maxlength="2000" data-gb-cierre-argumento placeholder="Qué se verificó, cómo se corrigió y por qué se cierra la observación" aria-label="Argumento del cierre de {{ h.codigo }}"></textarea></label>
+          <div class="space-y-1" data-gb-cierre-imagenes-caja>
+            <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-medium text-base-content/70">Imágenes que lo respaldan (1 a 6)</span>
+              <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-base-content/70"><input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" data-gb-cierre-sin-imagenes aria-label="Cerrar sin imágenes"> Sin imágenes</label></div>
+            <input type="file" class="file-input file-input-sm w-full font-normal" accept="image/*" multiple data-gb-cierre-imagenes aria-label="Imágenes del cierre de {{ h.codigo }}">
+            <p class="text-xs text-base-content/60" data-gb-cierre-sin-aviso hidden>Se cierra solo con el argumento: el cierre queda sin imágenes de respaldo.</p>
+          </div>
+          <p class="text-xs text-base-content/60">La observación queda cerrada con fecha del corte ({{ b.corte|date:"d/m/Y" }}) y también se ve así en Supervisión Campo. Puedes reabrirla mientras el reporte no esté emitido.</p>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn btn-sm btn-ghost" data-gb-obs-cancelar>Cancelar</button>
+            <button type="button" class="btn btn-sm btn-success gap-1" data-gb-cierre-enviar>{% include "components/icon.html" with name="check-circle" cls="size-4" %} Cerrar observación</button>
+          </div>
+        </div>
+      </div></td></tr>{% endif %}
   {% endfor %}</tbody>
 </table></div>
-{% else %}<p class="text-sm text-base-content/60">Sin hallazgos de campo pendientes ni del período.</p>{% endif %}
+{% else %}<p class="text-sm text-base-content/60">Sin observaciones de campo pendientes ni del período.</p>{% endif %}

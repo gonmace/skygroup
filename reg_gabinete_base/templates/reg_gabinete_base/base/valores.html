@@ -3,15 +3,61 @@
 {% block page_title %}Valores del contrato{% endblock %}
 {% block content_main %}
 {% include "reg_gabinete_base/base/_cabecera.html" %}
-{% if editable %}
-<form method="post" class="card max-w-3xl bg-base-100"><div class="card-body gap-4">
+{% if sin_servicios %}
+<div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="folder" cls="size-5" %}</span>
+  <span>No hay servicios habilitados para Supervisión Gabinete sin línea base. Se habilitan en Reportes → {{ termino_proyectos }}.</span>
+  {% if puede_habilitar %}<a href="{% url 'reg_base:proyecto_habilitar' %}" class="btn btn-primary btn-sm mt-2 gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Habilitar {{ termino_proyecto|lower }}</a>{% endif %}
+</div>
+{% elif editable %}
+<form method="post" class="card max-w-3xl bg-base-100"><div class="card-body gap-5">
   {% csrf_token %}
+  {% if form.non_field_errors %}<div role="alert" class="alert alert-error text-sm">{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}<span>{{ form.non_field_errors.0 }}</span></div>{% endif %}
   <p class="text-sm text-base-content/70">El contrato no se carga: solo los valores que hacen falta para medir el avance.</p>
-  {% include "components/campos.html" %}
+  {% if form.proyecto %}
+  <div class="grid gap-4 sm:grid-cols-2">
+    {% include "components/campo.html" with campo=form.proyecto %}
+    {% if form.servicio %}{% include "components/campo.html" with campo=form.servicio %}{% endif %}
+  </div>
+  {% endif %}
+  <fieldset class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
+    <legend class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/60">Monto</legend>
+    {% include "components/campo.html" with campo=form.presupuesto %}
+    {% include "components/campo.html" with campo=form.moneda %}
+  </fieldset>
+  <fieldset class="grid gap-4 sm:grid-cols-3">
+    <legend class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/60">Plazo</legend>
+    {% include "components/campo.html" with campo=form.fecha_inicio %}
+    {% include "components/campo.html" with campo=form.plazo_dias %}
+    <div>
+      <p class="mb-1 block text-sm font-medium">Fin contractual</p>
+      <p class="dato-tile py-2.5 font-semibold tabular-nums" data-fin-contractual aria-live="polite">—</p>
+      <p class="mt-1 text-xs text-base-content/70">El plazo cuenta el día de inicio.</p>
+    </div>
+  </fieldset>
+  <fieldset class="grid gap-4 sm:grid-cols-3">
+    <legend class="mb-1 text-xs font-semibold uppercase tracking-wide text-base-content/60">Umbrales de control del cronograma</legend>
+    <p class="text-xs text-base-content/70 sm:col-span-3">Valores de partida; ajústalos si este contrato lo pide. Con ellos se propone el estado general de cada reporte (el supervisor lo confirma). Son relativos al contrato: «En plazo» si el SPI llega al tolerado, o si el atraso cabe en la tolerancia.</p>
+    {% include "components/campo.html" with campo=form.spi_tolerado %}
+    {% include "components/campo.html" with campo=form.spi_critico %}
+    {% include "components/campo.html" with campo=form.atraso_tolerado_pct %}
+  </fieldset>
+  {% if destino or pg %}
+  <div>
+    <p class="mb-1 block text-sm font-medium">Contratista</p>
+    <p class="dato-tile py-2.5 font-semibold">{% if destino %}{{ destino.contratista|default:"Sin contratista" }}{% else %}{{ pg.servicio.contratista|default:"Sin contratista" }}{% endif %}</p>
+    <p class="mt-1 text-xs text-base-content/70">El del servicio: se cambia en Reportes → {{ termino_proyectos }}.</p>
+  </div>
+  {% else %}
+  <p class="text-xs text-base-content/70">El contratista es el del servicio elegido (Reportes → {{ termino_proyectos }}).</p>
+  {% endif %}
   <div class="card-actions justify-end">
-    <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar y continuar</button>
+    {% if pg %}<button type="submit" class="btn gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+    <button type="submit" name="continuar" value="1" class="btn btn-primary gap-1" title="Guarda los cambios y pasa al siguiente paso">Continuar {% include "components/icon.html" with name="arrow-right" cls="size-4" %}</button>
+    {% else %}<button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar y continuar</button>{% endif %}
   </div>
 </div></form>
+<script src="{% static 'js/campo-miles.js' %}" defer></script>
+<script src="{% static 'js/gabinete-valores.js' %}" defer></script>
 {% if not pg %}<script src="{% static 'js/servicio-proyecto.js' %}" defer></script>{% endif %}
 {% else %}
 <div class="grid max-w-3xl gap-3 sm:grid-cols-2">
@@ -19,6 +65,7 @@
   <div class="dato-tile"><p class="text-xs text-base-content/60">Contratista</p><p class="text-xl font-semibold">{{ pg.contratista.nombre|default:"—" }}</p></div>
   <div class="dato-tile"><p class="text-xs text-base-content/60">Inicio (orden de proceder)</p><p class="text-xl font-semibold tabular-nums">{{ pg.fecha_inicio|date:"d/m/Y" }}</p></div>
   <div class="dato-tile"><p class="text-xs text-base-content/60">Plazo y fin contractual</p><p class="text-xl font-semibold tabular-nums">{{ pg.plazo_dias }} días · {{ pg.fecha_fin|date:"d/m/Y" }}</p></div>
+  <div class="dato-tile sm:col-span-2"><p class="text-xs text-base-content/60">Umbrales de control del cronograma</p><p class="text-xl font-semibold tabular-nums">SPI tolerado {{ pg.spi_tolerado|floatformat:2 }} · SPI crítico {{ pg.spi_critico|floatformat:2 }} · atraso tolerado {{ pg.atraso_tolerado_pct|floatformat:1 }} % del plazo</p></div>
 </div>
 {% endif %}
 {% endblock %}

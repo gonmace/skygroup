@@ -34,7 +34,7 @@
       var id = fila.dataset.id;
       if (id || fila.querySelector('textarea').value.trim()) {
         var ok = await window.confirmarUI(id ? 'Se eliminará al guardar el paso.' : 'Se descartará lo que escribiste.',
-          { titulo: '¿Eliminar ' + (fila.dataset.codigo || 'este hallazgo') + '?', aceptar: 'Eliminar', tipo: 'peligro' });
+          { titulo: '¿Eliminar ' + (fila.dataset.codigo || 'esta observación') + '?', aceptar: 'Eliminar', tipo: 'peligro' });
         if (!ok) return;
       }
       if (id) {

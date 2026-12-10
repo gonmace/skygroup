@@ -16,7 +16,7 @@ class RegGabineteBaseConfig(AppConfig):
         registrar_tipo(
             'gabinete-base', self.get_model('RegGabineteBase'), 'reg.gabinete_base.ver',
             'reg_gabinete_base:detalle', 'Supervisión Gabinete',
-            descripcion='Informe semanal de supervisión (PMBOK): línea base, curva S y valor ganado, hitos, avance '
+            descripcion='Reporte semanal de supervisión (PMBOK): línea base, curva S y valor ganado, hitos, avance '
                         'financiero, cambios, calidad y conclusiones.',
             al_habilitar=sembrar_estandar, restaurar=lambda empresa: sembrar_estandar(empresa, restaurar=True),
             panel=dashboard.contexto_inicio, plantilla_panel='reg_gabinete_base/_panel.html', con_revisiones=True)

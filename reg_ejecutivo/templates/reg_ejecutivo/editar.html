@@ -1,0 +1,84 @@
+{% extends "shell.html" %}
+{% load static interfaz %}
+{% block page_title %}Reporte ejecutivo #{{ reporte.numero }}{% endblock %}
+{% block wrap_max %}max-w-5xl{% endblock %}
+{% block content_main %}
+{% encabezado titulo=titulo descripcion="Todo sale prellenado de los reportes de Gabinete de los servicios. Ajusta o completa lo que haga falta; lo que dejes igual se sigue actualizando solo." %}
+  {% include "reg_ejecutivo/_descargas.html" with chico=True %}
+{% endencabezado %}
+<p class="mb-4 text-sm text-base-content/70">{{ reporte.proyecto.nombre }} · corte {{ reporte.fecha|date:"d/m/Y" }}.
+  <a href="{% url 'reg_ejecutivo:lista' %}?proyecto={{ reporte.proyecto_id }}" class="link">Ver los reportes del proyecto</a>.
+  Las cifras de avance salen siempre de Gabinete; las fotos, de sus Anexos (más las que subas aquí).
+  <span data-re-estado class="badge badge-sm {% if guardado %}badge-success{% else %}badge-warning{% endif %} badge-soft ml-1">{% if guardado %}Guardado {{ reporte.guardado_en|date:"d/m/Y H:i" }}{% else %}Sin guardar: el PDF y el PowerPoint se habilitan al guardar{% endif %}</span></p>
+
+<form method="post" class="grid gap-4" data-re-form>{% csrf_token %}
+  <section class="superficie p-4">
+    <h2 class="mb-1 font-semibold">Corte y reportes de respaldo</h2>
+    <p class="mb-3 text-xs text-base-content/60">{% if varios_servicios %}Cada servicio aporta un reporte de Supervisión Gabinete: por defecto el último emitido. Elige otro si el reporte ejecutivo debe reflejar una fecha anterior.{% else %}El reporte de Supervisión Gabinete del que salen las cifras: por defecto el último emitido.{% endif %}</p>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div><label for="re-fecha" class="mb-1 block text-sm font-medium">Fecha de corte del reporte ejecutivo</label>
+        <input id="re-fecha" type="date" name="fecha" value="{{ reporte.fecha|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}" class="input w-full"></div>
+      {% for x in selectores %}
+      <div><label for="re-fuente-{{ x.servicio.pk }}" class="mb-1 block text-sm font-medium">{% if varios_servicios %}{{ x.servicio.nombre }}{% else %}Reporte de Gabinete{% endif %}</label>
+        <select id="re-fuente-{{ x.servicio.pk }}" name="fuente_{{ x.servicio.pk }}" class="select w-full">
+          {% for pk, etiqueta in x.opciones %}<option value="{{ pk }}"{% if pk == x.elegido %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select></div>
+      {% endfor %}
+    </div>
+    <p class="mt-2 text-xs text-base-content/60">Al guardar, las cifras, la curva S y las fotos se vuelven a tomar de los reportes elegidos.</p>
+  </section>
+  {% for c in campos %}
+  <section class="superficie p-4">
+    <div class="mb-2 flex flex-wrap items-center gap-2">
+      <label for="re-{{ c.clave }}" class="font-semibold">{{ c.etiqueta }}</label>
+      {% if c.ajustado %}<span class="badge badge-info badge-soft badge-sm gap-1" title="Ya no cambia con Gabinete">{% include "components/icon.html" with name="pencil" cls="size-3" %} Ajustado</span>
+      {% else %}<span class="badge badge-ghost badge-sm" title="Sale del reporte de Gabinete y se actualiza solo">Automático</span>{% endif %}
+    </div>
+    {% if c.ayuda %}<p class="mb-2 text-xs text-base-content/60">{{ c.ayuda }}</p>{% endif %}
+
+    {% if c.tipo == 'linea' and c.sugerencias %}
+      <div data-re-chips data-re-lista="{{ c.sugerencias|join:'|' }}">
+        <input type="hidden" id="re-{{ c.clave }}" name="{{ c.clave }}" value="{{ c.valor }}">
+        <div class="mb-2 flex min-h-8 flex-wrap items-center gap-1.5" data-re-elegidos aria-label="Patrocinadores elegidos"></div>
+        <input type="text" class="input w-full" maxlength="150" autocomplete="off" data-re-nuevo list="re-sug-{{ c.clave }}" placeholder="Agrega otro: escribe un nombre y pulsa Enter">
+        <datalist id="re-sug-{{ c.clave }}">{% for n in c.sugerencias %}<option value="{{ n }}">{% endfor %}</datalist>
+        <div class="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Especialistas sugeridos">
+          <span class="text-xs text-base-content/60">Especialistas:</span>
+          {% for n in c.sugerencias|slice:":8" %}<button type="button" class="btn btn-xs btn-ghost" data-re-agregar="{{ n }}">{{ n }}</button>{% endfor %}
+        </div>
+      </div>
+    {% elif c.tipo == 'linea' %}
+      <input id="re-{{ c.clave }}" name="{{ c.clave }}" value="{{ c.valor }}" maxlength="150" class="input w-full">
+    {% elif c.tipo == 'texto' %}
+      <textarea id="re-{{ c.clave }}" name="{{ c.clave }}" rows="3" class="textarea w-full">{{ c.valor }}</textarea>
+    {% elif c.tipo == 'lista' %}
+      <textarea id="re-{{ c.clave }}" name="{{ c.clave }}" rows="4" class="textarea w-full" placeholder="Un punto por línea">{{ c.valor }}</textarea>
+    {% elif c.tipo == 'check' %}
+      <input type="hidden" name="{{ c.clave }}" value="0">
+      <label class="inline-flex items-center gap-2 text-sm{% if c.vacio %} cursor-not-allowed opacity-50{% endif %}" {% if c.vacio %}title="No hay nada que mostrar"{% endif %}><input type="checkbox" role="switch" id="re-{{ c.clave }}" name="{{ c.clave }}" value="1" class="toggle toggle-success toggle-sm"{% if c.valor and not c.vacio %} checked{% endif %}{% if c.vacio %} disabled aria-disabled="true"{% endif %}> Incluir la lámina en este reporte</label>
+      <p class="mt-2 text-xs text-base-content/60">{{ c.nota }}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  <section class="superficie p-4" data-re-fotos data-url-subir="{% url 'reg_ejecutivo:foto_subir' reporte.pk %}" data-url-quitar="{% url 'reg_ejecutivo:foto_quitar' reporte.pk 0 %}" data-maximo="20">
+    <input type="hidden" name="fotos_form" value="1"><input type="hidden" name="foto_orden" value="" data-re-orden>
+    <div class="mb-2 flex flex-wrap items-center gap-2">
+      <h2 class="font-semibold">Registro fotográfico</h2>
+      <span class="badge badge-ghost badge-sm" data-re-fotos-cuenta></span>
+      <label class="btn btn-sm ml-auto cursor-pointer gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Subir imágenes
+        <input type="file" accept="image/*" multiple class="hidden" data-re-fotos-subir></label>
+    </div>
+    <p class="mb-3 text-xs text-base-content/60">Vienen elegidas las fotos de los Anexos de cada reporte de Gabinete. Toca una para quitarla o volver a ponerla; arrástralas (o usa las flechas) para cambiar el orden, que es el del documento; las que subas aquí son solo de este reporte ejecutivo (planos, capturas, otras fotos) y se pueden eliminar con la «×». Hasta 30 fotos en el documento.</p>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-re-fotos-lista></div>
+    <p class="hidden text-sm italic text-base-content/50" data-re-fotos-vacio>Todavía no hay fotos: Gabinete no tiene fotos elegidas en sus Anexos. Sube las que quieras.</p>
+    {{ galeria|json_script:"re-galeria" }}
+  </section>
+
+  <div class="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-base-content/10 bg-base-100/95 p-3 shadow">
+    <button type="submit" formaction="{% url 'reg_ejecutivo:restablecer' reporte.pk %}" class="btn btn-ghost mr-auto gap-1" data-confirmar="¿Volver todo a lo que sale de los reportes de Gabinete? Se pierden tus ajustes." title="Descarta los ajustes y vuelve a lo automático">{% include "components/icon.html" with name="restore" cls="size-4" %} Restablecer</button>
+    <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+  </div>
+</form>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-ejecutivo.js' %}" defer></script>{% endblock %}

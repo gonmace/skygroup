@@ -121,6 +121,7 @@
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = destino ? 'btn-icono dictado-en-linea' : 'dictado-btn btn btn-ghost btn-xs btn-circle';
     btn.title = 'Dictar por voz'; btn.setAttribute('aria-label', 'Dictar por voz'); btn.setAttribute('aria-pressed', 'false');
+    btn.tabIndex = -1; // Tab pasa del textarea al campo siguiente, nunca se detiene en el micrófono
     btn.appendChild(icono(destino ? 'size-5' : 'size-4'));
     // mousedown: que el clic no le quite el foco (ni el cursor) al textarea
     btn.addEventListener('mousedown', function (e) { e.preventDefault(); });

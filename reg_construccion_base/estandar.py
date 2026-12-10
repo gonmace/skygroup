@@ -36,9 +36,9 @@ PASOS = [
                           'opcional_si': {'paso': 'cb_datos', 'campo': 'situacion', 'valor': 'Paralizados',
                                           'aviso': 'Opcional: los trabajos están paralizados.'}}),
     ]),
-    ('cb_hallazgos', 'Hallazgos y observaciones',
+    ('cb_hallazgos', 'Observaciones',
      'Lo encontrado en esta visita que requiere atención o seguimiento.', [
-        ('hallazgos_widget', {'label': 'Hallazgos de esta visita'}),
+        ('hallazgos_widget', {'label': 'Observaciones de esta visita'}),
         ('camera_widget', {'label': 'Imágenes', 'foto_min': 0, 'opcional': True}),
     ]),
     ('cb_seguimiento', 'Verificación de observaciones previas',

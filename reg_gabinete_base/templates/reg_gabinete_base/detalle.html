@@ -1,89 +1,151 @@
 {% extends "shell.html" %}
 {% load static reg_ui gabinete interfaz %}
-{% block page_title %}Gabinete · {{ r.proyecto.codigo|default:"—" }} · semana {{ r.numero }}{% endblock %}
+{% block page_title %}Reporte {{ r.numero }} · {{ r.fecha|date:"d/m/Y" }} · {{ r.proyecto.codigo|default:r.proyecto.nombre|truncatechars:30 }}{% endblock %}
 {% block wrap_max %}max-w-[96rem]{% endblock %}
 {% block content_main %}
-{% migas titulo="Informe semanal" %}
-<div class="mb-4 flex flex-wrap items-start gap-3">
-  <div class="min-w-0 flex-1">
-    <a href="{% url 'reg_gabinete_base:lista' %}?servicio={{ r.servicio_id|default:'' }}" class="btn btn-ghost btn-sm -ml-3 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Informes</a>
-    <h2 class="mt-1 text-2xl font-semibold">Informe semanal {{ r.numero }} · {{ nombre_servicio }}</h2>
-    <p class="text-sm text-base-content/70">Período {{ r.periodo_desde|date:"d/m/Y" }} – {{ r.fecha|date:"d/m/Y" }} · {{ r.responsable_nombre }}{% if med %} · línea base versión {{ med.version.version }}{% endif %}</p>
+{% migas titulo=titulo_migas %}
+<header class="gb-cabecera flex flex-wrap items-start justify-between gap-4">
+ <div class="min-w-0 flex-1">
+  <a href="{% url 'reg_gabinete_base:lista' %}?servicio={{ r.servicio_id|default:'' }}" class="btn btn-ghost btn-sm -ml-3 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Reportes</a>
+  <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <h2 class="text-2xl font-semibold">Reporte {{ r.numero }} <span class="font-normal text-base-content/60">· {{ r.fecha|date:"d/m/Y" }}</span></h2>
+    {% if r.concluido %}<span class="badge badge-success badge-soft gap-1">{% include "components/icon.html" with name="check" cls="size-3.5" %} {{ terminos.Hecho }}</span>
+    {% else %}<span class="badge badge-warning badge-soft gap-1" title="Se puede editar hasta emitirlo">{% include "components/icon.html" with name="pencil" cls="size-3.5" %} Borrador</span>{% endif %}
+    {% if r.rev_numero %}<span class="badge badge-ghost gap-1" title="Revisión del reporte">{% include "components/icon.html" with name="layers" cls="size-3.5" %} {{ r.rev_etiqueta }}</span>{% endif %}
+    {% if not r.rev_vigente %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="restore" cls="size-3.5" %} Revisión anterior</span>{% endif %}
   </div>
-  <div class="flex flex-wrap gap-2">
-    <span class="badge badge-ghost" title="Revisión">{{ r.rev_etiqueta }}</span>
-    {% if not r.rev_vigente %}<span class="badge badge-warning badge-soft">Revisión anterior</span>{% endif %}
-    {% if r.concluido %}<span class="badge badge-success">{{ terminos.Hecho }}</span>{% else %}<span class="badge badge-ghost">Borrador</span>{% endif %}
+  <p class="mt-1 text-sm text-base-content/70">{{ nombre_servicio }}</p>
+ </div>
+ <div class="superficie w-full p-3 lg:w-auto lg:max-w-lg">{% include "reg_gabinete_base/_acciones.html" %}</div>
+</header>
+
+{% if med %}{% with ind=med.ind e=med.estado_sugerido %}
+<section class="mb-5 grid gap-3 md:grid-cols-3" aria-label="Indicadores al corte">
+  <div class="dato-tile gb-sin-fondo flex min-w-0 flex-col gap-1">
+    <div class="flex min-h-6 items-center justify-between gap-2">
+      <p class="text-sm font-medium text-base-content/70">Avance de la obra</p>
+      {% if avance_pendiente %}<a href="?capitulo={{ cap_avance.paso.nombre }}" class="badge badge-ghost badge-sm gap-1" title="El estado se calcula al cargar lo ejecutado en el período">{% include "components/icon.html" with name="clock" cls="size-3" %} Falta cargar</a>
+      {% else %}<span class="badge badge-soft badge-sm gap-1 {% if e.0 == 'ok' %}badge-success{% elif e.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}" title="SPI {{ ind.spi|floatformat:2|default:'—' }}: {% if ind.spi %}avanza al {% widthratio ind.spi 1 100 %} % del ritmo programado{% else %}sin avance ejecutado{% endif %}">{% if e.0 == 'ok' %}{% include "components/icon.html" with name="check" cls="size-3" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3" %}{% endif %} {{ e.1 }}</span>{% endif %}
+    </div>
+    <p class="text-3xl font-semibold tabular-nums">{{ ind.pct_real|floatformat:1 }} %</p>
+    <div class="grid gap-1" aria-hidden="true">
+      <progress class="progress gb-progreso-real h-2.5 w-full" value="{{ ind.pct_real|floatformat:'1u' }}" max="100" title="Real"></progress>
+      <progress class="progress gb-progreso-programado h-1 w-full" value="{{ ind.pct_programado|floatformat:'1u' }}" max="100" title="Programado"></progress>
+    </div>
+    <p class="mt-auto pt-1 text-xs tabular-nums text-base-content/60">Programado {{ ind.pct_programado|floatformat:1 }} %{% if not avance_pendiente and ind.desviacion %} · {% if ind.desviacion < 0 %}{{ ind.desviacion|floatformat:1 }} puntos{% else %}+{{ ind.desviacion|floatformat:1 }} puntos{% endif %}{% endif %}</p>
   </div>
-</div>
+  <div class="dato-tile gb-sin-fondo flex min-w-0 flex-col gap-1">
+    <div class="flex min-h-6 items-center justify-between gap-2">
+      <p class="text-sm font-medium text-base-content/70">Plazo</p>
+      {% if ind.dias_restantes < 0 %}<span class="badge badge-soft badge-error badge-sm gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Vencido</span>
+      {% elif ind.atraso_proyectado > 0 and not avance_pendiente %}<span class="badge badge-soft badge-warning badge-sm gap-1" title="Estimación: fin programado + atraso, o duración ÷ SPI si el atraso es relevante">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Se proyecta atraso</span>{% endif %}
+    </div>
+    <p class="text-3xl font-semibold tabular-nums">{% if ind.dias_restantes >= 0 %}{{ ind.dias_restantes }} <span class="text-base font-normal text-base-content/60">días restantes</span>{% else %}{{ ind.dias_restantes|cut:"-" }} <span class="text-base font-normal text-base-content/60">días de retraso</span>{% endif %}</p>
+    <progress class="progress gb-progreso-plazo h-2.5 w-full" value="{{ ind.pct_plazo|floatformat:'0u' }}" max="100" aria-hidden="true"></progress>
+    <p class="mt-auto pt-1 text-xs tabular-nums text-base-content/60">{{ ind.dias_transcurridos }} de {{ ind.plazo_dias }} días · fin {{ ind.fecha_fin|date:"d/m/Y" }}{% if ind.atraso_proyectado > 0 and not avance_pendiente %} · se proyecta al {{ ind.fin_proyectado|date:"d/m/Y" }}{% endif %}</p>
+  </div>
+  <div class="dato-tile gb-sin-fondo flex min-w-0 flex-col gap-1">
+    <div class="flex min-h-6 items-center justify-between gap-2">
+      <p class="text-sm font-medium text-base-content/70">Certificado</p>
+    </div>
+    <p class="text-3xl font-semibold tabular-nums">{{ med.pct_certificado|floatformat:1 }} %</p>
+    <progress class="progress gb-progreso-programado h-2.5 w-full" value="{{ med.pct_certificado|floatformat:'1u' }}" max="100" aria-hidden="true"></progress>
+    <p class="mt-auto pt-1 text-xs tabular-nums text-base-content/60">{{ med.moneda }} {{ med.certificado|dinero }} de {{ med.presupuesto|dinero }}</p>
+  </div>
+</section>
+{% endwith %}{% endif %}
 
-{% if med %}
-<div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-  <div class="dato-tile"><p class="text-xs text-base-content/60">Avance programado</p><p class="text-2xl font-semibold tabular-nums">{{ med.ind.pct_programado|floatformat:1 }} %</p></div>
-  <div class="dato-tile dato-tile-fuerte"><p class="text-xs text-base-content/60">Avance real</p><p class="text-2xl font-semibold tabular-nums">{{ med.ind.pct_real|floatformat:1 }} %</p><p class="text-xs tabular-nums">desviación {{ med.ind.desviacion|floatformat:1 }} pts</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Índice de desempeño del cronograma = valor ganado / valor planificado">SPI</p><p class="text-2xl font-semibold tabular-nums">{{ med.ind.spi|floatformat:2|default:"—" }}</p>
-    <p class="mt-1">{% with e=med.estado_sugerido %}<span class="badge badge-xs badge-soft gap-1 {% if e.0 == 'ok' %}badge-success{% elif e.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% if e.0 == 'ok' %}{% include "components/icon.html" with name="check" cls="size-3" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3" %}{% endif %} {{ e.1 }}</span>{% endwith %}</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60">Certificado acumulado</p><p class="text-xl font-semibold tabular-nums">{{ med.moneda }} {{ med.certificado|dinero }}</p><p class="text-xs tabular-nums">{{ med.pct_certificado|floatformat:1 }} % del contrato</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60">Plazo</p><p class="text-2xl font-semibold tabular-nums">{% if med.ind.dias_restantes >= 0 %}{{ med.ind.dias_restantes }} d{% else %}Vencido{% endif %}</p><p class="text-xs tabular-nums">{% if med.ind.dias_restantes >= 0 %}restantes · {% endif %}{{ med.ind.pct_plazo|floatformat:0 }} % consumido</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Estimación: plazo ÷ SPI">Fin proyectado</p><p class="text-xl font-semibold tabular-nums">{{ med.ind.fin_proyectado|date:"d/m/Y"|default:"—" }}</p><p class="text-xs tabular-nums">contractual {{ med.ind.fecha_fin|date:"d/m/Y" }}</p></div>
-</div>
-{% endif %}
-
-<div class="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+<div class="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
   <aside class="space-y-3 lg:sticky lg:top-4">
-    <nav class="superficie p-2" aria-label="Capítulos del informe">
-      <p class="flex items-center justify-between px-2 py-1 text-xs font-semibold text-base-content/60"><span>CAPÍTULOS</span><span class="tabular-nums">{{ completos }}/{{ capitulos|length }}</span></p>
-      <ol class="space-y-1">
+    <nav class="superficie p-2" aria-label="Capítulos del reporte">
+      <div class="px-2 pb-2 pt-1">
+        <p class="flex items-center justify-between text-xs font-semibold text-base-content/60"><span>CAPÍTULOS</span><span class="tabular-nums" title="Capítulos completos, de todos los del reporte">{{ completos }} de {{ total_capitulos }} listos</span></p>
+        <progress class="progress gb-progreso-real mt-1.5 h-1.5 w-full" value="{{ completos }}" max="{{ total_capitulos }}" aria-hidden="true"></progress>
+      </div>
+      <ol class="space-y-0.5">
         {% for c in capitulos %}
         <li><a href="{% url 'reg_gabinete_base:detalle' r.pk %}?capitulo={{ c.paso.nombre }}" class="gb-capitulo"{% if c.paso.pk == capitulo.paso.pk %} aria-current="page"{% endif %}>
-          <span class="gb-capitulo-numero">{{ c.n }}</span>
-          <span class="min-w-0 flex-1"><span class="block text-sm font-medium leading-tight">{{ c.paso.titulo }}</span>{% include "reg_gabinete_base/_insignia_capitulo.html" %}</span>
+          <span class="gb-capitulo-numero" data-estado="{{ c.estado }}">{% if c.estado == 'ok' or c.estado == 'parcial' %}{% include "components/icon.html" with name="check" cls="size-3.5" %}{% else %}{{ c.n }}{% endif %}</span>
+          <span class="min-w-0 flex-1"><span class="block text-sm font-medium leading-tight">{{ c.paso.titulo }}</span>
+            {% if c.estado == 'vacio' %}<span class="block text-xs text-error">Pendiente</span>{% elif c.estado == 'parcial' %}<span class="block text-xs text-warning">{% if c.estado_texto == 'Con pendientes' %}Con pendientes{% else %}A medias{% endif %}</span>{% elif c.opcional %}<span class="block text-xs text-base-content/50">Opcional</span>{% endif %}</span>
         </a></li>
-        {% empty %}<li class="px-2 py-1 text-sm text-base-content/60">El informe no tiene una plantilla de capítulos.</li>{% endfor %}
+        {% empty %}<li class="px-2 py-1 text-sm text-base-content/60">El reporte no tiene una plantilla de capítulos.</li>{% endfor %}
       </ol>
     </nav>
-    <div class="superficie p-3">{% include "reg_gabinete_base/_acciones.html" %}</div>
   </aside>
 
   <div class="min-w-0 space-y-4">
     {% if capitulo %}
-    <form method="post" action="{% url 'reg_gabinete_base:guardar' r.pk capitulo.paso.nombre %}" class="card bg-base-100" data-gb-aviso-cambios><div class="card-body gap-4">
+    <form method="post" action="{% url 'reg_gabinete_base:guardar' r.pk capitulo.paso.nombre %}" class="card gb-hoja bg-base-100" data-gb-aviso-cambios><div class="card-body gap-4">
       {% csrf_token %}
-      <div><h2 class="card-title text-lg">{{ capitulo.n }}. {{ capitulo.paso.titulo }}</h2>
+      <div><p class="text-xs font-semibold uppercase tracking-wide text-base-content/60">Capítulo {{ capitulo.n }} de {{ capitulos|length }}</p>
+        <h2 class="card-title text-xl">{{ capitulo.paso.titulo }}{% if capitulo.paso.nombre == 'gb_avance_fisico' %}
+          <button type="button" class="btn-icono icono-aviso" data-abrir-modal="ayuda-avance" title="Importante: el avance es una estimación" aria-label="Importante: el avance es una estimación" aria-haspopup="dialog">{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}</button>{% endif %}</h2>
         {% if capitulo.paso.descripcion %}<p class="text-sm text-base-content/70">{{ capitulo.paso.descripcion }}</p>{% endif %}</div>
       {% if not med %}<p class="text-sm text-error">El servicio no está habilitado para Supervisión Gabinete.</p>{% endif %}
       {% for b in bloques %}
-      <section class="space-y-3{% if not forloop.first %} border-t border-base-content/10 pt-4{% endif %}">
-        <div class="flex items-center gap-2"><h3 class="font-semibold">{{ b.etiqueta|default:b.widget.nombre }}</h3>{% if b.opcional and b.widget.guarda_datos %}<span class="badge badge-ghost badge-xs">opcional</span>{% endif %}</div>
+      <section class="space-y-3{% if not forloop.first %} border-t border-base-content/10 pt-4{% endif %}{% if forloop.first and b.etiqueta|default:b.widget.nombre == capitulo.paso.titulo and not b.opcional %} -mt-1{% endif %}">
+        {# Si el bloque se llama igual que el capítulo, no se repite el título. Los widgets con `titulo_propio` (avance, planillas) pintan el suyo y no llevan el bloque ni «opcional». #}
+        {% if b.etiqueta|default:b.widget.nombre != capitulo.paso.titulo and not b.widget.titulo_propio or b.opcional and b.widget.guarda_datos and not b.widget.titulo_propio %}<div class="flex items-center gap-2">{% if b.etiqueta|default:b.widget.nombre != capitulo.paso.titulo and not b.widget.titulo_propio %}<h3 class="font-semibold">{{ b.etiqueta|default:b.widget.nombre }}</h3>{% endif %}{% if b.opcional and b.widget.guarda_datos and not b.widget.titulo_propio %}<span class="badge badge-ghost badge-xs">opcional</span>{% endif %}</div>{% endif %}
         {% for e in b.errores %}<p class="flex items-start gap-2 text-sm text-error">{% include "components/icon.html" with name="alert-triangle" cls="size-4 shrink-0" %}<span>{{ e }}</span></p>{% endfor %}
         {% include b.plantilla %}
       </section>
       {% empty %}<p class="text-sm text-base-content/60">Este capítulo no tiene elementos configurados.</p>{% endfor %}
-      <div class="flex flex-wrap items-center gap-2 border-t border-base-content/10 pt-4">
-        {% if anterior %}<a class="btn btn-ghost gap-1" href="{% url 'reg_gabinete_base:detalle' r.pk %}?capitulo={{ anterior.paso.nombre }}">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} {{ anterior.paso.titulo|truncatechars:30 }}</a>{% endif %}
-        {% if siguiente %}<a class="btn btn-ghost gap-1" href="{% url 'reg_gabinete_base:detalle' r.pk %}?capitulo={{ siguiente.paso.nombre }}">{{ siguiente.paso.titulo|truncatechars:30 }} {% include "components/icon.html" with name="arrow-right" cls="size-4" %}</a>{% endif %}
-        {% if puede_escribir %}<button type="submit" class="btn btn-primary ml-auto gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar capítulo</button>{% endif %}
+      <div class="gb-barra-acciones flex flex-wrap items-center gap-2">
+        {% if puede_escribir %}
+          <span class="badge badge-warning badge-soft gap-1" data-gb-sin-guardar hidden>{% include "components/icon.html" with name="pencil" cls="size-3" %} Cambios sin guardar</span>
+          <div class="ml-auto flex flex-wrap items-center gap-2">
+            {% if siguiente %}
+            <button type="submit" class="btn btn-ghost gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+            <button type="submit" name="seguir" value="{{ siguiente.paso.nombre }}" class="btn btn-primary gap-1" title="Guarda y abre «{{ siguiente.paso.titulo }}»">Guardar y seguir: {{ siguiente.paso.titulo|truncatechars:28 }} {% include "components/icon.html" with name="arrow-right" cls="size-4" %}</button>
+            {% else %}
+            <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar capítulo</button>
+            {% endif %}
+          </div>
+        {% elif siguiente %}<a class="btn btn-ghost btn-sm ml-auto gap-1" href="{% url 'reg_gabinete_base:detalle' r.pk %}?capitulo={{ siguiente.paso.nombre }}">{{ siguiente.paso.titulo|truncatechars:30 }} {% include "components/icon.html" with name="arrow-right" cls="size-4" %}</a>{% endif %}
       </div>
     </div></form>
+    {% if capitulo.paso.nombre == 'gb_avance_fisico' %}
+    <dialog id="ayuda-avance" class="modal">
+      <div class="modal-box grid max-w-lg gap-3 border border-warning/40">
+        <h3 class="flex items-center gap-2 text-lg font-semibold"><span class="ficha ficha-aviso">{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}</span> Importante: avance estimado</h3>
+        <div class="rounded-xl border border-warning/40 bg-warning/10 p-3"><p class="text-sm">Es <strong>la mejor estimación</strong> del supervisor de lo ejecutado en el período, para el seguimiento: <strong>no es la medición definitiva</strong> ni sustituye la planilla del contrato. Se ajusta en los reportes siguientes si hace falta.</p></div>
+        <p class="text-sm text-base-content/80">Escribe solo <strong>lo ejecutado este período</strong> en cada ítem que avanzó; deja en blanco los demás. El acumulado, el saldo y el % se calculan solos. Enter pasa al ítem siguiente. Si no hubo avance, marca <strong>No hubo avance</strong>.</p>
+        <div class="modal-action mt-0"><form method="dialog"><button class="btn btn-warning btn-sm">Entendido</button></form></div>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
+    </dialog>
+    {% endif %}
     {% endif %}
 
+    <details class="superficie group">
+      <summary class="flex cursor-pointer list-none items-center gap-3 p-4 text-sm [&::-webkit-details-marker]:hidden">
+        {% include "components/icon.html" with name="layers" cls="size-5 text-base-content/60" %}
+        <span class="min-w-0 flex-1"><span class="font-medium">Revisiones y otros reportes</span>
+          <span class="text-base-content/60">· {{ revisiones|length }} revisi{{ revisiones|length|pluralize:"ón,ones" }} · {{ informes|length }} reporte{{ informes|length|pluralize }} del servicio</span></span>
+        {% include "components/icon.html" with name="chevron-right" cls="size-5 shrink-0 transition-transform group-open:rotate-90" %}
+      </summary>
+      <div class="space-y-4 border-t border-base-content/10 p-4">
     {% include "reg_base/_revisiones.html" %}
 
-    {% reg_tarjeta "Informes de este proyecto" contador=informes|length icono="calendar" %}
+    {% reg_tarjeta "Reportes de este proyecto" contador=informes|length icono="calendar" %}
       <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {% for v in informes %}<li><a href="{% url 'reg_gabinete_base:detalle' v.pk %}" class="reg-fila{% if v.serie == r.serie %} reg-fila-actual{% endif %}">
           <span class="ficha text-sm font-bold tabular-nums" aria-hidden="true">{{ v.numero }}</span>
-          <span class="min-w-0 flex-1"><span class="block text-sm font-medium">Semana {{ v.numero }}</span><span class="block text-xs text-base-content/60 tabular-nums">Corte {{ v.fecha|date:"d/m/Y" }}</span></span>
+          <span class="min-w-0 flex-1"><span class="block text-sm font-medium">Reporte {{ v.numero }}</span><span class="block text-xs text-base-content/60 tabular-nums">Corte {{ v.fecha|date:"d/m/Y" }}</span></span>
           {% if v.concluido %}<span class="badge badge-success badge-soft badge-sm gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Emitido</span>{% else %}<span class="badge badge-ghost badge-sm gap-1">{% include "components/icon.html" with name="pencil" cls="size-3" %} Borrador</span>{% endif %}
         </a></li>{% endfor %}
       </ul>
     {% endreg_tarjeta %}
+      </div>
+    </details>
   </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="{% static 'js/reg-gabinete.js' %}" defer></script>
+  <script src="{% static 'js/campo-miles.js' %}?v=2" defer></script>
+  <script src="{% static 'js/reg-gabinete.js' %}?v=14" defer></script>
   <script src="{% static 'js/reg-lista.js' %}?v=5" defer></script>
   <script src="{% static 'js/reg-firma.js' %}" defer></script>
   <script src="{% static 'js/reg-tabla.js' %}" defer></script>

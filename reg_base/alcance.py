@@ -4,23 +4,31 @@
 - `reg.alcance.contratista` → los de las personas de SU contratista (Coordinador acotado = administrador de contratista).
 - ninguno                   → solo los propios (Ejecutor = ITO / Buscador).
 Siempre acotado a la empresa; el superusuario ve todo."""
+from django.db.models import Q
+
 from cuentas.capacidades import membresia_activa, tiene_capacidad
 from cuentas.participacion import ids_con_rol, ids_excluidos
 from cuentas.roles import RolBase
 
 
 def registros_visibles(user, empresa, qs):
+    """Además del alcance por Rol, quien está en el equipo de un servicio (supervisor o especialista, Reportes →
+    Proyectos) ve todos los reportes de ese servicio (solo en los tipos que tienen `servicio`: Campo y Gabinete)."""
     qs = qs.filter(empresa=empresa, is_deleted=False)
     if user.is_superuser or tiene_capacidad(user, 'reg.alcance.todo', empresa):
         return qs
+    de_su_equipo = Q(pk__in=[])
+    if any(f.name == 'servicio' for f in qs.model._meta.get_fields()):
+        from .habilitacion import servicios_del_usuario
+        de_su_equipo = Q(servicio_id__in=servicios_del_usuario(user, empresa))
     if tiene_capacidad(user, 'reg.alcance.contratista', empresa):
         m = membresia_activa(user, empresa)
         if m is not None and m.contratista_id:
             return qs.filter(
-                user__membresias__empresa=empresa, user__membresias__activa=True,
-                user__membresias__contratista_id=m.contratista_id,
+                Q(user__membresias__empresa=empresa, user__membresias__activa=True,
+                  user__membresias__contratista_id=m.contratista_id) | de_su_equipo,
             ).distinct()
-    return qs.filter(user=user)
+    return qs.filter(Q(user=user) | de_su_equipo)
 
 
 def puede_ver(user, registro):

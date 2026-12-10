@@ -1,19 +1,23 @@
-{# Cabecera del asistente de línea base. Contexto: pg, paso, pasos_base, editable, revision. #}
+{# Cabecera del asistente de línea base. Contexto: pg (o destino), paso, pasos_estado, editable, revision. #}
 <div class="mb-4 flex flex-wrap items-start gap-3">
   <div class="min-w-0 flex-1">
-    <a href="{% url 'reg_gabinete_base:proyectos' %}" class="btn btn-ghost btn-sm -ml-3 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Proyectos</a>
-    <h1 class="mt-1 text-2xl font-semibold">{% if pg %}{{ pg.proyecto.nombre }}{% if pg.proyecto.servicios.count > 1 %} <span class="text-base-content/60">· {{ pg.servicio.nombre }}</span>{% endif %}{% else %}Habilitar un {{ termino_proyecto|lower }}{% endif %}</h1>
-    <p class="text-sm text-base-content/70">Línea base de Supervisión Gabinete: contra ella se mide el avance de cada informe semanal.</p>
+    <a href="{% url 'reg_gabinete_base:lista' %}" class="btn btn-ghost btn-sm -ml-3 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Supervisión Gabinete</a>
+    <h1 class="mt-1 text-2xl font-semibold">{% if pg %}{{ pg.proyecto.nombre }}{% if pg.proyecto.servicios.count > 1 %} <span class="text-base-content/60">· {{ pg.servicio.nombre }}</span>{% endif %}{% elif destino %}{{ destino.proyecto.nombre }}{% if destino_varios %} <span class="text-base-content/60">· {{ destino.nombre }}</span>{% endif %}{% else %}Agregar línea base{% endif %}</h1>
+    <p class="text-sm text-base-content/70">Ítems, precios y cronograma del contrato. Cada reporte semanal mide contra ellos lo ejecutado a su fecha de corte.</p>
   </div>
-  {% if pg %}{% if pg.habilitado %}<span class="badge badge-success badge-soft gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Habilitado</span>{% else %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Sin confirmar</span>{% endif %}{% endif %}
+  {% if pg %}{% if actualizacion %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="layers" cls="size-3" %} {% if actualizacion.estado == 'enviada' %}Actualización por aprobar{% else %}Actualización en preparación{% endif %}</span><span class="badge badge-ghost gap-1" title="Versión con la que miden hoy los reportes">Vigente: {{ version_texto }}</span>{% elif pg.habilitado %}<span class="badge badge-success badge-soft gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Habilitado · {{ version_texto }}</span>{% else %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Sin confirmar</span>{% endif %}{% endif %}
 </div>
-{% if pg %}
-<nav class="segmentado mb-4" aria-label="Pasos de la línea base">
-  {% for clave, nombre in pasos_base %}
-  <a href="{% if clave == 'valores' %}{% url 'reg_gabinete_base:valores' pg.pk %}{% elif clave == 'items' %}{% url 'reg_gabinete_base:items' pg.pk %}{% elif clave == 'cronograma' %}{% url 'reg_gabinete_base:cronograma' pg.pk %}{% elif clave == 'hitos' %}{% url 'reg_gabinete_base:hitos' pg.pk %}{% else %}{% url 'reg_gabinete_base:linea_base' pg.pk %}{% endif %}"{% if paso == clave %} aria-current="page"{% endif %}>{{ forloop.counter }}. {{ nombre }}</a>
+{% if pg or destino %}
+{# Estado de cada paso con los colores de siempre: verde completo, ámbar a medias, rojo sin nada (servicios.estado_pasos). #}
+<nav class="segmentado segmentado-pasos segmentado-grilla mb-4" aria-label="Pasos de la línea base" data-gb-zona="pasos">
+  {% for clave, nombre, estado, detalle in pasos_estado %}
+  {% if pg %}<a href="{% if clave == 'valores' %}{% url 'reg_gabinete_base:valores' pg.pk %}{% elif clave == 'items' %}{% url 'reg_gabinete_base:items' pg.pk %}{% elif clave == 'cronograma' %}{% url 'reg_gabinete_base:cronograma' pg.pk %}{% elif clave == 'hitos' %}{% url 'reg_gabinete_base:hitos' pg.pk %}{% else %}{% url 'reg_gabinete_base:linea_base' pg.pk %}{% endif %}"{% else %}<span{% endif %} class="paso-estado paso-estado-{{ estado }}" title="{{ detalle }}"{% if paso == clave %} aria-current="page"{% endif %}>
+    {% if estado == 'ok' %}{% include "components/icon.html" with name="check-circle" cls="size-4 shrink-0" %}{% elif estado == 'parcial' %}{% include "components/icon.html" with name="alert-triangle" cls="size-4 shrink-0" %}{% else %}{% include "components/icon.html" with name="x-circle" cls="size-4 shrink-0" %}{% endif %}
+    {{ forloop.counter }}. {{ nombre }}<span class="sr-only"> ({{ detalle }})</span>
+  {% if pg %}</a>{% else %}</span>{% endif %}
   {% endfor %}
 </nav>
 {% if pg.habilitado %}
-<p class="mb-4 flex items-start gap-2 text-sm text-base-content/70">{% include "components/icon.html" with name="info" cls="size-5 shrink-0" %}<span>{% if editable %}Estás revisando la línea base por un cambio aprobado. Los informes siguen midiendo contra la versión confirmada hasta que confirmes una nueva en «Resumen».{% else %}La línea base está confirmada. Solo se modifica cuando hay una orden de cambio aprobada y sin aplicar (capítulo «Cambios y reclamos» del informe).{% endif %}</span></p>
+<p class="mb-4 flex items-start gap-2 text-sm text-base-content/70">{% include "components/icon.html" with name="info" cls="size-5 shrink-0" %}<span>{% if actualizacion %}{% if editable %}Estás preparando la <strong>versión {{ pg.versiones.count }}</strong> ({{ actualizacion.documento }}). Hasta que el Coordinador la apruebe, los reportes siguen midiendo contra la versión vigente. Cuando termines, envíala desde «Resumen».{% elif actualizacion.estado == 'enviada' %}La actualización ({{ actualizacion.documento }}) está enviada y no se edita mientras el Coordinador la revisa.{% else %}Hay una actualización en preparación ({{ actualizacion.documento }}); la prepara el supervisor del servicio.{% endif %}{% else %}La línea base está confirmada y no se modifica desde aquí. Si el contrato cambia, usa «Actualizar línea base» en la lista de Supervisión Gabinete. Los cambios y reclamos del reporte solo identifican necesidades: no la cambian.{% endif %}</span></p>
 {% endif %}
 {% endif %}

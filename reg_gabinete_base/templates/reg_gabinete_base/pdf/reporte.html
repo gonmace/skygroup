@@ -1,112 +1,143 @@
-{% load gabinete %}<!DOCTYPE html>
+{% load gabinete static %}<!DOCTYPE html>
 <html lang="es">
-<head><meta charset="UTF-8"><title>Informe semanal de supervisión — {{ codigo|default:proyecto.nombre }}</title>
-<style>:root { --pdf-color: {{ colores.color }}; --pdf-texto: {{ colores.texto }}; --pdf-tinta: {{ colores.tinta }}; }</style></head>
+<head><meta charset="UTF-8"><title>Reporte de Supervisión Periódico — {{ codigo|default:proyecto.nombre }}</title>
+{% if vista_css %}<link rel="stylesheet" href="{{ vista_css }}">{% else %}<style>:root { --pdf-color: {{ colores.color }}; --pdf-texto: {{ colores.texto }}; --pdf-tinta: {{ colores.tinta }}; }</style>{% endif %}</head>
 <body>
 {% if borrador %}<div class="marca-agua">BORRADOR</div>{% endif %}
 <div id="page-header">
   <table class="header-table"><tr>
     <td class="header-logo left">{% if logo_empresa %}<img src="{{ logo_empresa }}" alt="{{ empresa.nombre }}">{% endif %}</td>
     <td class="header-title">
-      <h1>Informe semanal de supervisión</h1>
+      <h1>Reporte de Supervisión Periódico</h1>
       <div class="header-proyecto">{% if codigo %}{{ codigo }} · {% endif %}{{ proyecto.nombre }}{% if servicio %} · {{ servicio.nombre }}{% endif %}</div>
-      <div class="header-fecha">Semana {{ registro.numero }} · {{ registro.periodo_desde|date:"d/m/Y" }} – {{ registro.fecha|date:"d/m/Y" }}</div>
+      <div class="header-fecha">Reporte {{ registro.numero }} · {{ registro.periodo_desde|date:"d/m/Y" }} – {{ registro.fecha|date:"d/m/Y" }}</div>
     </td>
     <td class="header-logo right">{% if logo_proveedor %}<img src="{{ logo_proveedor }}" alt="{{ proveedor|default:'Proveedor' }}">{% endif %}</td>
   </tr></table>
 </div>
-<div id="page-footer">{% if codigo %}{{ codigo }}{% else %}{{ proyecto.nombre|truncatechars:50 }}{% endif %} · Informe {{ registro.numero }} · {{ registro.rev_etiqueta }}{% if borrador %} · BORRADOR{% endif %}</div>
+<div id="page-footer">{% if codigo %}{{ codigo }}{% else %}{{ proyecto.nombre|truncatechars:50 }}{% endif %} · Reporte {{ registro.numero }} · {{ registro.rev_etiqueta }}{% if borrador %} · BORRADOR{% endif %}</div>
 
 <table class="fichas"><tr>
   <td class="ficha"><h3>Proyecto</h3><table class="datos-2col">
     {% for etiqueta, valor in ficha_proyecto %}<tr><th>{{ etiqueta }}</th><td>{{ valor|linebreaksbr }}</td></tr>{% endfor %}
+    {% if descripcion_proyecto %}<tr><td colspan="2" class="desc-proyecto"><div class="desc-titulo">{{ descripcion_proyecto.etiqueta }}</div><div class="desc-texto">{{ descripcion_proyecto.texto|linebreaksbr }}</div></td></tr>{% endif %}
   </table></td>
   <td class="ficha-separador"></td>
-  <td class="ficha"><h3>Contrato e informe</h3><table class="datos-2col">
+  <td class="ficha"><h3>Contrato y reporte</h3><table class="datos-2col">
     <tr><th>Contratista</th><td>{{ contratista.nombre|default:"—" }}</td></tr>
     <tr><th>Presupuesto del contrato</th><td>{{ moneda }} {{ med.presupuesto|dinero }}</td></tr>
     <tr><th>Inicio</th><td>{{ ind.fecha_inicio|date:"d/m/Y" }}</td></tr>
-    <tr><th>Plazo y fin contractual</th><td>{{ ind.plazo_dias }} días · {{ ind.fecha_fin|date:"d/m/Y" }}</td></tr>
-    <tr><th>Línea base</th><td>Versión {{ med.version.version }}</td></tr>
+    <tr><th>Plazo y fin contractual</th><td>{{ ind.plazo_dias }} días · {{ ind.fecha_fin|date:"d/m/Y" }}{% if ind.exceso_cronograma %} · el cronograma de la línea base termina el {{ ind.fin_programado|date:"d/m/Y" }} (+{{ ind.exceso_cronograma }} d){% endif %}</td></tr>
+    <tr><th>Línea base</th><td>Versión {{ med.version.version }}{% if med.version.actualizacion %} · {{ med.version.actualizacion.documento }}{% endif %}</td></tr>
     <tr><th>Fecha de corte</th><td>{{ registro.fecha|date:"d/m/Y" }}</td></tr>
     <tr><th>Supervisor</th><td>{{ supervisor|default:"—" }}</td></tr>
-    <tr><th>Estado del informe</th><td>{% if borrador %}Borrador (sin emitir){% else %}Emitido{% if registro.emitido_en %} el {{ registro.emitido_en|date:"d/m/Y" }}{% endif %}{% endif %}</td></tr>
+    <tr><th>Estado del reporte</th><td>{% if borrador %}Borrador (sin emitir){% else %}Emitido{% if registro.emitido_en %} el {{ registro.emitido_en|date:"d/m/Y" }}{% endif %}{% endif %}</td></tr>
     {% if registro.rev_numero and registro.rev_comentario %}<tr><th>Motivo de la revisión</th><td>{{ registro.rev_comentario }}</td></tr>{% endif %}
   </table></td>
 </tr></table>
 
-{% if descripcion_proyecto %}<article id="descripcion"><h3>{{ descripcion_proyecto.etiqueta }}</h3><div class="parrafos">{{ descripcion_proyecto.texto|linebreaks }}</div></article>{% endif %}
-
 <article id="resumen">
-  <h2>Resumen ejecutivo{% if periodo.estado_general %} · {{ periodo.estado_general }}{% endif %}</h2>
-  {% if periodo.resumen %}<div class="parrafos">{{ periodo.resumen|linebreaks }}</div>{% else %}<p class="sin-datos">Sin resumen registrado.</p>{% endif %}
+  <h2>Resumen ejecutivo</h2>
   <table class="cifras"><tr>
-    <td><div class="cifra">{{ ind.pct_programado|floatformat:1 }} %</div><div class="cifra-titulo">Avance programado</div></td>
-    <td><div class="cifra">{{ ind.pct_real|floatformat:1 }} %</div><div class="cifra-titulo">Avance real</div><div class="cifra-detalle">Desviación {{ ind.desviacion|floatformat:1 }} puntos</div></td>
-    <td><div class="cifra">{{ ind.spi|floatformat:2|default:"—" }}</div><div class="cifra-titulo">SPI</div><div class="cifra-detalle">Según indicadores: {{ med.estado_sugerido.1 }}</div></td>
+    <td class="cifra-info"><div class="cifra">{{ ind.pct_programado|floatformat:1 }} %</div><div class="cifra-titulo">Avance programado</div></td>
+    <td class="cifra-info"><div class="cifra">{{ med.pct_certificado|floatformat:1 }} %</div><div class="cifra-titulo">Avance certificado</div><div class="cifra-detalle">{{ moneda }} {{ med.certificado|dinero }}</div></td>
+    <td class="cifra-{{ tono.plazo|default:'info' }}"><div class="cifra">{{ ind.pct_plazo|floatformat:0 }} %</div><div class="cifra-titulo">Plazo consumido</div><div class="cifra-detalle">{{ ind.dias_transcurridos }} de {{ ind.plazo_dias }} días · {% if ind.dias_restantes >= 0 %}quedan {{ ind.dias_restantes }}{% else %}{{ ind.dias_restantes|cut:"-" }} d sobre el plazo{% endif %}</div></td>
   </tr><tr>
-    <td><div class="cifra">{{ med.pct_certificado|floatformat:1 }} %</div><div class="cifra-titulo">Avance certificado</div><div class="cifra-detalle">{{ moneda }} {{ med.certificado|dinero }}</div></td>
-    <td><div class="cifra">{{ ind.pct_plazo|floatformat:0 }} %</div><div class="cifra-titulo">Plazo consumido</div><div class="cifra-detalle">{{ ind.dias_transcurridos }} de {{ ind.plazo_dias }} días</div></td>
-    <td><div class="cifra">{{ ind.fin_proyectado|date:"d/m/Y"|default:"—" }}</div><div class="cifra-titulo">Fin proyectado (estimado)</div><div class="cifra-detalle">Contractual {{ ind.fecha_fin|date:"d/m/Y" }}</div></td>
+    <td{% if tono.real %} class="cifra-{{ tono.real }}"{% endif %}><div class="cifra">{{ ind.pct_real|floatformat:1 }} %</div><div class="cifra-titulo">Avance real</div><div class="cifra-detalle">Desviación {{ ind.desviacion|floatformat:1 }} puntos</div></td>
+    <td{% if tono.spi %} class="cifra-{{ tono.spi }}"{% endif %}><div class="cifra">{{ ind.spi|floatformat:2|default:"—" }}</div><div class="cifra-titulo">SPI</div><div class="cifra-detalle">{{ estado_plazo.texto }}{% if estado_plazo.detalle %} · {{ estado_plazo.detalle }}{% endif %}</div></td>
+    <td{% if tono.sv %} class="cifra-{{ tono.sv }}"{% endif %}><div class="cifra">{{ ind.sv|dinero }}</div><div class="cifra-titulo">Variación del cronograma ({{ moneda }})</div><div class="cifra-detalle">{% if med.atraso_dias is None %}Valor ganado − planificado{% elif med.atraso_dias > 0 %}≈ {{ med.atraso_dias }} d de atraso{% elif med.atraso_dias < 0 %}≈ {{ med.atraso_dias|cut:"-" }} d de adelanto{% else %}Al día{% endif %}</div></td>
+  </tr><tr>
+    <td{% if tono.fin %} class="cifra-{{ tono.fin }}"{% endif %}><div class="cifra">{{ ind.fin_proyectado|date:"d/m/Y"|default:"—" }}</div><div class="cifra-titulo">Fin proyectado (estimado)</div><div class="cifra-detalle">Contractual {{ ind.fecha_fin|date:"d/m/Y" }}</div></td>
+    <td{% if tono.ev %} class="cifra-{{ tono.ev }}"{% endif %}><div class="cifra">{{ med.ev_semana|dinero }}</div><div class="cifra-titulo">Valor ganado del período</div><div class="cifra-detalle">{{ moneda }} ganados · {{ med.pv_semana|dinero }} programados</div></td>
+    <td{% if tono.tspi %} class="cifra-{{ tono.tspi }}"{% endif %}><div class="cifra">{{ med.tspi|floatformat:2|default:"—" }}</div><div class="cifra-titulo">Ritmo requerido (TSPI)</div><div class="cifra-detalle">{% if med.tspi is None %}Sin saldo por programar{% elif med.tspi > 1 %}Hay que acelerar para cerrar en plazo{% else %}Basta el ritmo programado{% endif %}</div></td>
   </tr></table>
+  <p class="nota leyenda-tonos">Color de las tarjetas según su valor: <span class="marca marca-ok">verde</span> en lo programado o mejor · <span class="marca marca-parcial">amarillo</span> dentro de la tolerancia · <span class="marca marca-alerta">naranja</span> con atraso · <span class="marca marca-vacio">rojo</span> crítico. <span class="marca marca-info">azul</span> dato de referencia.</p>
+  {% if periodo.estado_general %}<p class="estado-general"><strong>Estado general: {{ periodo.estado_general }}</strong></p>{% endif %}
+  {% if periodo.estado_justificacion %}<p class="subdato">El análisis del avance indicaba «{{ periodo.estado_sugerido }}». {{ periodo.estado_justificacion }}</p>{% endif %}
+  <p class="nota"><strong>Cómo se define el estado respecto al plazo.</strong> «En plazo»: el SPI es de {{ umbrales.spi_tolerado|floatformat:2 }} o más, o el atraso acumulado cabe en la tolerancia de la línea base ({{ umbrales.atraso_pct|floatformat:1 }} % del plazo del contrato, unos {{ tolerancia_dias|floatformat:1 }} días). «Con atraso»: el SPI está entre {{ umbrales.spi_critico|floatformat:2 }} y {{ umbrales.spi_tolerado|floatformat:2 }} y el atraso supera esa tolerancia. «Crítico»: el SPI es menor de {{ umbrales.spi_critico|floatformat:2 }} con el atraso fuera de la tolerancia, o el plazo venció sin terminar. El atraso en días es el tiempo ganado: cuántos días atrás en el cronograma estaba programado lo ejecutado a la fecha de corte. El estado lo propone el sistema y lo confirma el supervisor.</p>
+  {% if periodo.resumen %}{% if periodo.preocupaciones or periodo.requerimientos %}<h3>Actividades ejecutadas</h3>{% endif %}<div class="parrafos">{{ periodo.resumen|linebreaks }}</div>{% else %}<p class="sin-datos">Sin resumen registrado.</p>{% endif %}
+  {% if periodo.preocupaciones %}<h3>Problemas y riesgos identificados</h3><div class="parrafos">{{ periodo.preocupaciones|linebreaks }}</div>{% endif %}
+  {% if periodo.requerimientos %}<h3>Acciones pendientes</h3><div class="parrafos">{{ periodo.requerimientos|linebreaks }}</div>{% endif %}
 </article>
 
 <article id="avance">
-  <h2>Avance físico</h2>
+  <h2>Avance físico <span class="marca marca-parcial">estimado</span></h2>
+  <p class="nota">Avance estimado por el supervisor: su mejor estimación de lo ejecutado en el período, para el seguimiento. No es la medición definitiva ni sustituye la planilla del contrato.</p>
   {% if curva %}<img class="curva-s" src="{{ curva }}" alt="Curva S programada y real">
   <p class="nota">Curva S: línea punteada = programado; línea continua = real. Valor planificado {{ moneda }} {{ ind.pv|dinero }} · valor ganado {{ moneda }} {{ ind.ev|dinero }} · variación del cronograma (SV) {{ moneda }} {{ ind.sv|dinero }}.</p>{% endif %}
   <table class="tabla-avance">
-    <thead><tr><th>Ítem</th><th>Und.</th><th class="num">Contratado</th><th class="num">Anterior</th><th class="num">Semana</th><th class="num">Acumulado</th><th class="num">% real</th><th class="num">% prog.</th><th class="num">Valor ganado</th></tr></thead>
+    <thead><tr><th>Ítem</th><th>Und.</th><th class="num">Contratado</th><th class="num">Anterior</th><th class="num">Período</th><th class="num">Acumulado</th><th class="num">% real</th><th class="num">% prog.</th><th class="num">Valor ganado</th></tr></thead>
     <tbody>
     {% for g in grupos %}
-      <tr class="grupo"><td colspan="6">{{ g.nombre }}</td><td class="num">{{ g.pct|floatformat:1 }}</td><td></td><td class="num">{{ g.ganado|dinero }}</td></tr>
-      {% for f in g.filas %}<tr><td>{% if f.codigo %}{{ f.codigo }} · {% endif %}{{ f.descripcion }}{% if f.estado.1 %} <span class="marca marca-{{ f.estado.0 }}">{{ f.estado.1 }}</span>{% endif %}</td><td>{{ f.unidad }}</td>
+      <tr class="grupo"><td colspan="6">{{ g.nombre }}{% if g.sin_avance %} <span class="grupo-nota">· {{ g.filas|length }} ítem{{ g.filas|length|pluralize:"s" }} sin avance</span>{% endif %}</td><td class="num">{{ g.pct|floatformat:1 }}</td><td></td><td class="num">{{ g.ganado|dinero }}</td></tr>
+      {% if not g.sin_avance %}{% for f in g.filas %}<tr><td>{% if f.codigo %}{{ f.codigo }} · {% endif %}{{ f.descripcion }}{% if f.estado.1 %} <span class="marca marca-{{ f.estado.0 }}">{{ f.estado.1 }}</span>{% endif %}</td><td>{{ f.unidad }}</td>
         <td class="num">{{ f.cantidad|cifra }}</td><td class="num">{{ f.anterior|cifra }}</td><td class="num">{% if f.semana %}{{ f.semana|cifra }}{% else %}—{% endif %}</td><td class="num">{{ f.acumulado|cifra }}</td>
-        <td class="num">{{ f.pct_real|floatformat:1 }}</td><td class="num">{{ f.pct_programado|floatformat:1 }}</td><td class="num">{{ f.ganado|dinero }}</td></tr>
-      {% endfor %}
+        <td class="num">{{ f.pct_real|floatformat:1 }}</td><td class="num">{% if f.pct_programado is None %}—{% else %}{{ f.pct_programado|floatformat:1 }}{% endif %}</td><td class="num">{{ f.ganado|dinero }}</td></tr>
+      {% endfor %}{% endif %}
     {% endfor %}
       <tr class="total"><td colspan="6">Total ({{ moneda }})</td><td class="num">{{ ind.pct_real|floatformat:1 }}</td><td class="num">{{ ind.pct_programado|floatformat:1 }}</td><td class="num">{{ ind.ev|dinero }}</td></tr>
     </tbody>
   </table>
-  <p class="nota-metodo">Programado: cada ítem repartido linealmente entre su inicio y su fin. Valor ganado: cantidad ejecutada × precio unitario, sin superar lo contratado. SPI = valor ganado ÷ valor planificado. Fin proyectado = plazo ÷ SPI (estimación; cerca del final del plazo el SPI tiende a 1). No se mide el costo real del contratista.</p>
+  <p class="nota-metodo">Programado: cada ítem repartido linealmente entre su inicio y su fin; un ítem sin fechas no suma. Valor ganado: cantidad ejecutada × precio unitario, sin superar lo contratado. SPI = valor ganado ÷ valor planificado. Fin proyectado (estimación): si el atraso está dentro de la tolerancia, el fin programado más el atraso actual; si no, duración ÷ SPI. La duración es la del plazo o, si es más larga, la del cronograma de la línea base. No se mide el costo real del contratista.</p>
 </article>
 
 <article id="plazo">
   <h2>Plazo e hitos</h2>
   {% if med.hitos %}<table class="tabla-hallazgos">
-    <thead><tr><th>Hito</th><th class="col-fecha">Fecha</th><th class="col-dias">% prog.</th><th class="col-dias">% real</th><th class="col-corta">Estado</th></tr></thead>
-    <tbody>{% for h in med.hitos %}<tr><td>{{ h.nombre }}</td><td>{{ h.fecha|date:"d/m/Y"|default:"—" }}</td><td class="num">{{ h.programado|floatformat:1 }}</td><td class="num">{{ h.avance|floatformat:1 }}</td>
-      <td>{% if h.fila %}<span class="marca marca-{{ h.fila }}">{{ h.estado_texto }}</span>{% else %}{{ h.estado_texto }}{% endif %}{% if h.cumplido_el %}<div class="subdato">{{ h.cumplido_el|date:"d/m/Y" }}</div>{% endif %}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th>Hito</th><th class="col-fecha">Fecha</th><th class="col-dias">% prog.</th><th class="col-dias">% real</th><th class="col-estado">Estado</th></tr></thead>
+    <tbody>{% for h in med.hitos %}<tr><td>{{ h.nombre }}{% if h.tipo == 'contrato' %}<div class="subdato">Fecha propia</div>{% endif %}</td><td>{{ h.fecha|date:"d/m/Y"|default:"—" }}</td>
+      {% if h.tipo == 'contrato' %}<td class="num">—</td><td class="num">—</td>{% else %}<td class="num">{{ h.programado|floatformat:1 }}</td><td class="num">{{ h.avance|floatformat:1 }}</td>{% endif %}
+      <td>{% if h.fila %}<span class="marca marca-{{ h.fila }}">{{ h.estado_texto }}</span>{% else %}{{ h.estado_texto }}{% endif %}{% if h.cumplido_el %} <span class="subdato-linea">{{ h.cumplido_el|date:"d/m/Y" }}</span>{% elif h.atraso %} <span class="subdato-linea">{{ h.atraso }} d de atraso</span>{% endif %}</td></tr>{% endfor %}</tbody>
   </table>{% else %}<p class="sin-datos">La línea base no tiene hitos.</p>{% endif %}
   {% if analisis_plazo %}<div class="parrafos">{{ analisis_plazo|linebreaks }}</div>{% endif %}
 </article>
 
 <article id="financiero">
   <h2>Avance financiero</h2>
-  <table class="datos-2col">
-    <tr><th>Presupuesto del contrato</th><td>{{ moneda }} {{ med.presupuesto|dinero }}</td></tr>
-    <tr><th>Valor ganado acumulado</th><td>{{ moneda }} {{ ind.ev|dinero }} (en la semana {{ med.ev_semana|dinero }})</td></tr>
-    <tr><th>Certificado (planillas aprobadas)</th><td>{{ moneda }} {{ med.certificado|dinero }}</td></tr>
-    <tr><th>Pagado</th><td>{{ moneda }} {{ med.pagado|dinero }}</td></tr>
-    <tr><th>Saldo del presupuesto</th><td>{{ moneda }} {{ med.saldo|dinero }}</td></tr>
+  <h3>Contrato y desembolsos</h3>
+  <table class="datos-2col datos-financiero">
+    <tr><th>Presupuesto del contrato (BAC)</th><td>{{ moneda }} {{ med.presupuesto|dinero }}</td></tr>
+    <tr><th>Certificado (planillas de avance aprobadas)</th><td>{{ moneda }} {{ med.certificado|dinero }} ({{ med.pct_certificado|floatformat:1 }} %)</td></tr>
+    {% if med.anticipo %}<tr><th>Anticipo otorgado</th><td>{{ moneda }} {{ med.anticipo|dinero }}</td></tr>{% endif %}
+    <tr><th>Pagado (planillas de avance)</th><td>{{ moneda }} {{ med.pagado|dinero }}</td></tr>
+    <tr><th>Desembolsado total (anticipo + planillas pagadas)</th><td><strong>{{ moneda }} {{ med.desembolsado|dinero }}</strong> ({{ med.pct_desembolsado|floatformat:1 }} %)</td></tr>
+    <tr><th>Saldo por certificar (BAC − certificado)</th><td>{{ moneda }} {{ med.saldo|dinero }}</td></tr>
+    <tr><th>Saldo por desembolsar (BAC − desembolsado)</th><td>{{ moneda }} {{ med.saldo_desembolsar|dinero }}</td></tr>
   </table>
-  {% if planillas %}<table class="tabla-hallazgos"><thead><tr><th>Planilla</th><th>Monto</th><th class="col-fecha">Presentada</th><th class="col-corta">Estado</th></tr></thead>
-    <tbody>{% for p in planillas %}<tr><td>{{ p.o.numero }}</td><td>{{ p.o.monto|dinero }}</td><td>{{ p.o.presentada|date:"d/m/Y" }}</td><td>{{ p.estado }}</td></tr>{% endfor %}</tbody></table>
+  {% if planillas %}<table class="tabla-hallazgos"><thead><tr><th>Planilla</th><th>Tipo</th><th>Monto</th><th class="col-fecha">Presentada</th><th class="col-corta">Estado</th></tr></thead>
+    <tbody>{% for p in planillas %}<tr><td>{{ p.o.numero }}</td><td>{% if p.o.es_anticipo %}Anticipo{% else %}Avance{% endif %}</td><td>{{ p.o.monto|dinero }}</td><td>{{ p.o.presentada|date:"d/m/Y" }}</td><td>{{ p.estado }}</td></tr>{% endfor %}</tbody></table>
   {% else %}<p class="sin-datos">Sin planillas de pago a la fecha de corte.</p>{% endif %}
+  <p class="nota-metodo">El anticipo es un adelanto de dinero, no avance de obra: no baja el saldo por certificar, pero sí cuenta como desembolsado y baja el saldo por desembolsar. Su amortización depende del contrato y no se calcula.</p>
+
+  <h3>Valor ganado y cronograma</h3>
+  <table class="datos-2col">
+    <tr><th>Valor planificado (PV)</th><td>{{ moneda }} {{ ind.pv|dinero }} ({{ ind.pct_programado|floatformat:1 }} %)</td></tr>
+    <tr><th>Valor ganado (EV)</th><td>{{ moneda }} {{ ind.ev|dinero }} ({{ ind.pct_real|floatformat:1 }} %{% if med.ev_semana != ind.ev %}; en el período {{ moneda }} {{ med.ev_semana|dinero }}{% endif %})</td></tr>
+    <tr><th>Variación del cronograma (SV = EV − PV)</th><td><strong>{{ moneda }} {{ ind.sv|dinero }}</strong>{% with ec=ind.estado_cronograma %}{% if ec.0 %} <span class="marca marca-{{ ec.0 }}">{{ ec.1 }}</span>{% endif %}{% endwith %}</td></tr>
+    <tr><th>Índice del cronograma (SPI = EV ÷ PV)</th><td>{{ ind.spi|floatformat:2|default:"—" }}</td></tr>
+    <tr><th>Saldo por ejecutar (BAC − EV)</th><td>{{ moneda }} {{ med.saldo_ejecutar|dinero }}</td></tr>
+  </table>
+  <p class="nota-metodo">El valor ganado es lo ejecutado a precios del contrato y siempre es positivo: el atraso se lee al compararlo con el valor planificado (SV negativo o SPI menor que 1). Sin el costo real del contratista no se calculan CV ni CPI.</p>
 </article>
 
 <article id="cambios">
   <h2>Cambios y reclamos</h2>
-  {% if cambios %}<table class="tabla-hallazgos"><thead><tr><th class="col-cod">Cód.</th><th class="col-corta">Tipo</th><th>Descripción</th><th class="col-fecha">Solicitado</th><th class="col-corta">Monto</th><th class="col-dias">Días</th><th class="col-corta">Estado</th></tr></thead>
-    <tbody>{% for c in cambios %}<tr><td class="codigo">{{ c.o.codigo }}</td><td>{{ c.o.get_tipo_display }}</td><td>{{ c.o.descripcion|linebreaksbr }}</td><td>{{ c.o.fecha_solicitud|date:"d/m/Y" }}</td><td class="num">{{ c.o.monto|dinero }}</td><td class="num">{{ c.o.dias }}</td><td>{{ c.estado }}</td></tr>{% endfor %}</tbody></table>
+  {% if cambios %}<table class="tabla-hallazgos"><thead><tr><th class="col-cod">Cód.</th><th class="col-corta">Qué cambia</th><th>Necesidad identificada</th><th class="col-fecha">Fecha</th><th class="col-dias">Días</th><th class="col-corta">Estado</th></tr></thead>
+    <tbody>{% for c in cambios %}<tr><td class="codigo">{{ c.o.codigo }}</td><td>{% for t in c.o.que_cambia %}{{ t }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td><td>{{ c.o.descripcion|linebreaksbr }}</td><td>{{ c.o.fecha_solicitud|date:"d/m/Y" }}</td><td class="num">{{ c.o.dias }}</td><td class="nowrap">{{ c.estado }}</td></tr>
+      {% if c.historial %}<tr class="fila-items"><td></td><td colspan="5"><p class="subdato"><strong>Seguimiento</strong></p>{% for h in c.historial %}<p class="subdato">{{ h.fecha }} · {{ h.de }} → {{ h.a }}: {{ h.comentario }}</p>{% endfor %}</td></tr>{% endif %}
+      {% if c.o.items %}<tr class="fila-items"><td></td><td colspan="5"><table class="tabla-items-cambio"><thead><tr><th>Acción</th><th>Descripción</th><th>Un.</th><th class="num">Cantidad</th>{% if c.o.con_precios %}<th class="num">P.U.</th><th class="num">Monto</th>{% endif %}</tr></thead><tbody>{% for f in c.o.items_filas %}<tr><td>{{ f.accion_texto }}</td><td>{{ f.descripcion }}</td><td>{{ f.unidad }}</td><td class="num">{{ f.cantidad|dinero }}</td>{% if c.o.con_precios %}{% if f.con_precio %}<td class="num">{{ f.precio_unitario|dinero }}</td><td class="num">{{ f.monto|dinero }}</td>{% else %}<td class="num">—</td><td class="num">—</td>{% endif %}{% endif %}</tr>{% endfor %}</tbody></table></td></tr>{% endif %}
+      {% endfor %}</tbody></table>
   {% else %}<p class="sin-datos">Sin cambios ni reclamos a la fecha de corte.</p>{% endif %}
 </article>
 
 <article id="calidad">
   <h2>Calidad</h2>
-  <p class="nota">Hallazgos de campo — nuevos en el período: {{ hallazgos.nuevos }} · cerrados: {{ hallazgos.cerrados }} · pendientes al corte: {{ hallazgos.pendientes }} · vencidos: {{ hallazgos.vencidos }}.</p>
+  <p class="nota">Observaciones de campo — nuevas en el período: {{ hallazgos.nuevos }} · cerrados: {{ hallazgos.cerrados }} · pendientes al corte: {{ hallazgos.pendientes }} · vencidos: {{ hallazgos.vencidos }}.</p>
   {% if hallazgos.lista %}<table class="tabla-hallazgos"><thead><tr><th class="col-cod">Cód.</th><th>Observación</th><th class="col-corta">Tipo</th><th class="col-corta">Severidad</th><th class="col-fecha">Plazo</th><th class="col-corta">Estado</th></tr></thead>
-    <tbody>{% for h in hallazgos.lista %}<tr{% if h.vencido_al_corte %} class="fila-vencida"{% endif %}><td class="codigo">{{ h.codigo }}</td><td>{{ h.descripcion|linebreaksbr }}</td><td>{{ h.get_tipo_display }}</td><td><span class="sev sev-{{ h.severidad }}">{{ h.get_severidad_display }}</span></td><td>{{ h.plazo|date:"d/m/Y"|default:"—" }}</td><td>{% if h.cerrado_al_corte %}Cerrado{% elif h.vencido_al_corte %}Vencido{% else %}Pendiente{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    <tbody>{% for h in hallazgos.lista %}<tr{% if h.vencido_al_corte %} class="fila-vencida"{% endif %}><td class="codigo">{{ h.codigo }}</td><td>{{ h.descripcion|linebreaksbr }}</td><td>{{ h.get_tipo_display }}</td><td><span class="sev sev-{{ h.severidad }}">{{ h.get_severidad_display }}</span></td><td>{{ h.plazo|date:"d/m/Y"|default:"—" }}</td><td>{% if h.cerrado_al_corte %}Cerrado{% elif h.vencido_al_corte %}Vencido{% else %}Pendiente{% endif %}</td></tr>
+      {% if h.comentario and not h.cierre %}<tr class="fila-items"><td></td><td colspan="5"><div class="cierre-obs"><p><strong>Comentario del supervisor:</strong> {{ h.comentario.texto|linebreaksbr }}</p></div></td></tr>{% endif %}
+      {% if h.cierre %}<tr class="fila-items"><td></td><td colspan="5"><div class="cierre-obs"><p><strong>Cierre ({{ h.cerrado_fecha|date:"d/m/Y" }}):</strong> {{ h.cierre.argumento|linebreaksbr }}</p>{% if not h.cierre.imagenes %}<p class="nota">Cierre sin imágenes de respaldo.</p>{% endif %}{% if h.cierre.imagenes %}<div class="cierre-obs-fotos">{% for u in h.cierre.imagenes %}<img src="{{ u }}" alt="Imagen {{ forloop.counter }} del cierre de {{ h.codigo }}">{% endfor %}</div>{% endif %}</div></td></tr>{% endif %}
+    {% endfor %}</tbody></table>{% endif %}
   {% if ensayos %}<h3>Ensayos y no conformidades</h3><ol class="lista-numerada">{% for e in ensayos %}<li>{{ e|linebreaksbr }}</li>{% endfor %}</ol>{% endif %}
 </article>
 
@@ -118,15 +149,18 @@
   {% if comentario_recursos %}<div class="parrafos">{{ comentario_recursos|linebreaks }}</div>{% endif %}
 </article>
 
+<div class="cierre">
 <article id="conclusiones">
   <h2>Conclusiones</h2>{% if conclusiones.conclusiones %}<div class="parrafos">{{ conclusiones.conclusiones|linebreaks }}</div>{% else %}<p class="sin-datos">Sin conclusiones registradas.</p>{% endif %}
   <h2>Recomendaciones</h2>{% if conclusiones.recomendaciones %}<div class="parrafos">{{ conclusiones.recomendaciones|linebreaks }}</div>{% else %}<p class="sin-datos">Sin recomendaciones registradas.</p>{% endif %}
-  <h2>Actividades previstas para la próxima semana</h2>{% if conclusiones.proxima_semana %}<div class="parrafos">{{ conclusiones.proxima_semana|linebreaks }}</div>{% else %}<p class="sin-datos">Sin registro.</p>{% endif %}
 </article>
 
-<div class="firmas"><div class="linea">{% if firma %}<img class="firma-img" src="{{ firma }}" alt="Firma"><br>{% endif %}Supervisor<br><strong>{{ firmante|default:supervisor }}</strong></div></div>
+<div class="firmas"><div class="linea">Supervisor<br><strong>{{ supervisor|default:"—" }}</strong>
+  {% if registro.concluido and registro.emitido_en %}<div class="emitido">{{ registro.emitido_en|date:"d/m/Y H:i" }}</div>{% endif %}</div></div>
+</div>
 
-{% if fotos %}<div class="anexo"><p class="anexo-titulo">Anexo: Reporte fotográfico de campo</p>
+{% if fotos %}<div class="anexo"><p class="anexo-titulo">Anexo: Reporte fotográfico</p>
   <article>{% include "reg_construccion/pdf/_fotos_tabla.html" with fotos=fotos cols=2 %}</article></div>{% endif %}
+{% if vista_css %}<script src="{% static 'js/reporte-paginas.js' %}"></script>{% endif %}
 </body>
 </html>

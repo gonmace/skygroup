@@ -49,6 +49,10 @@ class WidgetBase:
         """Variables extra para la plantilla del widget."""
         return {}
 
+    def conteo(self, datos, config, ctx):
+        """Cuántos elementos tiene (lo muestra la esquina de su botón en la línea de pasos). None = sin contador."""
+        return None
+
     def vacio(self, datos):
         """True si no hay ningún valor capturado (para la marca `tiene_datos`)."""
         return not any(_lleno(v) for v in (datos or {}).values())

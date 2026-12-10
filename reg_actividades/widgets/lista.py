@@ -51,6 +51,9 @@ class ListaWidget(WidgetBase):
             return 2
         return 1 if n == 0 else (2 if n < config.get('min_items', 1) else 3)
 
+    def conteo(self, datos, config, ctx):
+        return len((datos or {}).get(self.CAMPO) or [])
+
     def contexto(self, datos, config, ctx):
         items = (datos or {}).get(self.CAMPO) or []
         minimo = config.get('min_items', 0)

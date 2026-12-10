@@ -5,6 +5,6 @@ ICONOS_ELEGIBLES = (
     ('ruler', 'Distancia'), ('list', 'Lista'), ('chat', 'Comentarios'), ('clipboard', 'Formulario'),
     ('book', 'Libro de obras'), ('hardhat', 'Obra'), ('file-text', 'Documento'), ('chart', 'Avance'),
     ('paperclip', 'Adjunto'), ('eye', 'Inspección'), ('layers', 'Capas'),
-    ('alert-triangle', 'Hallazgo'),
+    ('alert-triangle', 'Observación'),
 )
 NOMBRES_ICONO = {n for n, _ in ICONOS_ELEGIBLES}

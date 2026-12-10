@@ -4,39 +4,140 @@
 {% block wrap_max %}max-w-7xl{% endblock %}
 {% block content_main %}
 {% include "reg_gabinete_base/base/_cabecera.html" %}
-<p class="mb-3 text-sm text-base-content/70">Un hito es un ítem o un grupo de ítems de la planilla. No lleva fechas propias: su fecha es el fin más tardío de sus ítems, y su avance y estado salen de ellos en cada informe.</p>
+<div class="mb-4 grid gap-3 sm:grid-cols-3" data-gb-zona="resumen">
+  <div class="dato-tile {% if hitos %}dato-tile-fuerte{% endif %}"><p class="text-xs text-base-content/60">Hitos</p><p class="text-xl font-semibold tabular-nums">{{ hitos|length }}</p>
+    <p class="mt-1 text-xs text-base-content/60">{% if grupos_sin_hito %}{{ grupos_sin_hito }} grupo{{ grupos_sin_hito|pluralize }} sin hito propio{% else %}Opcionales: marcan entregas clave{% endif %}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Monto cubierto por hitos</p><p class="text-xl font-semibold tabular-nums">{{ pg.moneda }} {{ cubierto|dinero }}</p>
+    <progress class="progress progress-primary mt-2 h-1.5 w-full" value="{{ pct_cubierto|floatformat:'0u' }}" max="100" aria-hidden="true"></progress>
+    <p class="mt-1 text-xs tabular-nums text-base-content/60">{{ pct_cubierto|floatformat:1 }} % de los ítems</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Último hito</p><p class="text-xl font-semibold tabular-nums">{{ ultimo.fecha|date:"d/m/Y"|default:"—" }}</p>
+    <p class="mt-1">{% if not ultimo %}<span class="text-xs text-base-content/60">Sin fechas todavía</span>{% elif ultimo.fuera %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Pasa del plazo ({{ pg.fecha_fin|date:"d/m/Y" }})</span>{% else %}<span class="badge badge-success badge-soft gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Dentro del plazo</span>{% endif %}</p></div>
+</div>
+<details class="superficie group mb-4"{% if not hitos %} open{% endif %}>
+  <summary class="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+    <span class="ficha">{% include "components/icon.html" with name="flag" cls="size-5" %}</span>
+    <span class="min-w-0 flex-1"><span class="block font-semibold">Hitos de control del contrato</span>
+      <span class="block text-sm text-base-content/70">Un momento clave de la obra: algo que tiene que estar listo en una fecha.</span></span>
+    {% include "components/icon.html" with name="chevron-right" cls="size-5 shrink-0 transition-transform group-open:rotate-90" %}
+  </summary>
+  <div class="grid gap-4 border-t border-base-content/10 p-4 text-sm lg:grid-cols-3">
+    <div>
+      <p class="mb-2 font-semibold">Cómo funciona aquí</p>
+      <ul class="grid gap-2">
+        <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">1</span><span><strong>Con ítems de la planilla</strong> (uno o un grupo): su fecha es el fin del último de sus ítems y su avance sale de lo ejecutado en ellos. Nada se escribe a mano.</span></li>
+        <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">2</span><span><strong>Con fecha propia</strong>, sin ítems: le pones una fecha programada. Sirve para lo que no está en la planilla o depende de otros (otro contratista, el cliente, un permiso).</span></li>
+        <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">3</span><span>En el reporte semanal, el supervisor marca <strong>cuándo se cumplió</strong> cada hito con fecha propia; si pasa la fecha sin cumplirse, queda «Atrasado».</span></li>
+      </ul>
+    </div>
+    <div>
+      <p class="mb-2 font-semibold">Para qué sirve</p>
+      <p class="text-base-content/80">Para seguir las entregas importantes y ver a tiempo si alguna se va a atrasar, sin revisar ítem por ítem.</p>
+      <p class="mt-3 mb-1 font-semibold">Ejemplos</p>
+      <div class="flex flex-wrap gap-1.5"><span class="badge badge-ghost badge-sm">Fundaciones terminadas</span><span class="badge badge-ghost badge-sm">Estructura de hormigón completa</span><span class="badge badge-ghost badge-sm">Piso industrial listo</span></div>
+    </div>
+    <div class="grid content-start gap-2 rounded-2xl border border-base-content/10 p-3">
+      <p class="flex items-center gap-2 font-semibold">{% include "components/icon.html" with name="calendar" cls="size-4 shrink-0" %} Hitos con fecha propia</p>
+      <p class="text-base-content/80">Momentos que no tienen precio en la planilla o que dependen de otros. Se cargan abajo, con «Con fecha propia»:</p>
+      <div class="flex flex-wrap gap-1.5"><span class="badge badge-ghost badge-sm">Aprobación de planos</span><span class="badge badge-ghost badge-sm">Llegada de materiales</span><span class="badge badge-ghost badge-sm">Entrega de otro contratista</span><span class="badge badge-ghost badge-sm">Permiso municipal</span><span class="badge badge-ghost badge-sm">Pruebas y puesta en marcha</span><span class="badge badge-ghost badge-sm">Recepción provisional</span><span class="badge badge-ghost badge-sm">Recepción definitiva</span><span class="badge badge-ghost badge-sm">Planos <em>as built</em></span></div>
+    </div>
+  </div>
+</details>
+
+<div data-gb-zona="hitos">
+{% if actualizacion %}<p class="mb-2 flex flex-wrap items-center gap-2 text-xs text-base-content/70">Respecto a la versión vigente: <span class="badge badge-info badge-soft badge-sm gap-1">{% include "components/icon.html" with name="plus" cls="size-3" %} Nuevo</span> hito agregado <span class="badge badge-warning badge-soft badge-sm gap-1">{% include "components/icon.html" with name="pencil" cls="size-3" %} Modificado</span> nombre, ítems o fecha distintos</p>{% endif %}
 {% if hitos %}
-<div class="table-card mb-4"><table class="table">
-  <thead><tr><th>Hito</th><th>Ítems</th><th class="text-right">Monto</th><th>Fecha programada</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+<div class="table-card mb-6 overflow-x-auto"><table class="table">
+  <thead><tr><th class="w-0">N°</th><th>Hito</th><th>Ítems</th><th class="text-right">Monto</th><th class="text-right">% del contrato</th><th>Fecha programada</th><th class="w-0"><span class="sr-only">Acciones</span></th></tr></thead>
   <tbody>
   {% for h in hitos %}
-    <tr><td class="font-medium">{{ h.h.nombre }}</td>
-      <td class="text-sm">{% for i in h.items %}{% if forloop.counter <= 6 %}<span class="badge badge-ghost badge-sm" title="{{ i.descripcion }}">{{ i.codigo|default:i.descripcion|truncatechars:24 }}</span> {% endif %}{% endfor %}{% if h.items|length > 6 %}<span class="text-xs text-base-content/60">y {{ h.items|length|add:"-6" }} más</span>{% endif %}</td>
-      <td class="whitespace-nowrap text-right tabular-nums">{{ h.monto|dinero }}</td>
-      <td class="tabular-nums">{{ h.fecha|date:"d/m/Y"|default:"Sin cronograma" }}</td>
-      <td class="text-right">{% if editable %}<form method="post" action="{% url 'reg_gabinete_base:hito_eliminar' pg.pk h.h.pk %}" data-confirmar="¿Eliminar el hito «{{ h.h.nombre }}»?">{% csrf_token %}<button class="btn-icono icono-peligro" title="Eliminar hito" aria-label="Eliminar el hito {{ h.h.nombre }}">{% include "components/icon.html" with name="trash" cls="size-4" %}</button></form>{% endif %}</td></tr>
+    <tr{% if h.marca.0 == 'nuevo' %} class="fila-estado fila-estado-nuevo"{% elif h.marca.0 == 'modificado' %} class="fila-estado fila-estado-modificado"{% endif %}>
+      <td class="tabular-nums text-base-content/60">{{ forloop.counter }}</td>
+      <td class="font-medium">{{ h.h.nombre }}{% if h.marca.0 == 'nuevo' %} <span class="badge badge-info badge-soft badge-sm gap-1" title="Hito nuevo: todavía no está en la línea base vigente">{% include "components/icon.html" with name="plus" cls="size-3" %} Nuevo</span>{% elif h.marca.0 == 'modificado' %} <span class="badge badge-warning badge-soft badge-sm gap-1" title="Cambió respecto a la versión vigente: {{ h.marca.1 }}">{% include "components/icon.html" with name="pencil" cls="size-3" %} Modificado</span>{% endif %}</td>
+      <td class="text-sm"><div class="flex flex-wrap items-center gap-1">{% if h.contrato %}<span class="badge badge-soft badge-sm gap-1" title="Hito sin ítems, con fecha propia: el supervisor marca su cumplimiento en el reporte">{% include "components/icon.html" with name="calendar" cls="size-3" %} Fecha propia</span>{% if h.h.cumplido %}<span class="text-xs text-base-content/60">Cumplido el {{ h.h.cumplido|date:"d/m/Y" }}</span>{% endif %}{% endif %}{% for i in h.items %}{% if forloop.counter <= 6 %}<span class="badge badge-ghost badge-sm" title="{{ i.descripcion }}">{{ i.codigo|default:i.descripcion|truncatechars:24 }}</span>{% endif %}{% endfor %}{% if h.items|length > 6 %}<span class="text-xs text-base-content/60" title="{% for i in h.items %}{{ i.codigo|default:i.descripcion }}{% if not forloop.last %}, {% endif %}{% endfor %}">y {{ h.items|length|add:"-6" }} más</span>{% endif %}</div></td>
+      <td class="whitespace-nowrap text-right tabular-nums">{% if h.contrato %}<span class="text-base-content/40">—</span>{% else %}{{ h.monto|dinero }}{% endif %}</td>
+      <td class="whitespace-nowrap text-right tabular-nums">{% if h.contrato %}<span class="text-base-content/40">—</span>{% else %}{{ h.pct|floatformat:1 }} %{% endif %}</td>
+      <td class="whitespace-nowrap">{% if h.fecha %}<span class="tabular-nums">{{ h.fecha|date:"d/m/Y" }}</span>
+        {% if h.fuera %} <span class="badge badge-warning badge-soft badge-sm gap-1" title="Después del fin contractual ({{ pg.fecha_fin|date:'d/m/Y' }})">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Pasa del plazo</span>
+        {% elif h.sin_fechas %} <span class="badge badge-warning badge-soft badge-sm gap-1" title="Algún ítem del hito no tiene fechas">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Incompleta</span>{% endif %}
+        {% else %}<span class="badge badge-error badge-soft badge-sm gap-1">{% include "components/icon.html" with name="calendar-off" cls="size-3" %} {% if h.contrato %}Sin fecha{% else %}Sin cronograma{% endif %}</span>{% endif %}</td>
+      <td class="text-right"><div class="flex items-center justify-end gap-1">{% if editable %}<a href="?editar={{ h.h.pk }}#gb-hito-titulo" class="btn-icono icono-editar" title="Editar hito" aria-label="Editar el hito {{ h.h.nombre }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>{% endif %}{% if editable and h.congelado %}<span class="text-base-content/40" title="Ya está en la línea base: no se elimina">{% include "components/icon.html" with name="lock" cls="size-5" %}</span>{% elif editable %}<form method="post" action="{% url 'reg_gabinete_base:hito_eliminar' pg.pk h.h.pk %}" data-gb-hito-eliminar="¿Eliminar el hito «{{ h.h.nombre }}»? Sus ítems no cambian.">{% csrf_token %}<button class="btn-icono icono-peligro" title="Eliminar hito" aria-label="Eliminar el hito {{ h.h.nombre }}">{% include "components/icon.html" with name="trash" cls="size-5" %}</button></form>{% endif %}</div></td>
+    </tr>
   {% endfor %}
   </tbody>
 </table></div>
-{% else %}<div class="reg-vacio mb-4">Todavía no hay hitos.</div>{% endif %}
+{% else %}
+<div class="reg-vacio mb-6"><span class="ficha">{% include "components/icon.html" with name="flag" cls="size-5" %}</span><span>Todavía no hay hitos. Son opcionales: márcalos si el contrato fija entregas clave, o crea uno por grupo.</span></div>
+{% endif %}
+</div>
 
-{% if editable and grupos %}
-<form method="post" class="card bg-base-100"><div class="card-body gap-3">{% csrf_token %}
-  <h2 class="card-title text-base">Nuevo hito</h2>
-  <div><label for="gb-hito" class="mb-1 block text-sm font-medium">Nombre</label>
-    <input id="gb-hito" name="nombre" maxlength="150" class="input w-full max-w-xl" placeholder="Si lo dejas vacío toma el nombre del ítem o del capítulo marcado"></div>
-  <div class="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
-    {% for grupo, lista in grupos %}
-    <fieldset data-gb-hito-grupo>
-      <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" class="checkbox checkbox-sm" data-gb-marcar-grupo> {{ grupo|default:"Sin capítulo" }} <span class="font-normal text-base-content/60">(todo el grupo)</span></label>
-      <div class="mt-1 grid gap-1 pl-6 sm:grid-cols-2">
-        {% for i in lista %}<label class="flex items-start gap-2 text-sm"><input type="checkbox" class="checkbox checkbox-sm" name="item" value="{{ i.pk }}"> <span>{% if i.codigo %}<span class="font-medium">{{ i.codigo }}</span> · {% endif %}{{ i.descripcion }}</span></label>{% endfor %}
-      </div>
-    </fieldset>
-    {% endfor %}
+{% if editable %}
+<section class="superficie p-4 sm:p-5" aria-labelledby="gb-hito-titulo">
+  <div class="mb-4 flex flex-wrap items-start gap-3">
+    <span class="ficha">{% include "components/icon.html" with name="plus" cls="size-5" %}</span>
+    <div class="min-w-0 flex-1">
+      <h2 id="gb-hito-titulo" class="font-semibold">{% if editando %}Editar hito «{{ editando.nombre }}»{% else %}Nuevo hito{% endif %}</h2>
+      {% if editando %}<p class="mt-1 text-sm text-base-content/70">{% if editando_contrato %}Cambia el nombre o la fecha programada.{% else %}Cambia el nombre o los ítems marcados: su fecha y su monto se recalculan.{% endif %}{% if actualizacion %} El cumplimiento ya marcado en los reportes se conserva.{% endif %} <a href="{% url 'reg_gabinete_base:hitos' pg.pk %}" class="link">Cancelar</a></p>{% endif %}
+      {% if not editando %}<nav class="segmentado mt-2" aria-label="Tipo de hito" data-gb-tipos>
+        <a href="?tipo=items" data-gb-tipo="items"{% if tipo == 'items' %} aria-current="page"{% endif %}>Con ítems de la planilla</a>
+        <a href="?tipo=contrato" data-gb-tipo="contrato"{% if tipo == 'contrato' %} aria-current="page"{% endif %}>Con fecha propia (sin ítems)</a>
+      </nav>{% endif %}
+      <p class="mt-2 text-sm text-base-content/70" data-gb-tipo-panel="contrato"{% if tipo != 'contrato' %} hidden{% endif %}>Nombre y fecha programada. Su cumplimiento se marca en el reporte semanal, capítulo «Plazo e hitos».</p>
+      <p class="mt-2 text-sm text-base-content/70" data-gb-tipo-panel="items"{% if tipo == 'contrato' %} hidden{% endif %}>Marca los ítems (o un grupo completo). A la derecha ves el monto y la fecha que tendrá el hito.</p>
+    </div>
+    <div data-gb-tipo-panel="items"{% if tipo == 'contrato' %} hidden{% endif %}><div data-gb-zona="por-grupo">{% if grupos and not editando %}
+    <span class="inline-block" title="{% if grupos_sin_hito %}Crea un hito con cada grupo que aún no lo tiene{% else %}No hay nada que crear: cada grupo ya tiene su hito. Para sumar un ítem nuevo a un hito, edítalo con el lápiz{% endif %}">
+    <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="por_grupo">
+      <button class="btn btn-sm gap-1"{% if not grupos_sin_hito %} disabled aria-describedby="gb-por-grupo-motivo"{% endif %}>{% include "components/icon.html" with name="flag" cls="size-4" %} Un hito por grupo ({{ grupos_sin_hito }})</button>
+    </form>{% if not grupos_sin_hito %}<span id="gb-por-grupo-motivo" class="sr-only">No hay nada que crear: cada grupo ya tiene su hito.</span>{% endif %}
+    </span>
+    {% endif %}</div></div>
   </div>
-  <div class="flex justify-end"><button class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar hito</button></div>
-</div></form>
+  <div data-gb-tipo-panel="contrato"{% if tipo != 'contrato' %} hidden{% endif %}>
+  <form method="post" class="grid max-w-3xl gap-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">{% csrf_token %}
+    <input type="hidden" name="tipo" value="contrato">{% if editando %}<input type="hidden" name="editar" value="{{ editando.pk }}">{% endif %}
+    <div><label for="gb-hito-c" class="mb-1 block text-sm font-medium">Nombre del hito<span class="text-error" aria-hidden="true"> *</span></label>
+      <input id="gb-hito-c" name="nombre" maxlength="150" required class="input w-full" placeholder="p. ej. Recepción provisional"{% if editando_contrato %} value="{{ editando.nombre }}"{% endif %}></div>
+    <div><label for="gb-hito-f" class="mb-1 block text-sm font-medium">Fecha programada<span class="text-error" aria-hidden="true"> *</span></label>
+      <input id="gb-hito-f" type="date" name="fecha" required class="input w-full"{% if editando_contrato %} value="{{ editando.fecha|date:'Y-m-d' }}"{% endif %}></div>
+    <button class="btn btn-primary gap-1">{% if editando_contrato %}{% include "components/icon.html" with name="check" cls="size-4" %} Guardar cambios{% else %}{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar hito{% endif %}</button>
+    <p class="text-xs text-base-content/70 sm:col-span-3">Plazo del contrato: {{ pg.fecha_inicio|date:"d/m/Y" }} – {{ pg.fecha_fin|date:"d/m/Y" }}. Una fecha fuera del plazo se acepta con aviso.</p>
+  </form>
+  </div>
+  <div data-gb-tipo-panel="items"{% if tipo == 'contrato' %} hidden{% endif %}>
+  {% if grupos %}
+  <form method="post" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]" data-gb-hito-form>{% csrf_token %}{% if editando and not editando_contrato %}<input type="hidden" name="editar" value="{{ editando.pk }}">{% endif %}
+    <div class="relative max-h-[32rem] space-y-2 overflow-y-auto pr-1">
+      {% for grupo, lista in grupos %}
+      <fieldset class="rounded-2xl border border-base-content/10 p-3" data-gb-hito-grupo>
+        <legend class="sr-only">{{ grupo|default:"Sin grupo" }}</legend>
+        <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" class="checkbox checkbox-sm" data-gb-marcar-grupo> {{ grupo|default:"Sin grupo" }} <span class="font-normal text-base-content/60">· todo el grupo ({{ lista|length }})</span></label>
+        <div class="mt-2 grid gap-1 pl-6">
+          {% for i in lista %}<label class="flex items-start gap-2 rounded-lg px-1 py-0.5 text-sm hover:bg-base-content/5">
+            <input type="checkbox" class="checkbox checkbox-sm mt-0.5" name="item" value="{{ i.pk }}"{% if i.pk in editando_items %} checked{% endif %} data-monto="{{ i.monto|plano }}" data-fin="{{ i.fin|date:'Y-m-d' }}" data-nombre="{{ i.descripcion }}" data-grupo="{{ i.agrupador }}">
+            <span class="min-w-0 flex-1">{% if i.codigo %}<span class="font-medium">{{ i.codigo }}</span> · {% endif %}{{ i.descripcion }}</span>
+            <span class="shrink-0 text-xs tabular-nums text-base-content/60">{{ i.monto|dinero }}{% if i.fin %} · {{ i.fin|date:"d/m/y" }}{% endif %}</span>
+          </label>{% endfor %}
+        </div>
+      </fieldset>
+      {% endfor %}
+    </div>
+    <div class="grid content-start gap-3 lg:sticky lg:top-4">
+      <div class="dato-tile">
+        <p class="text-xs text-base-content/60">Ítems marcados</p><p class="text-lg font-semibold tabular-nums" data-gb-hito-n>0</p>
+        <p class="mt-2 text-xs text-base-content/60">Monto</p><p class="font-semibold tabular-nums">{{ pg.moneda }} <span data-gb-hito-monto>0,00</span> <span class="text-xs font-normal text-base-content/60" data-gb-hito-pct></span></p>
+        <p class="mt-2 text-xs text-base-content/60">Fecha del hito</p><p class="font-semibold tabular-nums" data-gb-hito-fecha data-fin-contrato="{{ pg.fecha_fin|date:'Y-m-d' }}" data-total="{{ total_items|plano }}">—</p>
+      </div>
+      <div><label for="gb-hito" class="mb-1 block text-sm font-medium">Nombre del hito</label>
+        <input id="gb-hito" name="nombre" maxlength="150" class="input w-full" placeholder="p. ej. Fundaciones terminadas" data-gb-hito-nombre{% if editando and not editando_contrato %} value="{{ editando.nombre }}"{% endif %}>
+        <p class="mt-1 text-xs text-base-content/70">Vacío: toma el del ítem o del grupo marcado.</p></div>
+      <button class="btn btn-primary gap-1" data-gb-hito-agregar disabled>{% if editando and not editando_contrato %}{% include "components/icon.html" with name="check" cls="size-4" %} Guardar cambios{% else %}{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar hito{% endif %}</button>
+    </div>
+  </form>
+  {% else %}<p class="text-sm text-base-content/60">Para un hito con ítems, primero carga los ítems de la planilla.</p>
+  {% endif %}
+  </div>
+</section>
+<div class="mt-4 flex justify-end"><a href="{% url 'reg_gabinete_base:linea_base' pg.pk %}" class="btn btn-primary gap-1">Continuar al resumen {% include "components/icon.html" with name="arrow-right" cls="size-4" %}</a></div>
 {% endif %}
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/reg-gabinete.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-gabinete.js' %}?v=6" defer></script>{% endblock %}

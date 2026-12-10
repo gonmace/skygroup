@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
@@ -61,6 +62,10 @@ class Proyecto(models.Model):
     fase = models.CharField('Fase', max_length=12, blank=True)   # clave; opcional, la lista es de cada empresa
     # La pone `save()` cuando cambia el estado; vacía = anterior a este registro. Solo el superusuario la corrige.
     fecha_estado = models.DateField('Fecha del estado', null=True, blank=True)
+    # Quién cambió el estado por última vez (Coordinador al editar el proyecto o supervisor desde Supervisión Campo).
+    estado_por = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name='Estado cambiado por', null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    estado_motivo = models.TextField('Motivo del cambio de estado', blank=True)   # obligatorio para el supervisor
     region = models.CharField('Región', max_length=80, blank=True)
     comuna = models.CharField('Comuna', max_length=80, blank=True)
     ciudad = models.CharField('Ciudad/Sede/Localidad', max_length=80, blank=True)
@@ -209,14 +214,16 @@ class ServicioProyectoQuerySet(models.QuerySet):
 class ServicioProyecto(models.Model):
     """Un servicio del proyecto, con su propio contrato (contratista, monto, plazo y línea base en Supervisión
     Gabinete). Una obra civil suele tener uno solo; un proyecto industrial, varios (construcción, suministro e
-    importación, montaje…). Si el proyecto no tiene ninguno, los Reportes crean «Servicio 1» al necesitarlo
-    (`servicio_por_defecto`); con un solo servicio no se muestra ni se pregunta. El nombre se cambia en Proyectos."""
+    importación, montaje…). Supervisión Campo y Gabinete solo usan los habilitados en Reportes → Proyectos
+    (`reg_base.ServicioReportes`); Construcción, si el proyecto no tiene ninguno, crea «Servicio 1»
+    (`servicio_por_defecto`). Con un solo servicio no se muestra ni se pregunta."""
 
     empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='+')
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='servicios')
     nombre = models.CharField('Nombre', max_length=120)
     contratista = models.ForeignKey('empresas.Contratista', null=True, blank=True, on_delete=models.SET_NULL,
                                     related_name='+', verbose_name='Contratista')
+    fecha_inicio = models.DateField('Fecha de inicio (orden de proceder)', null=True, blank=True)
     orden = models.PositiveSmallIntegerField(default=0)
     activo = models.BooleanField('Activo', default=True)
     creado = models.DateTimeField(auto_now_add=True)

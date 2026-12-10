@@ -5,13 +5,13 @@ from django.db import transaction
 CLAVE = 'gabinete-base'
 NOMBRE_PLANTILLA = 'Supervisión Gabinete (estándar)'
 PASOS = [
-    ('gb_periodo', 'Período y resumen ejecutivo', 'Estado general del proyecto y lo esencial de la semana.', [
+    ('gb_periodo', 'Resumen ejecutivo', '', [
         ('form_dinamico_widget', {'label': 'Resumen ejecutivo', 'campos': (
-            'estado_general | select | Estado general | En plazo,Con atraso,Crítico | * | '
-            'Juicio del supervisor. Los indicadores de arriba sirven de referencia.\n'
-            'resumen | textarea | Resumen ejecutivo | Lo que gerencia debe saber esta semana | *')}),
+            'resumen | textarea | Actividades ejecutadas | Ej.: Se ha concluido el hormigonado de las fundaciones. La empresa tiene en obra todo el personal y los equipos ofrecidos. | *\n'
+            'preocupaciones | textarea | Problemas y riesgos identificados (opcional) | Ej.: Retraso en la llegada del acero de refuerzo. Riesgo de lluvias sobre el vaciado de la próxima semana. | | Atrasos, riesgos o problemas con el contratista. Déjalo vacío si no hay.\n'
+            'requerimientos | textarea | Acciones pendientes (opcional) | Ej.: Aprobar la ampliación de plazo solicitada. Confirmar el pago de la planilla 2. | | Decisiones o aprobaciones pendientes. Déjalo vacío si no hay.')}),
     ]),
-    ('gb_avance_fisico', 'Avance físico', 'Cantidad ejecutada en la semana por ítem del contrato.', [
+    ('gb_avance_fisico', 'Avance físico', '', [
         ('avance_items_widget', {'label': 'Avance por ítem'}),
     ]),
     ('gb_plazo_hitos', 'Plazo e hitos', 'Plazo consumido, hitos y fin proyectado.', [
@@ -21,10 +21,10 @@ PASOS = [
     ('gb_financiero', 'Avance financiero', 'Valor ganado y planillas de pago.', [
         ('planillas_widget', {'label': 'Valor ganado y planillas de pago', 'opcional': True}),
     ]),
-    ('gb_cambios', 'Cambios y reclamos', 'Órdenes de cambio, trabajos adicionales y ampliaciones de plazo.', [
+    ('gb_cambios', 'Cambios y reclamos', 'Identificación de necesidades que cambian cantidades, actividades, plazo o presupuesto. Aquí solo se identifican; la orden formal se tramita aparte.', [
         ('cambios_widget', {'label': 'Cambios y reclamos', 'opcional': True}),
     ]),
-    ('gb_calidad', 'Calidad', 'Hallazgos de campo del período, ensayos y no conformidades.', [
+    ('gb_calidad', 'Calidad', 'Observaciones de campo del período, ensayos y no conformidades.', [
         ('resumen_hallazgos_widget', {'label': 'Hallazgos de campo', 'opcional': True}),
         ('lista_texto_widget', {'label': 'Ensayos y no conformidades', 'numerada': True, 'opcional': True,
                                 'max_items': 50, 'placeholder': 'Ensayo y resultado, o no conformidad'}),
@@ -33,15 +33,15 @@ PASOS = [
         ('recursos_semana_widget', {'label': 'Recursos vistos en campo', 'opcional': True}),
         ('comentario_widget', {'label': 'Comentario sobre los recursos', 'opcional': True}),
     ]),
-    ('gb_conclusiones', 'Conclusiones y próxima semana', 'Conclusiones, recomendaciones y lo previsto.', [
-        ('form_dinamico_widget', {'label': 'Conclusiones', 'campos': (
-            'conclusiones | textarea | Conclusiones | | *\n'
-            'recomendaciones | textarea | Recomendaciones | Qué debe hacerse, quién y para cuándo | *\n'
-            'proxima_semana | textarea | Actividades previstas para la próxima semana | | *')}),
+    ('gb_conclusiones', 'Conclusiones', 'Estado general, conclusiones y recomendaciones.', [
+        ('estado_general_widget', {'label': 'Estado general'}),
+        ('form_dinamico_widget', {'label': 'Cierre del período', 'campos': (
+            'conclusiones | textarea | Conclusiones | Ej.: El avance real está en línea con lo programado, las fundaciones están concluidas y se inicia la estructura. | *\n'
+            'recomendaciones | textarea | Recomendaciones | Ej.: El contratista debe reforzar la cuadrilla de armado para recuperar el ritmo. El supervisor verificará el avance el viernes. | *')}),
     ]),
-    ('gb_anexos', 'Anexos y firma', 'Fotos de campo elegidas y firma del supervisor.', [
-        ('fotos_campo_widget', {'label': 'Fotos de campo para el anexo', 'opcional': True}),
-        ('firma_widget', {'label': 'Firma del supervisor', 'opcional': True}),
+    # La firma del supervisor se retiró por ahora (el `firma_widget` sigue disponible en el motor; para volver, agregarlo aquí).
+    ('gb_anexos', 'Anexos', 'Fotos de campo elegidas y otras imágenes propias.', [
+        ('fotos_campo_widget', {'label': 'Anexos', 'opcional': True}),
     ]),
 ]
 
@@ -70,7 +70,7 @@ def sembrar_estandar(empresa, restaurar=False):
     if creada:
         plantilla = Plantilla.objects.create(
             empresa=empresa, nombre=NOMBRE_PLANTILLA, tipo_registro=CLAVE,
-            descripcion='Informe semanal de supervisión (PMBOK). Plantilla estándar: ajústala a tu empresa.')
+            descripcion='Reporte semanal de supervisión (PMBOK). Plantilla estándar: ajústala a tu empresa.')
     if creada or restaurar:
         if restaurar:
             PasoAsignado.objects.filter(plantilla=plantilla, paso__nombre__startswith='gb_').exclude(

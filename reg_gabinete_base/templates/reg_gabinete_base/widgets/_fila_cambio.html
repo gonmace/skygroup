@@ -1,15 +1,56 @@
-<div class="superficie space-y-2 p-3" data-fila data-id="{{ f.o.pk }}">
+<div class="superficie space-y-3 p-4" data-fila data-id="{{ f.o.pk }}">
   <input type="hidden" name="{{ b.prefijo }}__fila" value="{{ f.k }}"><input type="hidden" name="{{ b.prefijo }}__id_{{ f.k }}" value="{{ f.o.pk }}">
-  <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
-    <label class="text-xs xl:col-span-2">Tipo{% if f.o %} · {{ f.o.codigo }}{% endif %}<select class="select select-sm mt-1 w-full" name="{{ b.prefijo }}__tipo_{{ f.k }}">{% for v, t in b.tipos %}<option value="{{ v }}"{% if f.tipo == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-    <label class="text-xs">Monto (+/−)<input class="input input-sm mt-1 w-full text-right tabular-nums" inputmode="decimal" name="{{ b.prefijo }}__monto_{{ f.k }}" value="{{ f.monto }}"></label>
-    <label class="text-xs">Días de plazo (+/−)<input class="input input-sm mt-1 w-full text-right tabular-nums" inputmode="numeric" name="{{ b.prefijo }}__dias_{{ f.k }}" value="{{ f.dias }}"></label>
-    <label class="text-xs">Solicitado el<input type="date" class="input input-sm mt-1 w-full" name="{{ b.prefijo }}__fecha_solicitud_{{ f.k }}" value="{{ f.fecha_solicitud }}"></label>
-    <label class="text-xs">Estado<select class="select select-sm mt-1 w-full" name="{{ b.prefijo }}__estado_{{ f.k }}">{% for v, t in b.estados %}<option value="{{ v }}"{% if f.estado == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-    {% if b.aprueba %}<label class="text-xs xl:col-start-6">Aprobado o rechazado el<input type="date" class="input input-sm mt-1 w-full" name="{{ b.prefijo }}__fecha_resolucion_{{ f.k }}" value="{{ f.fecha_resolucion }}"></label>{% endif %}
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="badge badge-ghost font-semibold">{% if f.o %}{{ f.o.codigo }}{% else %}Nuevo{% endif %}</span>
+    {% if f.heredado %}<span class="ml-auto text-xs text-base-content/60">Identificado el {{ f.o.fecha_solicitud|date:"d/m/Y" }} en un reporte anterior: solo se actualiza su estado.</span>{% else %}    <button type="button" class="btn-icono icono-peligro ml-auto" data-fila-quitar title="Quitar" aria-label="Quitar este cambio">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>{% endif %}
   </div>
-  <div class="flex items-start gap-2">
-    <textarea class="textarea textarea-sm w-full" rows="2" maxlength="2000" name="{{ b.prefijo }}__descripcion_{{ f.k }}" placeholder="Qué se solicita, por qué y quién" aria-label="Descripción del cambio">{{ f.descripcion }}</textarea>
-    <button type="button" class="btn-icono icono-peligro" data-fila-quitar title="Quitar" aria-label="Quitar este cambio">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>
+  {% if f.heredado %}
+  <div class="space-y-2 text-sm">
+    <p class="flex flex-wrap gap-1">{% for t in f.o.tipos_etiquetas %}<span class="badge badge-ghost badge-sm">{{ t }}</span>{% endfor %}</p>
+    <p class="whitespace-pre-line">{{ f.o.descripcion }}</p>
+    {% if 'plazo' in f.o.tipos %}<p class="text-xs tabular-nums text-base-content/70">Plazo: {{ f.o.dias }} día{{ f.o.dias|pluralize }}</p>{% endif %}
+    {% include "reg_gabinete_base/widgets/_items_cambio.html" with o=f.o %}
   </div>
+  {% else %}
+  <div><p class="mb-1 text-xs font-medium text-base-content/70">¿Qué cambia? <span class="font-normal">(marca los que apliquen)</span></p>
+    <div class="opciones-check" role="group" aria-label="Qué cambia">{% for v, t, a in b.tipos %}<label><input type="checkbox" class="sr-only" name="{{ b.prefijo }}__tipo_{{ f.k }}" value="{{ v }}"{% if v in f.tipos %} checked{% endif %}><span class="oc-caja" aria-hidden="true">{% include "components/icon.html" with name="check" cls="size-4" %}</span><span class="oc-texto"><span class="oc-titulo">{{ t }}</span><span class="oc-ayuda">{{ a }}</span></span></label>{% endfor %}</div></div>
+  <label class="block text-xs font-medium text-base-content/70">Necesidad identificada
+    <textarea class="textarea mt-1 w-full text-sm font-normal text-base-content" rows="2" maxlength="2000" name="{{ b.prefijo }}__descripcion_{{ f.k }}" placeholder="Qué se identificó en obra o en gabinete, por qué hace falta el cambio y quién lo pide" aria-label="Necesidad identificada">{{ f.descripcion }}</textarea></label>
+  <div><p class="mb-1 text-xs font-medium text-base-content/70">¿Qué impacto tiene? <span class="font-normal">(marca los que apliquen)</span></p>
+    <div class="opciones-check" role="group" aria-label="Impacto">{% for v, t, a in b.impactos %}<label><input type="checkbox" class="sr-only" name="{{ b.prefijo }}__tipo_{{ f.k }}" value="{{ v }}"{% if v == 'plazo' %} data-impacto-plazo{% endif %}{% if v in f.tipos %} checked{% endif %}><span class="oc-caja" aria-hidden="true">{% include "components/icon.html" with name="check" cls="size-4" %}</span><span class="oc-texto"><span class="oc-titulo">{{ t }}</span><span class="oc-ayuda">{{ a }}</span></span></label>{% endfor %}</div>
+    <div class="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
+      <label class="text-xs font-medium text-base-content/70" data-dias-caja title="Positivo amplía el plazo; negativo lo reduce"{% if 'plazo' not in f.tipos %} hidden{% endif %}>Días de plazo (+/−)<input class="input input-sm mt-1 w-32 text-right font-normal tabular-nums text-base-content" inputmode="numeric" name="{{ b.prefijo }}__dias_{{ f.k }}" value="{{ f.dias }}" placeholder="0"></label>
+      <label class="text-xs font-medium text-base-content/70">Identificado el<input type="date" class="input input-sm mt-1 w-44 font-normal text-base-content" name="{{ b.prefijo }}__fecha_solicitud_{{ f.k }}" value="{{ f.fecha_solicitud }}"></label>
+    </div>
+    <p class="mt-1 text-xs text-base-content/60">El precio se estima con la tabla de ítems afectados.</p></div>
+  <details class="rounded-xl border border-base-300 p-3"{% if f.items %} open{% endif %} data-sub>
+    <summary class="cursor-pointer text-sm font-medium">Ítems afectados <span class="font-normal text-base-content/60">(opcional)</span></summary>
+    <div class="mt-3 space-y-2">
+      <div class="overflow-x-auto"><table class="table table-sm">
+        <thead><tr><th>Ítem</th><th class="w-32 text-right">Cantidad (+/−)</th><th class="w-32 text-right">P.U.</th><th class="w-32 text-right">Estimado</th><th class="w-10"></th></tr></thead>
+        <tbody data-sub-lista>{% for i in f.items %}{% include "reg_gabinete_base/widgets/_fila_item_cambio.html" %}{% endfor %}</tbody>
+        <tfoot><tr><td colspan="3" class="text-right text-xs font-semibold uppercase text-base-content/60">Total</td><td class="whitespace-nowrap text-right font-semibold tabular-nums" data-sub-total>0,00</td><td></td></tr></tfoot>
+      </table></div>
+      <template data-sub-plantilla>{% include "reg_gabinete_base/widgets/_fila_item_cambio.html" with i=None %}</template>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm gap-1" data-sub-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar ítem</button>
+      </div>
+      <p class="text-xs text-base-content/60">Elige un ítem del contrato e indica cuánto cambia su cantidad (+ aumenta, − disminuye), o agrega una actividad nueva. El total estima el efecto en el precio.</p>
+    </div>
+  </details>
+  {% endif %}
+  <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
+    <div><p class="mb-1 text-xs font-medium text-base-content/70">Estado</p>
+      <div class="segmentado" role="radiogroup" aria-label="Estado del cambio" data-gb-resolucion-si{% if f.o %} data-gb-estado-inicial="{{ f.o.estado }}"{% endif %}>{% for v, t in b.estados %}<label class="relative"><input type="radio" class="sr-only" name="{{ b.prefijo }}__estado_{{ f.k }}" value="{{ v }}"{% if f.estado == v %} checked{% endif %}>{{ t }}</label>{% endfor %}</div></div>
+    <label class="text-xs font-medium text-base-content/70" data-gb-resolucion>Cerrado el<input type="date" class="input input-sm mt-1 w-44 font-normal text-base-content" name="{{ b.prefijo }}__fecha_resolucion_{{ f.k }}" value="{{ f.fecha_resolucion }}"></label>
+  </div>
+  {% if f.o %}
+  <label class="block text-xs font-medium text-base-content/70" data-gb-motivo hidden>¿Por qué cambia el estado? <span class="font-normal">(obligatorio)</span>
+    <textarea class="textarea mt-1 w-full text-sm font-normal text-base-content" rows="2" maxlength="500" name="{{ b.prefijo }}__comentario_{{ f.k }}" placeholder="Qué pasó: respuesta recibida, decisión tomada, motivo del descarte…">{{ f.comentario }}</textarea></label>
+  {% if f.o.historial %}
+  <details class="rounded-xl border border-base-300 p-3 text-sm" data-sub><summary class="cursor-pointer text-xs font-medium text-base-content/70">Seguimiento ({{ f.o.historial|length }})</summary>
+    <ul class="mt-2 space-y-1.5">{% for h in f.o.historial %}<li><span class="tabular-nums text-xs text-base-content/60">{{ h.fecha }}{% if h.por %} · {{ h.por }}{% endif %}</span> <span class="font-medium">{{ h.de }} → {{ h.a }}</span><br>{{ h.comentario }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% endif %}
 </div>

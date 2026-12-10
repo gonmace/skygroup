@@ -26,6 +26,10 @@
     <a href="{{ pdf_url }}" target="_blank" rel="noopener" class="btn-icono icono-ver size-12"
        title="{% if r.concluido %}Generar PDF{% else %}Generar PDF (borrador){% endif %}" aria-label="Generar PDF">{% include "components/icon.html" with name="pdf" cls="size-6" %}</a>
     {% endif %}
+    {% if vista_url and user.is_superuser %}
+    <a href="{{ vista_url }}" target="_blank" rel="noopener" class="btn-icono icono-ver size-12"
+       title="Ver reporte (vista previa, sin generar el PDF)" aria-label="Ver reporte">{% include "components/icon.html" with name="eye" cls="size-6" %}</a>
+    {% endif %}
     {% if formatear_url %}
     <form method="post" action="{{ formatear_url }}" data-confirmar="¿Formatear? Se borrarán fotos, mapas y datos de todos los pasos. No se puede deshacer.">{% csrf_token %}
       <button class="btn-icono icono-peligro size-12" title="Formatear todos los datos" aria-label="Formatear todos los datos">{% include "components/icon.html" with name="eraser" cls="size-5" %}</button>

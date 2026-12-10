@@ -1,13 +1,20 @@
 {% extends "shell.html" %}
 {% load interfaz  static %}
-{% block page_title %}Nueva visita{% endblock %}
+{% block page_title %}Nuevo reporte{% endblock %}
 {% block content_main %}
-{% encabezado titulo="Nueva visita" %}{% endencabezado %}
+{% encabezado titulo="Nuevo reporte" %}{% endencabezado %}
+{% if sin_proyectos %}
+<div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="folder" cls="size-5" %}</span>
+  <span>Ningún {{ termino_proyecto|lower }} está habilitado para Supervisión Campo. Se habilita en Reportes → {{ termino_proyectos }}, con sus servicios.</span>
+  {% if puede_habilitar %}<a href="{% url 'reg_base:proyecto_habilitar' %}" class="btn btn-primary btn-sm mt-2 gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Habilitar {{ termino_proyecto|lower }}</a>{% endif %}
+</div>
+{% else %}
 <form method="post" class="card max-w-2xl bg-base-100"><div class="card-body gap-4">
   {% csrf_token %}
-  <p class="text-sm text-base-content/70">Crea el reporte de una visita de supervisión a un {{ termino_proyecto|lower }}. Después se completan sus pasos: actividades, recursos, hallazgos, seguridad y cierre.</p>
+  <p class="text-sm text-base-content/70">Crea el reporte de una visita de supervisión a un {{ termino_proyecto|lower }}. Después se completan sus pasos: actividades, recursos, observaciones, seguridad y cierre. El supervisor es el del equipo del servicio (Reportes → {{ termino_proyectos }}).</p>
   {% include "components/campos.html" %}
-  <div class="card-actions justify-end"><a href="{% url 'reg_construccion_base:lista' %}" class="btn btn-ghost">Cancelar</a><button type="submit" class="btn btn-primary">Crear visita</button></div>
+  <div class="card-actions justify-end"><a href="{% url 'reg_construccion_base:lista' %}" class="btn btn-ghost">Cancelar</a><button type="submit" class="btn btn-primary">Crear reporte</button></div>
 </div></form>
 <script src="{% static 'js/servicio-proyecto.js' %}" defer></script>
+{% endif %}
 {% endblock %}

@@ -1,7 +1,9 @@
-"""Elegir el servicio del proyecto en los formularios de Reportes (habilitar Gabinete, nuevo reporte de campo).
+"""Elegir el servicio del proyecto en los formularios de Reportes (línea base de Gabinete, nuevo reporte de campo,
+Construcción).
 
-Regla: con un solo servicio no se muestra ni se pregunta; sin ninguno se crea «Servicio 1» al guardar
-(`servicio_por_defecto`); solo con dos o más se pide cuál. El JS `static/js/servicio-proyecto.js` filtra las opciones
+Regla: con un solo servicio no se muestra ni se pregunta; solo con dos o más se pide cuál. Supervisión Campo y
+Gabinete ofrecen solo los servicios habilitados en Reportes → Proyectos (`reg_base.habilitacion`); Construcción, sin
+ninguno, crea «Servicio 1» al guardar (`servicio_por_defecto`). El JS `static/js/servicio-proyecto.js` filtra las opciones
 según el proyecto elegido y esconde el campo cuando no hay que elegir.
 """
 from django import forms
@@ -23,13 +25,15 @@ class ServicioSelect(forms.Select):
 
 def agregar_campo(form, empresa, libres=None, url_servicios=True, despues_de='proyecto'):
     """Agrega `servicio` al formulario. `libres`: queryset de servicios elegibles (por defecto, los activos de la
-    empresa). Con `url_servicios`, el JS ofrece «Agregar servicio» (Proyectos → Servicios) a quien puede."""
+    empresa). Con `url_servicios` (True = Proyectos → Servicios, o el nombre de una URL con el id del proyecto), el JS
+    ofrece «Agregar o renombrar servicios» a quien puede."""
     qs = libres if libres is not None else ServicioProyecto.objects.filter(empresa=empresa).activos()
     campo = forms.ModelChoiceField(label='Servicio', queryset=qs.select_related('proyecto').order_by('orden', 'pk'),
                                    required=False, widget=ServicioSelect, empty_label='Elige el servicio…')
     attrs = {'data-servicio-de': form.add_prefix(despues_de)}
     if url_servicios:
-        attrs['data-url-servicios'] = reverse('proyectos:servicios', args=[0])
+        nombre_url = url_servicios if isinstance(url_servicios, str) else 'proyectos:servicios'
+        attrs['data-url-servicios'] = reverse(nombre_url, args=[0])
     campo.widget.attrs.update(attrs)
     form.fields['servicio'] = campo
     orden = list(form.fields)

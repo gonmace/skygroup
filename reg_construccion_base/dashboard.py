@@ -112,7 +112,7 @@ def _puntos(user, empresa):
         v = ultima[p.pk]
         detalle = [f'última visita {v.fecha:%d/%m/%Y}']
         if abiertos.get(p.pk):
-            detalle.append(f'{abiertos[p.pk]} hallazgo{"s" if abiertos[p.pk] != 1 else ""} abierto{"s" if abiertos[p.pk] != 1 else ""}')
+            detalle.append(f'{abiertos[p.pk]} observaci{"ones" if abiertos[p.pk] != 1 else "ón"} abierta{"s" if abiertos[p.pk] != 1 else ""}')
         puntos.append({
             'id': p.pk, 'lat': float(u.lat), 'lon': float(u.lon), 'nombre': p.nombre, 'codigo': p.codigo,
             'estado_txt': p.get_estado_display(), 'color': p.estado_info['hex'], 'tipo': p.tipo.nombre if p.tipo_id else sin_tipo,
@@ -129,8 +129,8 @@ def contexto_inicio(user, empresa):
     ctx['puntos_cb'] = _cached('mapa', user, empresa, lambda: _puntos(user, empresa))
     ctx['puntos'] = ctx['puntos_cb']
     acciones = [{'url': reverse('reg_construccion_base:lista'), 'texto': 'Ver visitas', 'icono': 'building', 'primaria': True},
-                {'url': reverse('reg_construccion_base:hallazgos'), 'texto': 'Hallazgos', 'icono': 'eye'}]
+                {'url': reverse('reg_construccion_base:hallazgos'), 'texto': 'Observaciones', 'icono': 'eye'}]
     if tiene_capacidad(user, 'reg.activar', empresa):
-        acciones.append({'url': reverse('reg_construccion_base:nueva'), 'texto': 'Nueva visita', 'icono': 'plus'})
+        acciones.append({'url': reverse('reg_construccion_base:nueva'), 'texto': 'Nuevo reporte', 'icono': 'plus'})
     ctx['acciones'] = acciones
     return ctx

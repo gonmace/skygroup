@@ -19,7 +19,7 @@ class RegConstruccionBaseConfig(AppConfig):
         registrar_tipo(
             'construccion-base', self.get_model('RegConstruccionBase'), 'reg.construccion_base.ver',
             'reg_construccion_base:detalle', 'Supervisión Campo',
-            descripcion='Reporte de visita de supervisión de obra: actividades, recursos, hallazgos con seguimiento, '
+            descripcion='Reporte de visita de supervisión de obra: actividades, recursos, observaciones con seguimiento, '
                         'seguridad y revisiones. Plantilla estándar para cualquier empresa.',
             al_habilitar=sembrar_estandar, restaurar=lambda empresa: sembrar_estandar(empresa, restaurar=True),
             panel=dashboard.contexto_inicio, plantilla_panel='reg_construccion_base/_panel.html', con_revisiones=True)
@@ -30,7 +30,7 @@ class RegConstruccionBaseConfig(AppConfig):
         # Grupo «Supervisión» de la barra lateral (las entradas sin sección, como TX/TSS, van antes, sin encabezado).
         registrar_item('reg', 'Supervisión Campo', 'reg_construccion_base:lista', 'ruler',
                        capacidad='reg.construccion_base.ver', orden=15, condicion=activo, seccion='Supervisión')
-        registrar_item('reg', 'Hallazgos', 'reg_construccion_base:hallazgos', 'eye',
+        registrar_item('reg', 'Observaciones', 'reg_construccion_base:hallazgos', 'eye',
                        capacidad='reg.construccion_base.ver', orden=16, condicion=activo, seccion='Supervisión')
 
         def sembrar_en_empresa_nueva(sender, instance, created, **kwargs):

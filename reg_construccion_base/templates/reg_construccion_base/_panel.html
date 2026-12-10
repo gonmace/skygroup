@@ -2,7 +2,7 @@
 {% if not kpis.visitas_total %}
 <section class="card bg-base-100"><div class="card-body items-center p-8 text-center">
   <h2 class="text-lg font-semibold">Aún no hay visitas de supervisión</h2>
-  <p class="max-w-md text-sm text-base-content/60">Cuando se cree la primera visita de un {{ termino_proyecto|lower }}, aquí verás las visitas de la semana, los hallazgos abiertos y su ubicación.</p>
+  <p class="max-w-md text-sm text-base-content/60">Cuando se cree la primera visita de un {{ termino_proyecto|lower }}, aquí verás las visitas de la semana, las observaciones abiertas y su ubicación.</p>
 </div></section>
 {% else %}
 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -12,7 +12,7 @@
     <p class="text-xs text-base-content/60">{{ kpis.visitas_total }} en total · {{ kpis.proyectos }} {% if kpis.proyectos == 1 %}{{ termino_proyecto|lower }}{% else %}{{ termino_proyectos|lower }}{% endif %} · {{ kpis.borradores }} en borrador</p>
   </div></div>
   <div class="card bg-base-100"><div class="card-body gap-1 p-4">
-    <div class="flex items-center gap-2 text-xs text-base-content/60">{% include "components/icon.html" with name="eye" cls="size-4" %} Hallazgos abiertos</div>
+    <div class="flex items-center gap-2 text-xs text-base-content/60">{% include "components/icon.html" with name="eye" cls="size-4" %} Observaciones abiertas</div>
     <p class="text-3xl font-semibold tabular-nums">{{ kpis.abiertos }}</p>
     <p class="text-xs text-base-content/60"><span class="text-error">{{ kpis.criticos }} críticos</span> · {{ kpis.mayores }} mayores · {{ kpis.menores }} menores</p>
   </div></div>
@@ -48,13 +48,13 @@
     {% empty %}<p class="py-4 text-sm text-base-content/50">Aún no hay visitas.</p>{% endfor %}
   </div></section>
   <section class="card bg-base-100"><div class="card-body p-5">
-    <h3 class="mb-2 text-sm font-semibold">Hallazgos críticos abiertos</h3>
+    <h3 class="mb-2 text-sm font-semibold">Observaciones críticas abiertas</h3>
     {% for h in criticos %}
     <a href="{{ h.url }}" class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-content/10 px-1 py-2 first:border-0 hover:bg-base-200/60">
       <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium"><span class="tabular-nums">{{ h.codigo }}</span> · {{ h.proyecto }}</p><p class="truncate text-xs text-base-content/60">{{ h.descripcion }}</p></div>
       {% if h.plazo %}<span class="badge badge-soft badge-sm shrink-0 {% if h.vencido %}badge-error{% else %}badge-ghost{% endif %}">{{ h.plazo|date:"d/m/Y" }}</span>{% endif %}
     </a>
-    {% empty %}<p class="py-4 text-sm text-base-content/50">No hay hallazgos críticos abiertos.</p>{% endfor %}
+    {% empty %}<p class="py-4 text-sm text-base-content/50">No hay observaciones críticas abiertas.</p>{% endfor %}
   </div></section>
 </div>
 {% endif %}

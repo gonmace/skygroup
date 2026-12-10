@@ -141,6 +141,22 @@ document.addEventListener('DOMContentLoaded', function () {
     if (velo) velo.classList.toggle('hidden', !abierto);
   }
 
+  // Menú lateral contraído (escritorio): solo iconos. Se recuerda en este navegador.
+  document.querySelectorAll('[data-accion="colapsar-menu"]').forEach(function (b) {
+    function pintar() {
+      var c = html.classList.contains('sidebar-colapsado');
+      b.setAttribute('aria-pressed', c ? 'true' : 'false');
+      b.setAttribute('aria-label', c ? 'Expandir el menú lateral' : 'Contraer el menú lateral');
+      b.title = c ? 'Expandir el menú lateral' : 'Contraer el menú lateral';
+    }
+    pintar();
+    b.addEventListener('click', function () {
+      var c = html.classList.toggle('sidebar-colapsado');
+      try { localStorage.setItem('menu-colapsado', c ? '1' : '0'); } catch (e) {}
+      pintar();
+    });
+  });
+
   document.querySelectorAll('[data-accion="menu"]').forEach(function (b) {
     b.addEventListener('click', function () { abrir(sidebar.classList.contains('-translate-x-full')); });
   });
@@ -503,6 +519,22 @@ document.addEventListener('DOMContentLoaded', function () {
     var d = b && document.getElementById(b.getAttribute('data-abrir-modal'));
     if (d && d.showModal && !d.open) d.showModal();
   });
+
+  // <select data-motivo-si-cambia="id">: si se elige otra opción que la inicial, muestra el bloque `id` y su
+  // textarea pasa a ser obligatorio; si se vuelve a la inicial, se esconde y no se envía.
+  document.addEventListener('change', function (e) {
+    var sel = e.target.closest && e.target.closest('select[data-motivo-si-cambia]');
+    var caja = sel && document.getElementById(sel.getAttribute('data-motivo-si-cambia'));
+    if (!caja) return;
+    var inicial = Array.prototype.find.call(sel.options, function (o) { return o.defaultSelected; });
+    var cambia = !inicial || sel.value !== inicial.value;
+    var txt = caja.querySelector('textarea');
+    caja.hidden = !cambia;
+    if (txt) { txt.disabled = !cambia; txt.required = cambia; if (cambia) txt.focus(); }
+  });
+
+  // Un <dialog data-abrir-al-cargar> se abre al cargar la página (p. ej. un formulario en ventana que volvió con errores).
+  document.querySelectorAll('dialog[data-abrir-al-cargar]').forEach(function (d) { if (d.showModal && !d.open) d.showModal(); });
 
   // Botones con confirmación propia: <button data-confirmar-click="¿Seguro?">.
   document.addEventListener('click', function (e) {

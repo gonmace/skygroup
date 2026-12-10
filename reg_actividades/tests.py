@@ -41,7 +41,7 @@ class WidgetsTests(BaseRegistros):
             'mapa_1p', 'mapa_2_puntos', 'tabla_widget', 'firma_widget', 'hallazgos_widget', 'seguimiento_widget',
             # Supervisión Gabinete (reg_gabinete_base/widgets.py)
             'avance_items_widget', 'hitos_widget', 'resumen_hallazgos_widget', 'recursos_semana_widget', 'fotos_campo_widget',
-            'planillas_widget', 'cambios_widget']))
+            'planillas_widget', 'cambios_widget', 'estado_general_widget']))
 
     def test_comentario(self):
         w, (datos, errs) = self.leer('comentario_widget', comentario='  Todo bien  ')

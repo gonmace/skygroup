@@ -102,18 +102,22 @@ def _texto(nombre):
 
 def emparejar(items, tareas):
     """{id del ítem: Tarea} para los ítems que tienen una sola tarea que les corresponde. `items` = [(id, código,
-    descripción)]. Primero por código (WBS, código del nombre y, al final, número de esquema); si no, por nombre igual
-    o, cuando uno es el comienzo del otro (nombres recortados), por ese prefijo de al menos 20 letras."""
+    descripción)]. Primero por código (WBS, código del nombre y, al final, número de esquema), si no se repite en la
+    planilla; si no, por nombre igual o, cuando uno es el comienzo del otro (nombres recortados), por ese prefijo de
+    al menos 20 letras."""
     por = {'wbs': {}, 'nombre': {}, 'esquema': {}, 'texto': {}}
     for t in tareas:
         for clave, valor in (('wbs', _codigo(t.wbs)), ('nombre', _codigo_del_nombre(t.nombre)),
                              ('esquema', _codigo(t.esquema)), ('texto', _texto(t.nombre))):
             if valor:
                 por[clave].setdefault(valor, []).append(t)
+    veces = {}
+    for _, codigo, _ in items:
+        veces[_codigo(codigo)] = veces.get(_codigo(codigo), 0) + 1
     resultado = {}
     for pk, codigo, descripcion in items:
         elegida = None
-        if _codigo(codigo):
+        if _codigo(codigo) and veces[_codigo(codigo)] == 1:   # un código repetido en la planilla no identifica
             for clave in ('wbs', 'nombre', 'esquema'):
                 candidatas = por[clave].get(_codigo(codigo), [])
                 if len(candidatas) == 1:

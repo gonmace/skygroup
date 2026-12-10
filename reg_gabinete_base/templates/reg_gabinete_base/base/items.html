@@ -12,25 +12,58 @@
 </div>
 
 {% if editable %}
-<section class="superficie mb-4 flex flex-wrap items-center gap-3 p-4">
-  <form method="post" action="{% url 'reg_gabinete_base:importar' pg.pk %}" enctype="multipart/form-data" class="flex flex-wrap items-center gap-3">{% csrf_token %}
-    <label class="text-sm font-medium" for="gb-archivo">Importar Excel</label>
-    <input id="gb-archivo" type="file" name="archivo" accept=".xlsx" required class="file-input file-input-sm">
-    {% if not revision %}<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="reemplazar" value="1" class="checkbox checkbox-sm"> Reemplazar la planilla</label>{% endif %}
-    <button class="btn btn-sm btn-success gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Importar</button>
+<section class="superficie mb-4 p-4 sm:p-5" aria-labelledby="gb-importar-titulo">
+  <div class="mb-4 flex items-start gap-3">
+    <span class="ficha">{% include "components/icon.html" with name="excel" cls="size-5" %}</span>
+    <div class="min-w-0">
+      <h2 id="gb-importar-titulo" class="font-semibold">Importar la planilla del contrato</h2>
+      <p class="text-sm text-base-content/70">Sube el resumen de presupuesto tal como llega (.xlsx): se busca la hoja con los encabezados y se lee hasta la fila del total.</p>
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'reg_gabinete_base:importar' pg.pk %}" enctype="multipart/form-data" class="grid gap-3">{% csrf_token %}
+    <div>
+      <label class="mb-1 block text-sm font-medium" for="gb-archivo">Archivo Excel</label>
+      <input id="gb-archivo" type="file" name="archivo" accept=".xlsx" required class="file-input w-full">
+    </div>
+    <div><button class="btn btn-success gap-1">{% include "components/icon.html" with name="upload" cls="size-4" %} Importar</button></div>
   </form>
-  <a href="{% url 'reg_gabinete_base:plantilla_excel' %}" class="btn btn-sm btn-ghost gap-1">{% include "components/icon.html" with name="file-text" cls="size-4" %} Descargar plantilla</a>
-  {% if hay_apu %}<form method="post" action="{% url 'reg_gabinete_base:importar_apu' pg.pk %}" class="ml-auto" data-confirmar="Se copiarán los APU de este proyecto como ítems (cantidad = metrado, precio = precio unitario calculado).">{% csrf_token %}
-    <button class="btn btn-sm gap-1">{% include "components/icon.html" with name="calculator" cls="size-4" %} Copiar de APU</button></form>{% endif %}
+
+  <details class="group mt-4 border-t border-base-content/10 pt-3">
+    <summary class="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium">{% include "components/icon.html" with name="chevron-right" cls="size-4 transition-transform group-open:rotate-90" %} Columnas que se leen y reglas de la importación</summary>
+    <div class="mt-3 grid gap-5 text-sm lg:grid-cols-2">
+      <div class="grid content-start gap-2">
+        <p class="font-medium">Columnas</p>
+        <div class="flex flex-wrap items-center gap-1.5"><span class="w-24 text-xs text-base-content/70">Obligatorias</span>
+          <span class="badge badge-soft badge-sm">Descripción</span><span class="badge badge-soft badge-sm">Unidad</span><span class="badge badge-soft badge-sm">Cantidad</span><span class="badge badge-soft badge-sm">Precio unitario</span></div>
+        <div class="flex flex-wrap items-center gap-1.5"><span class="w-24 text-xs text-base-content/70">Opcionales</span>
+          <span class="badge badge-ghost badge-sm">Grupo</span><span class="badge badge-ghost badge-sm">Código</span><span class="badge badge-ghost badge-sm">Total</span></div>
+        <p class="text-xs text-base-content/70">Acepta otros nombres: «Item Descripción», «Und.», «Cant.», «P.U.». El monto siempre es cantidad × P.U.: si trae Total, solo se avisa cuando no cuadra.</p>
+      </div>
+      <ul class="grid content-start gap-2 text-xs text-base-content/70">
+        <li><strong class="text-base-content">Los ítems nuevos se agregan.</strong> Se emparejan por <strong>código</strong>: el que no existe en la planilla se agrega (con su grupo) y queda marcado como nuevo.</li>
+        <li><strong class="text-base-content">Los que ya existen solo actualizan su cantidad.</strong> La descripción, la unidad, el precio unitario y el cronograma no cambian; si el Excel trae otros, se avisa al importar. No hace falta que vengan todos: los que el Excel no menciona se quedan como están.</li>
+        <li><strong class="text-base-content">Código único.</strong> Un código no puede estar en dos ítems distintos: si el Excel repite uno, no se importa nada.</li>
+      </ul>
+    </div>
+  </details>
+
+  <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-base-content/10 pt-3">
+    <a href="{% url 'reg_gabinete_base:plantilla_excel' %}" class="btn btn-sm btn-ghost gap-1">{% include "components/icon.html" with name="excel" cls="size-4" %} Descargar plantilla</a>
+    {% if hay_apu %}<form method="post" action="{% url 'reg_gabinete_base:importar_apu' pg.pk %}" class="ml-auto" data-confirmar="Se copiarán los APU de este proyecto como ítems (cantidad = metrado, precio = precio unitario calculado).">{% csrf_token %}
+      <button class="btn btn-sm gap-1">{% include "components/icon.html" with name="calculator" cls="size-4" %} Copiar de APU</button></form>{% endif %}
+  </div>
 </section>
 {% endif %}
 
 <form method="post" data-gb-aviso-cambios>{% csrf_token %}
 <div data-filas>
-  <datalist id="gb-capitulos">{% for i in items %}{% ifchanged i.agrupador %}{% if i.agrupador %}<option value="{{ i.agrupador }}"></option>{% endif %}{% endifchanged %}{% endfor %}</datalist>
+  <datalist id="gb-grupos">{% for g in grupos %}<option value="{{ g }}"></option>{% endfor %}</datalist>
+  {% if actualizacion %}<p class="mb-2 flex flex-wrap items-center gap-2 text-xs text-base-content/70">Respecto a la versión vigente: <span class="badge badge-info badge-soft badge-sm gap-1">{% include "components/icon.html" with name="plus" cls="size-3" %} Nuevo</span> ítem agregado <span class="badge badge-warning badge-soft badge-sm gap-1">{% include "components/icon.html" with name="pencil" cls="size-3" %} Modificado</span> cantidad u otro dato distinto</p>{% endif %}
+  {% if editable and revision %}<p class="mb-2 flex items-start gap-2 text-xs text-base-content/70">{% include "components/icon.html" with name="lock" cls="size-4 shrink-0" %}<span>El precio unitario de un ítem que ya está en la línea base no se cambia aquí. Si cambió, deja ese ítem en cantidad 0 y agrega uno nuevo.</span></p>{% endif %}
   <fieldset {% if not editable %}disabled{% endif %}>
   <div class="table-card"><table class="table table-sm">
-    <thead><tr><th>Capítulo</th><th>Código</th><th>Descripción</th><th>Und.</th><th class="text-right">Cantidad</th><th class="text-right">Precio unitario</th><th class="text-right">Monto</th><th><span class="sr-only">Quitar</span></th></tr></thead>
+    <thead><tr><th>Grupo</th><th>Código</th><th>Descripción</th><th>Und.</th><th class="text-right">Cantidad</th><th class="text-right">Precio unitario</th><th class="text-right">Monto</th><th><span class="sr-only">Quitar</span></th></tr></thead>
     <tbody data-filas-lista>
       {% for i in items %}{% with n=forloop.counter|stringformat:"s" %}{% with k="f"|add:n %}{% include "reg_gabinete_base/base/_fila_item.html" %}{% endwith %}{% endwith %}{% endfor %}
     </tbody>
@@ -42,10 +75,14 @@
   {% if editable %}
   <div class="mt-3 flex flex-wrap justify-between gap-2">
     <button type="button" class="btn btn-success gap-1" data-fila-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar ítem</button>
-    <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar ítems</button>
+    <span class="ml-auto flex items-center gap-2">
+      <span class="badge badge-warning badge-soft gap-1" data-gb-sin-guardar hidden>{% include "components/icon.html" with name="pencil" cls="size-3" %} Cambios sin guardar</span>
+      <button type="submit" class="btn gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+      <button type="submit" name="continuar" value="1" class="btn btn-primary gap-1" title="Guarda los cambios y pasa al siguiente paso">Continuar {% include "components/icon.html" with name="arrow-right" cls="size-4" %}</button>
+    </span>
   </div>
   {% endif %}
 </div>
 </form>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/reg-gabinete.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-gabinete.js' %}?v=4" defer></script>{% endblock %}

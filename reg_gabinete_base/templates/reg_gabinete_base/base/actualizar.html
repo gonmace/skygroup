@@ -1,0 +1,63 @@
+{% extends "shell.html" %}
+{% load interfaz static %}
+{% block page_title %}Actualizar línea base{% endblock %}
+{% block content_main %}
+{% encabezado titulo="Actualizar línea base" descripcion="Cuando el contrato cambia (contrato modificatorio, orden de cambio, orden de trabajo…), la línea base se actualiza con una versión nueva. La prepara el supervisor, la aprueba el Coordinador y los reportes miden contra ella desde la fecha en que rige." volver_url=volver volver_texto="Supervisión Gabinete" %}{% endencabezado %}
+
+<p class="mb-4 flex items-center gap-2 text-sm">
+  <span class="ficha">{% include "components/icon.html" with name="layers" cls="size-5" %}</span>
+  <span class="font-semibold">{{ pg.proyecto.nombre }}{% if varios %} <span class="font-normal text-base-content/60">· {{ pg.servicio.nombre }}</span>{% endif %}</span>
+</p>
+
+<form method="post" class="card max-w-3xl bg-base-100"><div class="card-body gap-5">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div role="alert" class="alert alert-error text-sm">{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}<span>{{ form.non_field_errors.0 }}</span></div>{% endif %}
+
+  <fieldset class="space-y-3">
+    <legend class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/60">Documento que respalda el cambio</legend>
+    <div class="segmentado segmentado-grilla" role="radiogroup" aria-label="Tipo de documento">
+      {% for valor, texto in form.documento_tipo.field.choices %}<label class="relative"><input type="radio" class="sr-only" name="{{ form.documento_tipo.html_name }}" value="{{ valor }}"{% if form.documento_tipo.value|default:'contrato' == valor %} checked{% endif %}>{{ texto }}</label>{% endfor %}
+    </div>
+    {% for e in form.documento_tipo.errors %}<p class="text-sm text-error">{{ e }}</p>{% endfor %}
+    <div data-gb-otro{% if form.documento_tipo.value|default:'contrato' != 'otro' %} hidden{% endif %}>
+      {% include "components/campo.html" with campo=form.documento_otro %}
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include "components/campo.html" with campo=form.documento_numero %}
+      {% include "components/campo.html" with campo=form.documento_fecha %}
+    </div>
+  </fieldset>
+
+  <fieldset class="space-y-3">
+    <legend class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/60">Qué cambia y desde cuándo</legend>
+    {% include "components/campo.html" with campo=form.motivo %}
+    <div>
+      {% include "components/campo.html" with campo=form.vigente_desde %}
+      <p class="mt-1 text-xs text-base-content/70">Desde el {{ form.minimo|date:"d/m/Y" }}: la versión nueva no cambia lo ya emitido.</p>
+    </div>
+  </fieldset>
+
+  <fieldset class="space-y-2">
+    <legend class="mb-1 text-xs font-semibold uppercase tracking-wide text-base-content/60">Cambios y reclamos que atiende</legend>
+    {% if sin_cambios %}
+    <p class="text-sm text-base-content/70">No hay cambios o reclamos identificados en este servicio. Los que se identifican en los reportes aparecerán aquí.</p>
+    {% else %}
+    <p class="text-xs text-base-content/70">Al aprobar la actualización, los que marques quedan <strong>Resueltos</strong>.</p>
+    <ul class="space-y-1.5">
+      {% for c in form.cambios %}
+      <li><label class="flex cursor-pointer items-start gap-2 text-sm">{{ c.tag }}<span><span class="font-medium">{{ c.choice_label }}</span></span></label></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% for e in form.cambios.errors %}<p class="text-sm text-error">{{ e }}</p>{% endfor %}
+  </fieldset>
+
+  <p class="flex items-start gap-2 text-sm text-base-content/70">{% include "components/icon.html" with name="info" cls="size-5 shrink-0" %}<span>Al abrirla podrás cambiar el presupuesto y el plazo, los ítems, el cronograma y los hitos. La fecha de inicio no cambia. Mientras no se apruebe, los reportes siguen midiendo contra la versión vigente.</span></p>
+
+  <div class="card-actions justify-end">
+    <a href="{{ volver }}" class="btn">Cancelar</a>
+    <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="layers" cls="size-4" %} Abrir actualización</button>
+  </div>
+</div></form>
+<script src="{% static 'js/gabinete-actualizar.js' %}" defer></script>
+{% endblock %}

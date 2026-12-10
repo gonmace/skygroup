@@ -1,0 +1,67 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}{{ termino_proyectos|default:"Proyectos" }} en Reportes{% endblock %}
+{% block wrap_max %}max-w-6xl{% endblock %}
+{% block content_main %}
+{% encabezado titulo=termino_proyectos|default:"Proyectos" descripcion="Antes de supervisar, cada proyecto se habilita aquí con sus servicios (el nombre de cada contrato), qué supervisión se hace de cada uno y su equipo. Con un solo servicio, los reportes no lo mencionan." %}
+  {% if hay_pendientes %}<a href="{% url 'reg_base:proyecto_habilitar' %}" class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Habilitar {{ termino_proyecto|lower }}</a>{% endif %}
+{% endencabezado %}
+
+{% if filas %}
+<div class="mb-5 grid grid-cols-2 gap-3 {% if con_gabinete %}md:grid-cols-4{% else %}md:grid-cols-3{% endif %}">
+  <div class="dato-tile"><p class="text-xs text-base-content/60">{{ termino_proyectos }} habilitados</p><p class="text-2xl font-semibold tabular-nums">{{ resumen.proyectos }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Servicios activos</p><p class="text-2xl font-semibold tabular-nums">{{ resumen.servicios }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Sin supervisor</p>
+    <p class="text-2xl font-semibold tabular-nums">{{ resumen.sin_equipo }}</p>
+    {% if resumen.sin_equipo %}<span class="badge badge-soft badge-warning badge-sm mt-1 gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Asigna su equipo</span>{% endif %}</div>
+  {% if con_gabinete %}
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Sin línea base</p>
+    <p class="text-2xl font-semibold tabular-nums">{{ resumen.sin_base }}</p>
+    {% if resumen.sin_base %}<a href="{% url 'reg_gabinete_base:proyectos' %}" class="badge badge-soft badge-warning badge-sm mt-1 gap-1">{% include "components/icon.html" with name="arrow-right" cls="size-3" %} Ir a Línea base</a>{% endif %}</div>
+  {% endif %}
+</div>
+
+<div class="grid gap-4">
+{% for f in filas %}
+  <section class="table-card overflow-x-auto">
+    <header class="flex flex-wrap items-center gap-3 border-b border-base-content/10 px-4 py-3">
+      <span class="ficha shrink-0">{% include "components/icon.html" with name="folder" cls="size-5" %}</span>
+      <div class="min-w-0 flex-1">
+        <a href="{% url 'reg_base:proyecto' f.p.pk %}" class="link link-hover block truncate font-semibold">{{ f.p.nombre }}</a>
+        <p class="text-xs text-base-content/60">{% if f.p.codigo %}{{ f.p.codigo }} · {% endif %}{{ f.servicios|length }} servicio{{ f.servicios|length|pluralize }}</p>
+      </div>
+      <a href="{% url 'reg_base:proyecto' f.p.pk %}" class="btn-icono icono-editar" title="Servicios y equipo" aria-label="Servicios y equipo de {{ f.p.nombre }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
+    </header>
+    <table class="table">
+      <thead><tr>
+        <th>Servicio</th><th>Contratista</th>
+        {% for t, nombre in tipos_activos %}<th class="text-center">{{ nombre|cut:"Supervisión " }}<span class="sr-only"> (supervisión)</span></th>{% endfor %}
+        {% if con_gabinete %}<th>Línea base</th>{% endif %}
+        <th>Equipo</th>
+      </tr></thead>
+      <tbody>
+      {% for x in f.servicios %}
+        <tr class="{% if not x.s.activo %}opacity-60{% endif %}">
+          <td class="font-medium">{{ x.s.nombre }}{% if not x.s.activo %} <span class="badge badge-soft badge-sm">Inactivo</span>{% endif %}</td>
+          <td>{% if x.s.contratista %}{{ x.s.contratista.nombre }}<span class="block text-xs text-base-content/60">{{ x.s.contratista.codigo }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
+          {% for t, nombre, encendido in x.sup %}
+          <td class="text-center">{% include "reg_base/_interruptor_supervision.html" with p=f.p s=x.s siguiente=request.get_full_path %}</td>
+          {% endfor %}
+          {% if con_gabinete %}<td class="whitespace-nowrap">{% if x.base %}<a href="{{ x.base.2 }}" class="badge badge-soft {{ x.base.1 }} badge-sm">{{ x.base.0 }}</a>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>{% endif %}
+          <td class="text-sm">
+            {% for n in x.nombres_sup %}<span class="block">{{ n }}</span>{% endfor %}
+            {% for n in x.nombres_esp %}<span class="block text-base-content/70">{{ n }} <span class="text-xs">(especialista)</span></span>{% endfor %}
+            {% if x.nombre_pmo %}<span class="block text-base-content/70">{{ x.nombre_pmo }} <span class="text-xs">(PMO)</span></span>{% endif %}
+            {% if not x.n_sup %}<a href="{% url 'reg_base:proyecto' f.p.pk %}" class="badge badge-soft badge-warning badge-sm gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Sin supervisor</a>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endfor %}
+</div>
+{% else %}
+<div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="folder" cls="size-5" %}</span>Todavía no hay ningún {{ termino_proyecto|lower }} habilitado en Reportes.</div>
+{% endif %}
+{% endblock %}

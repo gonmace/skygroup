@@ -1,4 +1,6 @@
 """Importación de la planilla de ítems del contrato: desde Excel o copiando los APU del proyecto."""
+import re
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
@@ -7,9 +9,9 @@ from django.core.exceptions import ValidationError
 
 from .models import ItemContrato
 
-COLUMNAS = ('Capítulo', 'Código', 'Descripción', 'Unidad', 'Cantidad', 'Precio unitario', 'Inicio', 'Fin')
+COLUMNAS = ('Grupo', 'Código', 'Descripción', 'Unidad', 'Cantidad', 'Precio unitario', 'Total')
 MAX_ITEMS = 1000
-MAX_BYTES = 5 * 1024 * 1024
+MAX_BYTES = 30 * 1024 * 1024   # las planillas de contrato traen fotos y carátulas
 
 
 def plantilla_excel():
@@ -21,8 +23,8 @@ def plantilla_excel():
     ws.append(COLUMNAS)
     for celda in ws[1]:
         celda.font = Font(bold=True)
-    ws.append(['Obras preliminares', '1.1', 'Instalación de faenas', 'glb', 1, 15000, None, None])
-    for letra, ancho in zip('ABCDEFGH', (24, 10, 56, 9, 12, 16, 13, 13)):
+    ws.append(['Obras preliminares', '1.1', 'Instalación de faenas', 'glb', 1, 15000, '=E2*F2'])
+    for letra, ancho in zip('ABCDEFG', (24, 10, 56, 9, 12, 16, 16)):
         ws.column_dimensions[letra].width = ancho
     salida = BytesIO()
     wb.save(salida)
@@ -64,41 +66,90 @@ def _fecha(v):
     return None
 
 
-def leer_excel(archivo):
-    """[dict de campos de ItemContrato] de la primera hoja. Los encabezados se buscan por nombre en las 10 primeras
-    filas. Lanza ValidationError con todo lo que haya que corregir (no se importa a medias)."""
+# Encabezados aceptados por columna (normalizados: sin tildes ni puntuación). Las planillas de contrato reales los
+# escriben de muchas formas («Item», «Item Descripción», «Und.», «P.U.»…).
+SINONIMOS = {
+    'Grupo': ('grupo', 'capitulo', 'modulo', 'rubro', 'titulo'),
+    'Código': ('codigo', 'item', 'n', 'no', 'nro', 'num', 'numero'),
+    'Descripción': ('descripcion', 'item descripcion', 'descripcion del item', 'actividad', 'detalle', 'concepto'),
+    'Unidad': ('unidad', 'und', 'unid', 'ud'),
+    'Cantidad': ('cantidad', 'cant'),
+    'Precio unitario': ('precio unitario', 'pu', 'p u', 'precio unit', 'costo unitario'),
+    # Opcional: solo se usa para avisar si no cuadra con cantidad × precio unitario (el monto se calcula siempre).
+    'Total': ('total', 'parcial', 'precio total', 'precio parcial', 'costo total', 'costo parcial', 'importe', 'monto'),
+    'Inicio': ('inicio', 'fecha de inicio', 'comienzo'),
+    'Fin': ('fin', 'fecha de fin', 'termino'),
+}
+OBLIGATORIAS = ('Descripción', 'Unidad', 'Cantidad', 'Precio unitario')
+MAX_FILAS = MAX_ITEMS + 500
+# Fila del total de la planilla: lo que sigue (firmas, notas) ya no son ítems. Los subtotales de grupo se saltan.
+_TOTAL = re.compile(r'^(costo |monto |precio )?total\b')
+_SUBTOTAL = re.compile(r'^sub ?total\b')
+
+
+def _normal(v):
+    texto = unicodedata.normalize('NFKD', _texto(v)).casefold()
+    texto = ''.join(c for c in texto if not unicodedata.combining(c))
+    return ' '.join(re.sub(r'[^\w ]+', ' ', texto).split())
+
+
+def _columnas(fila):
+    """{columna: posición} si la fila es la de encabezados (tiene las cuatro obligatorias); None si no."""
+    posiciones = {}
+    for i, valor in enumerate(fila):
+        texto = _normal(valor)
+        for columna, nombres in SINONIMOS.items():
+            if texto in nombres and columna not in posiciones:
+                posiciones[columna] = i
+                break
+    return posiciones if all(c in posiciones for c in OBLIGATORIAS) else None
+
+
+def _hoja_con_items(wb):
+    """(filas de datos, número de la primera, columnas) de la primera hoja con los encabezados en sus 20 primeras filas
+    (la planilla de un contrato suele venir con carta, carátula y fotos en otras hojas). None si ninguna los tiene."""
+    from itertools import islice
+    for hoja in wb.worksheets:
+        filas = hoja.iter_rows(values_only=True)
+        for n, fila in enumerate(islice(filas, 20), start=1):
+            posiciones = _columnas(fila)
+            if posiciones:
+                return list(islice(filas, MAX_FILAS)), n + 1, posiciones
+    return None
+
+
+def leer_excel(archivo, avisos=None):
+    """[dict de campos de ItemContrato] de la hoja que tenga los encabezados. Lanza ValidationError con todo lo que
+    haya que corregir (no se importa a medias). Si la planilla trae la columna Total, en `avisos` (lista) deja las filas
+    cuyo total no es cantidad × precio unitario y si la suma no cuadra con el total que declara al pie: no bloquean."""
+    avisos = [] if avisos is None else avisos
     from openpyxl import load_workbook
     if archivo.size > MAX_BYTES:
-        raise ValidationError('El archivo supera los 5 MB.')
+        raise ValidationError(f'El archivo supera los {MAX_BYTES // 1024 // 1024} MB.')
     try:
         wb = load_workbook(archivo, data_only=True, read_only=True)
-        filas = []
-        for n, fila in enumerate(wb.worksheets[0].iter_rows(values_only=True)):
-            filas.append(fila)
-            if n > MAX_ITEMS + 500:
-                break
+        encontrada = _hoja_con_items(wb)
     except Exception as exc:   # openpyxl lanza tipos muy variados con archivos dañados
         raise ValidationError('No se pudo leer el archivo: debe ser un Excel .xlsx.') from exc
-    normal = lambda v: _texto(v).casefold()   # noqa: E731
-    buscadas = [normal(c) for c in COLUMNAS]
-    for inicio, fila in enumerate(filas[:10]):
-        encabezados = [normal(v) for v in fila]
-        if {'descripción', 'unidad', 'cantidad', 'precio unitario'} <= set(encabezados):
-            posiciones = {c: encabezados.index(c) for c in buscadas if c in encabezados}
-            break
-    else:
-        raise ValidationError('No encontré los encabezados «Descripción», «Unidad», «Cantidad» y «Precio unitario». '
-                              'Usa la plantilla descargable.')
-    items, errores, grupo = [], [], ''
-    for n, fila in enumerate(filas[inicio + 1:], start=inicio + 2):
+    if encontrada is None:
+        raise ValidationError('No encontré en ninguna hoja los encabezados «Descripción», «Unidad», «Cantidad» y '
+                              '«Precio unitario». Usa la plantilla descargable.')
+    filas, primera, posiciones = encontrada
+    items, errores, grupo, descuadres, declarado = [], [], '', [], None
+    for n, fila in enumerate(filas, start=primera):
         def v(columna):
-            i = posiciones.get(normal(columna))
+            i = posiciones.get(columna)
             return fila[i] if i is not None and i < len(fila) else None
         descripcion, unidad = _texto(v('Descripción')), _texto(v('Unidad'))
-        capitulo = _texto(v('Capítulo'))
-        grupo = capitulo or grupo
-        if not unidad and v('Cantidad') in (None, '') and v('Precio unitario') in (None, ''):
-            if descripcion:   # fila de título: abre un capítulo
+        sin_valores = v('Cantidad') in (None, '') and v('Precio unitario') in (None, '')
+        if not unidad and _TOTAL.match(_normal(descripcion)):
+            declarado = numero(v('Total'), '0.01') if v('Total') not in (None, '') else None
+            break
+        if _SUBTOTAL.match(_normal(descripcion)):
+            continue
+        grupo = _texto(v('Grupo')) or grupo
+        if not unidad and sin_valores:
+            if descripcion:   # fila de título: abre un grupo
                 grupo = descripcion
             continue
         cantidad, precio = numero(v('Cantidad')), numero(v('Precio unitario'))
@@ -111,7 +162,11 @@ def leer_excel(archivo):
         if problemas:
             errores.append(f'Fila {n}: {", ".join(problemas)}.')
             continue
-        items.append({'agrupador': grupo[:120], 'codigo': _texto(v('Código'))[:30], 'descripcion': descripcion[:300],
+        total = numero(v('Total'), '0.01') if v('Total') not in (None, '') else None
+        if total is not None and not _cuadra(total, cantidad * precio):
+            descuadres.append(f'fila {n} ({_codigo(v("Código")) or descripcion[:30]}): dice {_miles(total)} y '
+                              f'cantidad × P.U. da {_miles(cantidad * precio)}')
+        items.append({'agrupador': grupo[:120], 'codigo': _codigo(v('Código')), 'descripcion': descripcion[:300],
                       'unidad': unidad[:20], 'cantidad': cantidad, 'precio_unitario': precio,
                       'inicio': fechas['Inicio'], 'fin': fechas['Fin']})
     if errores:
@@ -120,7 +175,48 @@ def leer_excel(archivo):
         raise ValidationError('El archivo no tiene ítems.')
     if len(items) > MAX_ITEMS:
         raise ValidationError(f'La planilla admite hasta {MAX_ITEMS} ítems.')
+    if descuadres:
+        avisos.append(f'{len(descuadres)} total(es) de la planilla no cuadran con cantidad × precio unitario '
+                      f'(se usa el cálculo): {"; ".join(descuadres[:4])}{"…" if len(descuadres) > 4 else ""}.')
+    suma = sum((i['cantidad'] * i['precio_unitario'] for i in items), Decimal(0))
+    if declarado is not None and not _cuadra(declarado, suma):
+        avisos.append(f'El total al pie de la planilla dice {_miles(declarado)} y la suma de los ítems da {_miles(suma)}.')
     return items
+
+
+def _cuadra(a, b):
+    """Iguales salvo redondeo: la planilla redondea cada total a 2 decimales y el P.U. puede traer más."""
+    return abs(a - b) <= max(Decimal('0.01'), abs(b) * Decimal('0.0005'))
+
+
+def _miles(valor):
+    texto = f'{Decimal(valor):,.2f}'
+    return texto.replace(',', '·').replace('.', ',').replace('·', '.')
+
+
+def _codigo(v):
+    """Código de una celda: «1» y no «1.0» cuando Excel lo guardó como número."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return _texto(v)[:30]
+
+
+def clave_codigo(codigo):
+    """El código tal como se compara: sin espacios de más ni mayúsculas («1.1» = «1.1 »). Vacío = sin código."""
+    return ' '.join(str(codigo or '').split()).casefold()
+
+
+def codigos_repetidos(items):
+    """Códigos que están en dos o más ítems (se ignoran los ítems sin código). Una planilla real puede traerlos, pero un
+    código identifica un solo ítem: el avance, el cronograma y los hitos se emparejan por él."""
+    vistos, repetidos = set(), []
+    for i in items:
+        c = i['codigo'] if isinstance(i, dict) else i.codigo
+        k = clave_codigo(c)
+        if k and k in vistos and c not in repetidos:
+            repetidos.append(c)
+        vistos.add(k)
+    return repetidos
 
 
 def desde_apu(proyecto):
@@ -142,3 +238,100 @@ def agregar(pg, items):
     ItemContrato.objects.bulk_create(
         [ItemContrato(base=pg, orden=ultimo + n, **item) for n, item in enumerate(items, start=1)])
     return len(items)
+
+
+# ── Cronograma desde Excel ────────────────────────────────────────────────────
+# Solo pone inicio y fin a los ítems que ya existen, emparejados como con MS Project (`project.emparejar`): por código o
+# por descripción. Basta con las columnas Código y/o Descripción, Inicio y Fin.
+
+def plantilla_cronograma(pg):
+    """Excel con los ítems de la línea base (grupo, código, descripción) y las columnas Inicio y Fin para llenar."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Cronograma'
+    ws.append(('Código', 'Descripción', 'Inicio', 'Fin'))
+    for celda in ws[1]:
+        celda.font = Font(bold=True)
+    grupo = None
+    for i in pg.items.all():
+        if i.agrupador != grupo:
+            grupo = i.agrupador
+            if grupo:
+                ws.append((None, grupo))
+                ws.cell(ws.max_row, 2).font = Font(bold=True)
+        ws.append((i.codigo, i.descripcion, i.inicio, i.fin))
+        for col in (3, 4):
+            ws.cell(ws.max_row, col).number_format = 'dd/mm/yyyy'
+    for letra, ancho in zip('ABCD', (10, 60, 13, 13)):
+        ws.column_dimensions[letra].width = ancho
+    ws.freeze_panes = 'A2'
+    salida = BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
+
+
+def _columnas_fechas(fila):
+    posiciones = {}
+    for i, valor in enumerate(fila):
+        texto = _normal(valor)
+        for columna in ('Código', 'Descripción', 'Inicio', 'Fin'):
+            if texto in SINONIMOS[columna] and columna not in posiciones:
+                posiciones[columna] = i
+                break
+    tiene = ('Inicio' in posiciones and 'Fin' in posiciones
+             and ('Código' in posiciones or 'Descripción' in posiciones))
+    return posiciones if tiene else None
+
+
+def leer_cronograma_excel(archivo):
+    """[project.Tarea] de la primera hoja con encabezados Inicio, Fin y Código o Descripción. Lanza ValidationError
+    con las filas que hay que corregir (no se aplica a medias)."""
+    from itertools import islice
+    from openpyxl import load_workbook
+    from .project import Tarea
+    if archivo.size > MAX_BYTES:
+        raise ValidationError(f'El archivo supera los {MAX_BYTES // 1024 // 1024} MB.')
+    try:
+        wb = load_workbook(archivo, data_only=True, read_only=True)
+        encontrada = None
+        for hoja in wb.worksheets:
+            filas = hoja.iter_rows(values_only=True)
+            for n, fila in enumerate(islice(filas, 20), start=1):
+                posiciones = _columnas_fechas(fila)
+                if posiciones:
+                    encontrada = list(islice(filas, MAX_FILAS)), n + 1, posiciones
+                    break
+            if encontrada:
+                break
+    except Exception as exc:   # openpyxl lanza tipos muy variados con archivos dañados
+        raise ValidationError('No se pudo leer el archivo: debe ser un Excel .xlsx.') from exc
+    if encontrada is None:
+        raise ValidationError('No encontré los encabezados «Inicio» y «Fin» junto a «Código» o «Descripción». '
+                              'Descarga la planilla con los ítems y llénala.')
+    filas, primera, posiciones = encontrada
+    tareas, errores = [], []
+    for n, fila in enumerate(filas, start=primera):
+        def v(columna):
+            i = posiciones.get(columna)
+            return fila[i] if i is not None and i < len(fila) else None
+        codigo, descripcion = _codigo(v('Código')), _texto(v('Descripción'))
+        if not codigo and _TOTAL.match(_normal(descripcion)):
+            break
+        if not (codigo or descripcion):
+            continue
+        inicio, fin = _fecha(v('Inicio')), _fecha(v('Fin'))
+        problemas = [t for t, mal in (
+            ('fecha de inicio no válida', v('Inicio') not in (None, '') and inicio is None),
+            ('fecha de fin no válida', v('Fin') not in (None, '') and fin is None),
+            ('el fin es anterior al inicio', inicio and fin and fin < inicio)) if mal]
+        if problemas:
+            errores.append(f'Fila {n} ({codigo or descripcion[:30]}): {", ".join(problemas)}.')
+            continue
+        tareas.append(Tarea(nombre=descripcion, wbs=codigo, esquema='', inicio=inicio, fin=fin, resumen=False))
+    if errores:
+        raise ValidationError(errores[:8] + ([f'…y {len(errores) - 8} más.'] if len(errores) > 8 else []))
+    if not tareas:
+        raise ValidationError('El archivo no tiene filas con código o descripción.')
+    return tareas

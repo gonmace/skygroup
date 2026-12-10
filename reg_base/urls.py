@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import views, views_participantes
+from . import views, views_participantes, views_proyectos
 
 app_name = 'reg_base'
 
@@ -14,6 +14,17 @@ urlpatterns = [
     path('reportes/participantes/cargo/<int:pk>/rol/', views_participantes.cargo_rol, name='participantes_cargo_rol'),
     path('reportes/participantes/persona/<int:pk>/', views_participantes.persona, name='participantes_persona'),
     path('reportes/participantes/persona/<int:pk>/rol/', views_participantes.persona_rol, name='participantes_persona_rol'),
+    path('reportes/proyectos/', views_proyectos.proyectos, name='proyectos'),
+    path('reportes/proyectos/habilitar/', views_proyectos.habilitar, name='proyecto_habilitar'),
+    path('reportes/proyectos/<int:pk>/', views_proyectos.proyecto, name='proyecto'),
+    path('reportes/proyectos/<int:pk>/quitar/', views_proyectos.quitar, name='proyecto_quitar'),
+    path('reportes/proyectos/<int:pk>/servicios/<int:sid>/', views_proyectos.servicio_editar, name='servicio_editar'),
+    path('reportes/proyectos/<int:pk>/servicios/<int:sid>/alternar/', views_proyectos.servicio_alternar,
+         name='servicio_alternar'),
+    path('reportes/proyectos/<int:pk>/servicios/<int:sid>/eliminar/', views_proyectos.servicio_eliminar,
+         name='servicio_eliminar'),
+    path('reportes/proyectos/<int:pk>/servicios/<int:sid>/<str:tipo>/', views_proyectos.servicio_supervision,
+         name='servicio_supervision'),
     path('reportes/config/', views.config, name='config'),
     path('reportes/config/tipos-de-reporte/', views.tipos_registro, name='tipos'),
     path('reportes/config/tipos-de-reporte/<slug:clave>/alternar/', views.tipo_alternar, name='tipo_alternar'),

@@ -19,7 +19,7 @@ class HallazgosWidget(WidgetBase):
     `__severidad_<k>` y `__plazo_<k>`. Borrar es EXPLÍCITO (`__eliminar` = id): un hallazgo que no venga en el
     formulario (p. ej. agregado desde otro equipo) no se toca."""
     slug = 'hallazgos_widget'
-    nombre = 'Hallazgos'
+    nombre = 'Observaciones'
     plantilla = 'reg_construccion_base/widgets/hallazgos.html'
     icono = 'alert-triangle'
     CAMPO = 'sin_hallazgos'
@@ -48,13 +48,13 @@ class HallazgosWidget(WidgetBase):
             if not (pk or texto or plazo):
                 continue   # fila en blanco: se descarta
             h = existentes.get(pk)
-            n = h.codigo if h else f'Hallazgo {len(filas) + 1}'
+            n = h.codigo if h else f'Observación {len(filas) + 1}'
             fila = {'id': h.pk if h else None, 'descripcion': texto, 'plazo': plazo,
                     'tipo': valor('tipo', k) or Hallazgo.Tipo.CALIDAD.value,
                     'severidad': valor('severidad', k) or Hallazgo.Severidad.MAYOR.value}
             filas.append(fila)
             if pk and h is None:
-                errores.append('Un hallazgo del formulario ya no existe: vuelve a abrir el paso.')
+                errores.append('Una observación del formulario ya no existe: vuelve a abrir el paso.')
             if not texto:
                 errores.append(f'{n}: escribe la descripción o quítalo de la lista.')
             elif len(texto) > self.MAX_DESCRIPCION:
@@ -100,14 +100,23 @@ class HallazgosWidget(WidgetBase):
     def nivel(self, datos, config, ctx):
         if (datos or {}).get(self.CAMPO):
             return 3
-        return 3 if ctx is not None and self._hallazgos(ctx).exists() else 1
+        if ctx is None or not self._hallazgos(ctx).exists():
+            return 1
+        # Con hallazgos, el paso lleva al menos una imagen en su botón «Imágenes» (etapa = nombre del paso).
+        return 3 if self._hay_imagen(ctx) else 2
+
+    def conteo(self, datos, config, ctx):
+        return self._hallazgos(ctx).count() if ctx is not None and getattr(ctx.registro, 'pk', None) else 0
+
+    def _hay_imagen(self, ctx):
+        return ctx.registro.fotos.filter(etapa=ctx.paso.nombre).exists()
 
     def html_pdf(self, pw, datos, ctx, archivo):
         from html import escape
         hallazgos = list(self._hallazgos(ctx))
         etiqueta = escape(pw.config.get('label') or self.nombre)
         if not hallazgos:
-            return f'<h3>{etiqueta}</h3><p>Sin hallazgos en esta visita.</p>' if (datos or {}).get(self.CAMPO) else ''
+            return f'<h3>{etiqueta}</h3><p>Sin observaciones en esta visita.</p>' if (datos or {}).get(self.CAMPO) else ''
         filas = ''.join(
             f'<tr><td>{h.codigo}</td><td>{h.get_tipo_display()}</td>'
             f'<td>{h.get_severidad_display()}</td><td>{escape(h.descripcion)}</td>'
@@ -130,7 +139,8 @@ class HallazgosWidget(WidgetBase):
         else:
             filas = [fila(f'h{h.pk}', h, descripcion=h.descripcion, tipo=h.tipo, severidad=h.severidad,
                           plazo=h.plazo.isoformat() if h.plazo else '') for h in hallazgos.values()]
-        return {'campo': self.nombre_campo(self.CAMPO), 'sin_hallazgos': bool(datos.get(self.CAMPO)),
+        return {'falta_imagen': bool(hallazgos) and not self._hay_imagen(ctx), 'etapa_imagenes': ctx.paso.nombre,
+                'campo': self.nombre_campo(self.CAMPO), 'sin_hallazgos': bool(datos.get(self.CAMPO)),
                 'hallazgos': list(hallazgos.values()), 'total': len(hallazgos),
                 'filas': filas or [fila('v0')], 'fila_nueva': fila('__k__'), 'eliminados': datos.get('eliminar', []),
                 'prefijo': self.slug, 'tipos': Hallazgo.Tipo.choices, 'severidades': Hallazgo.Severidad.choices,

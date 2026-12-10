@@ -9,8 +9,11 @@ y rellenan `page_title` y `content_main`. El menú viene de panel.menu (context 
 <div class="flex h-dvh overflow-hidden print:block print:h-auto print:overflow-visible"{% if app_activa.codigo %} data-modulo="{{ app_activa.codigo }}"{% endif %}>
   <div id="sidebar-velo" class="hidden fixed inset-0 bg-black/40 z-40 md:hidden"></div>
 
-  <aside id="sidebar" class="print:hidden fixed md:static inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-base-content/10 bg-base-200 shadow-xl md:bg-base-200/80 md:shadow-none md:backdrop-blur-2xl md:backdrop-saturate-150 -translate-x-full md:translate-x-0 transition-transform duration-200">
-    <div class="flex h-16 items-center px-4">
+  <aside id="sidebar" class="print:hidden fixed md:relative inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-base-content/10 bg-base-200 shadow-xl md:bg-base-200/80 md:shadow-none md:backdrop-blur-2xl md:backdrop-saturate-150 -translate-x-full md:translate-x-0 transition-transform duration-200">
+    <button type="button" class="sb-toggle" data-accion="colapsar-menu" aria-label="Contraer el menú lateral" aria-pressed="false" title="Contraer el menú lateral">
+      {% include "components/icon.html" with name="chevron-left" cls="size-5" %}
+    </button>
+    <div class="sb-logo flex h-16 items-center px-4">
       {% if empresa %}<a href="{% url 'home' %}" class="flex items-center rounded-lg" title="Ir al inicio" aria-label="{{ marca }}: ir al inicio">{% endif %}
       {% if logo_claro_url %}
         <img src="{{ logo_claro_url }}" alt="{% if empresa %}{% else %}{{ marca }}{% endif %}" class="max-h-10 w-auto dark:hidden">
@@ -19,11 +22,12 @@ y rellenan `page_title` y `content_main`. El menú viene de panel.menu (context 
         <span class="text-lg font-semibold tracking-tight">{{ marca }}</span>
       {% endif %}
       {% if empresa %}</a>{% endif %}
+      {% if empresa %}<a href="{% url 'home' %}" class="sb-mini size-10 place-items-center rounded-xl text-base-content/70 hover:bg-base-content/5" title="Ir al inicio" aria-label="{{ marca }}: ir al inicio">{% include "components/icon.html" with name="home" cls="size-6" %}</a>{% endif %}
     </div>
 
     {% if apps_menu|length > 1 %}
     {# Módulos siempre a la vista: un clic para pasar de uno a otro (el selector de la cabecera sigue existiendo). #}
-    <nav class="mx-3 mb-2 flex flex-wrap items-center gap-1.5" aria-label="Módulos">
+    <nav class="sb-modulos mx-3 mb-2 flex flex-wrap items-center gap-1.5" aria-label="Módulos">
       {% for a in apps_menu %}
         {% if a.accion %}
         <button type="button" data-accion="{{ a.accion }}" aria-haspopup="dialog" title="{{ a.nombre }}" aria-label="{{ a.nombre }} (se abre en una ventana)"
@@ -39,28 +43,28 @@ y rellenan `page_title` y `content_main`. El menú viene de panel.menu (context 
     {% endif %}
 
     {% if app_activa %}
-    <div class="mx-3 mb-3 flex items-center gap-3 superficie px-3 py-2">
+    <div class="sb-app mx-3 mb-3 flex items-center gap-3 superficie px-3 py-2" title="{{ app_activa.nombre }}">
       <span class="grid size-8 place-items-center rounded-lg {{ app_activa.clases }}">{% include "components/icon.html" with name=app_activa.icono %}</span>
-      <span class="font-medium">{{ app_activa.nombre }}</span>
+      <span class="sb-texto font-medium">{{ app_activa.nombre }}</span>
     </div>
     {% endif %}
 
-    <nav class="flex flex-1 flex-col overflow-y-auto px-3 pb-4 space-y-1" aria-label="{{ app_activa.nombre|default:'Principal' }}">
+    <nav class="sb-menu flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-4 space-y-1" aria-label="{{ app_activa.nombre|default:'Principal' }}">
       {% for item in menu_lateral %}
-        {% ifchanged item.grupo item.seccion %}{% if item.grupo == "pie" %}<div role="separator" class="!mt-auto mb-1 border-t border-base-content/10 pt-1"></div>{% elif item.grupo == "superusuario" %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">Administración</div>{% elif item.seccion %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">{{ item.seccion }}</div>{% elif not forloop.first %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10"></div>{% endif %}{% endifchanged %}
-        <a href="{{ item.url }}" {% if item.activo %}aria-current="page"{% endif %}
+        {% ifchanged item.grupo item.seccion %}{% if item.grupo == "pie" %}<div role="separator" class="!mt-auto mb-1 border-t border-base-content/10 pt-1"></div>{% elif item.grupo == "superusuario" %}<div role="separator" class="sb-seccion !mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">Administración</div>{% elif item.seccion %}<div role="separator" class="sb-seccion !mt-3 mb-1 border-t border-base-content/10 px-3 pt-3 text-xs font-medium uppercase tracking-wider text-base-content/50">{{ item.seccion }}</div>{% elif not forloop.first %}<div role="separator" class="!mt-3 mb-1 border-t border-base-content/10"></div>{% endif %}{% endifchanged %}
+        <a href="{{ item.url }}" title="{{ item.nombre }}" {% if item.activo %}aria-current="page"{% endif %}
            class="flex min-h-9 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors {% if item.activo %}nav-activo font-medium{% else %}text-base-content/70 hover:bg-base-content/5 hover:text-base-content{% endif %}">
           {% include "components/icon.html" with name=item.icono %}
-          <span>{{ item.nombre }}</span>
-          {% if item.marcas %}<span class="ml-auto flex shrink-0 gap-1">{% for q in item.marcas %}<span class="punto-acceso punto-{{ q.clave }}" title="Accede: {{ q.nombre }}"></span><span class="sr-only">Accede: {{ q.nombre }}.</span>{% endfor %}</span>{% endif %}
+          <span class="sb-texto">{{ item.nombre }}</span>
+          {% if item.marcas %}<span class="sb-texto ml-auto flex shrink-0 gap-1">{% for q in item.marcas %}<span class="punto-acceso punto-{{ q.clave }}" title="Accede: {{ q.nombre }}"></span><span class="sr-only">Accede: {{ q.nombre }}.</span>{% endfor %}</span>{% endif %}
         </a>
       {% empty %}
         <p class="px-3 py-2 text-sm text-base-content/70">Sin opciones todavía.</p>
       {% endfor %}
     </nav>
-    {% if ver_accesos %}{% include "components/leyenda_roles.html" %}{% endif %}
+    {% if ver_accesos %}<div class="sb-texto">{% include "components/leyenda_roles.html" %}</div>{% endif %}
     {% if logo_proveedor_url %}
-    <div class="flex items-center gap-2 border-t border-base-content/10 px-4 py-3 text-xs text-base-content/50">
+    <div class="sb-texto flex items-center gap-2 border-t border-base-content/10 px-4 py-3 text-xs text-base-content/50">
       <span>Powered by</span><img src="{{ logo_proveedor_url }}" alt="{{ nombre_proveedor|default:'Proveedor' }}" class="max-h-6 w-auto rounded bg-white px-1">
     </div>
     {% endif %}

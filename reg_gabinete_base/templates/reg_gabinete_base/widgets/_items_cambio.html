@@ -1,0 +1,6 @@
+{% load gabinete %}{# Tabla de solo lectura de los ítems afectados de un cambio. Contexto: o (OrdenCambio). #}
+{% if o.items %}<details class="mt-1 text-sm"><summary class="cursor-pointer text-xs font-medium text-base-content/70">Ítems afectados ({{ o.items|length }}) · total {{ o.items_total|dinero }}</summary>
+  <div class="mt-2 overflow-x-auto"><table class="table table-xs">
+    <thead><tr><th>Acción</th><th>Descripción</th><th>Un.</th><th class="text-right">Cantidad</th><th class="text-right">P.U.</th><th class="text-right">Monto</th></tr></thead>
+    <tbody>{% for f in o.items_filas %}<tr><td class="whitespace-nowrap">{{ f.accion_texto }}</td><td>{{ f.descripcion }}</td><td>{{ f.unidad }}</td><td class="text-right tabular-nums">{{ f.cantidad|dinero }}</td><td class="text-right tabular-nums">{{ f.precio_unitario|dinero }}</td><td class="whitespace-nowrap text-right tabular-nums">{{ f.monto|dinero }}</td></tr>{% endfor %}</tbody>
+  </table></div></details>{% endif %}

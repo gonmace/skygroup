@@ -39,7 +39,7 @@
     </div>
     {% for s in servicios %}
       <p class="text-sm {% if not s.activo %}text-base-content/50{% endif %}"><strong>{{ s.nombre }}</strong>{% if s.contratista %} · {{ s.contratista.nombre }}{% endif %}{% if not s.activo %} · inactivo{% endif %}</p>
-    {% empty %}<p class="text-sm text-base-content/60">Sin servicios: al habilitarlo en Reportes se crea «Servicio 1».</p>{% endfor %}
+    {% empty %}<p class="text-sm text-base-content/60">Sin servicios: se definen al habilitarlo en Reportes.</p>{% endfor %}
   </div></section>
   {% endif %}
 </div>

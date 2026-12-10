@@ -33,14 +33,14 @@ def contexto_inicio(user, empresa):
         # Pendiente: ya pasó un día de corte desde el inicio y no hay informe que lo cubra.
         pendiente = (corte_semana >= pg.fecha_inicio
                      and (cortes.get(pg.servicio_id) is None or cortes[pg.servicio_id] < corte_semana))
-        estado = calculo.estado_sugerido(med['ind']) if med else None
+        estado = med['estado_sugerido'] if med else None
         con_atraso += bool(estado and estado[0] != 'ok')
         pendientes += pendiente
         filas.append({'proyecto': pg.proyecto, 'servicio': pg.servicio if pg.proyecto_id in varios else None,
                       'informe': ultimo, 'med': med, 'estado': estado, 'pendiente': pendiente,
                       'url': reverse('reg_gabinete_base:detalle', args=[ultimo.pk]) if ultimo else ''})
-    acciones = [{'url': reverse('reg_gabinete_base:lista'), 'texto': 'Ver informes', 'icono': 'chart', 'primaria': True}]
+    acciones = [{'url': reverse('reg_gabinete_base:lista'), 'texto': 'Ver reportes', 'icono': 'chart', 'primaria': True}]
     if tiene_capacidad(user, 'reg.cargar_datos', empresa):
-        acciones.append({'url': reverse('reg_gabinete_base:nuevo'), 'texto': 'Nuevo informe', 'icono': 'plus'})
+        acciones.append({'url': reverse('reg_gabinete_base:nuevo'), 'texto': 'Nuevo reporte', 'icono': 'plus'})
     return {'filas_gb': filas, 'habilitados_gb': len(habilitados), 'con_atraso_gb': con_atraso,
             'pendientes_gb': pendientes, 'acciones': acciones}

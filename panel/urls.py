@@ -46,6 +46,7 @@ urlpatterns = [
     path('config/sedes/<int:pk>/alternar/', views.sede_alternar, name='sede_alternar'),
     path('config/contratistas/', views.contratistas, name='contratistas'),
     path('config/contratistas/nuevo/', views.contratista_editar, name='contratista_nuevo'),
+    path('config/contratistas/rapido/', views.contratista_rapido, name='contratista_rapido'),
     path('config/contratistas/<int:pk>/', views.contratista_editar, name='contratista_editar'),
     path('config/contratistas/<int:pk>/eliminar/', views.contratista_eliminar, name='contratista_eliminar'),
     path('config/contratistas/<int:pk>/alternar/', views.contratista_alternar, name='contratista_alternar'),

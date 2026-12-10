@@ -1,7 +1,5 @@
 {% load gabinete %}
 {% if b.med %}
-<div class="overflow-x-auto">{{ b.curva_svg|safe }}</div>
-<p class="flex flex-wrap gap-4 text-xs text-base-content/70"><span class="gb-leyenda gb-leyenda-programado">Programado</span><span class="gb-leyenda gb-leyenda-real">Real</span><span>PV {{ b.med.moneda }} {{ b.ind.pv|dinero }} · EV {{ b.med.moneda }} {{ b.ind.ev|dinero }} · SV {{ b.med.moneda }} {{ b.ind.sv|dinero }} · SPI {{ b.ind.spi|floatformat:2|default:"—" }}</span></p>
 <details class="superficie p-3">
   <summary class="cursor-pointer text-sm font-semibold">Respaldo de campo: {{ b.visitas|length }} visita{{ b.visitas|length|pluralize }} en el período</summary>
   {% if b.visitas %}<div class="mt-3 grid gap-3 md:grid-cols-2">
@@ -14,31 +12,51 @@
     {% endfor %}
   </div>{% else %}<p class="mt-2 text-sm text-base-content/60">No hay visitas de Supervisión Campo entre esas fechas.</p>{% endif %}
 </details>
+
+<div data-gb-avance-caja class="space-y-3">
 <div class="flex flex-wrap items-center gap-3">
-  {% if b.grupos %}<label class="flex items-center gap-2 text-sm">Capítulo
-    <select class="select select-sm w-auto max-w-64" data-gb-filtrar><option value="">Todos</option>{% for g in b.grupos %}<option value="{{ g }}">{{ g }}</option>{% endfor %}</select></label>{% endif %}
-  {% if puede_escribir %}<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox checkbox-sm" name="{{ b.prefijo }}__sin_avance" value="1"{% if b.sin_avance %} checked{% endif %}> Esta semana no hubo avance medible</label>{% endif %}
+  <h3 class="font-semibold">{{ b.etiqueta }}</h3>
+  {% if puede_escribir %}<label class="ml-auto flex items-center gap-2 text-sm" data-gb-sin-avance-caja><input type="checkbox" class="checkbox checkbox-sm" name="{{ b.prefijo }}__sin_avance" value="1"{% if b.sin_avance %} checked{% endif %} data-gb-sin-avance> No hubo avance este período</label>{% endif %}
 </div>
-<div class="table-card"><table class="table table-sm">
-  <thead><tr><th>Ítem</th><th>Und.</th><th class="text-right">Contratado</th><th class="text-right">Acum. anterior</th><th class="text-right">Esta semana</th><th class="text-right">Acumulado</th><th class="text-right">Saldo</th><th class="text-right">% real</th><th class="text-right">% prog.</th></tr></thead>
+<div class="flex flex-wrap items-center gap-3">
+  <label class="input input-sm w-full sm:w-64">{% include "components/icon.html" with name="search" cls="size-4 opacity-60" %}<input type="search" placeholder="Buscar ítem" data-gb-buscar aria-label="Buscar ítem por código o descripción"></label>
+  {% if b.grupos %}<label class="flex items-center gap-2 text-sm">Grupo
+    <select class="select select-sm w-auto max-w-64" data-gb-filtrar><option value="">Todos</option>{% for g in b.grupos %}<option value="{{ g }}">{{ g }}</option>{% endfor %}</select></label>{% endif %}
+  {% if puede_escribir %}
+  <span class="dato-resumen" data-gb-contador>Ítems con avance este período <strong class="tabular-nums" data-gb-contador-n>0</strong></span>
+  {% endif %}
+</div>
+<div class="table-card"><table class="table table-sm gb-avance">
+  <thead><tr><th class="w-full">Ítem</th><th class="text-right">Contratado</th><th class="text-right">Anterior</th><th class="gb-avance-col text-center">Este período</th><th class="text-right">Acumulado</th><th class="text-right">Saldo</th><th class="min-w-28" title="Real / programado">Avance <span class="font-normal">real / prog.</span></th></tr></thead>
   <tbody>
   {% for f in b.filas %}
-    <tr class="fila-estado fila-estado-sobria{% if f.estado.0 %} fila-estado-{{ f.estado.0 }}{% endif %}" data-gb-grupo="{{ f.agrupador }}" data-gb-avance data-anterior="{{ f.anterior|plano }}" data-contratado="{{ f.cantidad|plano }}">
-      <td class="min-w-64">{% if f.codigo %}<span class="font-medium">{{ f.codigo }}</span> · {% endif %}{{ f.descripcion }}
+    {% if b.grupos %}{% ifchanged f.agrupador %}<tr class="gb-grupo" data-gb-cabeza-grupo="{{ f.agrupador }}"><th colspan="7">{{ f.agrupador|default:"Sin grupo" }}</th></tr>{% endifchanged %}{% endif %}
+    <tr class="fila-estado fila-estado-sobria{% if f.estado.0 %} fila-estado-{{ f.estado.0 }}{% endif %}" data-gb-grupo="{{ f.agrupador }}" data-gb-avance data-gb-texto="{{ f.codigo }} {{ f.descripcion|lower }}" data-anterior="{{ f.anterior|plano }}" data-contratado="{{ f.cantidad|plano }}">
+      <td class="w-full min-w-40">{% if f.codigo %}<span class="font-medium">{{ f.codigo }}</span> · {% endif %}{{ f.descripcion }}
         {% if f.estado.1 %}<span class="badge badge-xs badge-soft gap-1 {% if f.estado.0 == 'ok' %}badge-success{% elif f.estado.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% include "components/icon.html" with name=f.estado.2 cls="size-3" %} {{ f.estado.1 }}</span>{% endif %}
-        {% if puede_escribir %}<input type="text" class="input input-sm mt-1 w-full{% if not f.justificacion and not f.excede %} hidden{% endif %}" name="{{ b.prefijo }}__j_{{ f.id }}" value="{{ f.justificacion }}" maxlength="500" placeholder="Justificación (excede lo contratado o corrige en negativo)" data-gb-justificacion aria-label="Justificación de {{ f.descripcion }}">
+        {% if puede_escribir %}<input type="text" class="input input-sm mt-1 w-full{% if not f.justificacion and not f.excede %} hidden{% endif %}" name="{{ b.prefijo }}__j_{{ f.id }}" value="{{ f.justificacion }}" maxlength="500" placeholder="¿Por qué supera lo contratado o se corrige en negativo?" data-gb-justificacion aria-label="Justificación de {{ f.descripcion }}">
         {% elif f.justificacion %}<span class="block text-xs text-base-content/70">Justificación: {{ f.justificacion }}</span>{% endif %}</td>
-      <td>{{ f.unidad }}</td>
-      <td class="text-right tabular-nums">{{ f.cantidad|cifra }}</td>
-      <td class="text-right tabular-nums">{{ f.anterior|cifra }}</td>
-      <td class="text-right">{% if puede_escribir %}<input type="text" inputmode="decimal" class="input input-sm w-28 text-right tabular-nums" name="{{ b.prefijo }}__q_{{ f.id }}" value="{{ f.entrada }}" data-gb-semana aria-label="Cantidad ejecutada esta semana de {{ f.descripcion }}">{% else %}<span class="tabular-nums">{{ f.semana|cifra }}</span>{% endif %}</td>
+      <td class="whitespace-nowrap text-right tabular-nums">{{ f.cantidad|cifra }} <span class="text-xs text-base-content/50">{{ f.unidad }}</span></td>
+      <td class="text-right tabular-nums text-base-content/70">{{ f.anterior|cifra }}</td>
+      <td class="gb-avance-col text-center">{% if puede_escribir %}<div class="gb-captura">
+          <label class="input input-sm w-36 gap-1 pl-2 pr-1"><input type="text" inputmode="decimal" class="text-right tabular-nums" name="{{ b.prefijo }}__q_{{ f.id }}" value="{{ f.entrada }}" placeholder="0" autocomplete="off" data-gb-semana aria-label="Cantidad ejecutada este período de {{ f.descripcion }}">{% if f.unidad %}<span class="text-xs text-base-content/50">{{ f.unidad }}</span>{% endif %}<button type="button" class="btn-icono icono-ok" data-gb-completar title="Completar el saldo (termina el ítem)" aria-label="Completar el saldo de {{ f.descripcion }}"{% if f.saldo <= 0 and not f.semana %} hidden{% endif %}>{% include "components/icon.html" with name="check-circle" cls="size-4" %}</button></label>
+        </div>{% else %}<span class="tabular-nums">{{ f.semana|cifra }}</span>{% endif %}</td>
       <td class="text-right font-medium tabular-nums" data-gb-acumulado>{{ f.acumulado|cifra }}</td>
       <td class="text-right tabular-nums" data-gb-saldo>{{ f.saldo|cifra }}</td>
-      <td class="text-right tabular-nums" data-gb-pct>{{ f.pct_real|floatformat:1 }}</td>
-      <td class="text-right tabular-nums text-base-content/60">{{ f.pct_programado|floatformat:1 }}</td>
+      <td class="min-w-28"><div class="gb-barra" data-real="{{ f.pct_real|plano }}" data-prog="{{ f.pct_programado|plano }}" title="Real {{ f.pct_real|floatformat:1 }} %{% if f.pct_programado is not None %} · programado {{ f.pct_programado|floatformat:1 }} %{% endif %}">
+          <span class="gb-barra-real"></span>{% if f.pct_programado is not None %}<span class="gb-barra-prog"></span>{% endif %}</div>
+        <p class="mt-0.5 text-xs tabular-nums"><strong data-gb-pct>{{ f.pct_real|floatformat:1 }}</strong> % <span class="text-base-content/50">/ {% if f.pct_programado is None %}<span title="Sin fechas en el cronograma">—</span>{% else %}{{ f.pct_programado|floatformat:1 }} %{% endif %}</span></p></td>
     </tr>
   {% endfor %}
+  <tr data-gb-sin-resultados hidden><td colspan="7" class="py-6 text-center text-sm text-base-content/60">Ningún ítem coincide con la búsqueda.</td></tr>
   </tbody>
 </table></div>
-{% if puede_escribir %}<p class="text-xs text-base-content/60">Los totales, la curva y los indicadores se actualizan al guardar el capítulo. El valor ganado de un ítem no pasa de lo contratado.</p>{% endif %}
+{% if puede_escribir %}<p class="text-xs text-base-content/60">La curva y los indicadores de arriba se actualizan al guardar. El valor ganado de un ítem no pasa de lo contratado.</p>{% endif %}
+</div>
+
+<details class="superficie p-3">
+  <summary class="cursor-pointer text-sm font-semibold">Curva S y valor ganado</summary>
+  <div class="mt-3 overflow-x-auto">{{ b.curva_svg|safe }}</div>
+  <p class="mt-2 flex flex-wrap gap-4 text-xs text-base-content/70"><span class="gb-leyenda gb-leyenda-programado">Programado</span><span class="gb-leyenda gb-leyenda-real">Real</span><span>PV {{ b.med.moneda }} {{ b.ind.pv|dinero }} · EV {{ b.med.moneda }} {{ b.ind.ev|dinero }} · SV {{ b.med.moneda }} {{ b.ind.sv|dinero }} · SPI {{ b.ind.spi|floatformat:2|default:"—" }}</span></p>
+</details>
 {% endif %}

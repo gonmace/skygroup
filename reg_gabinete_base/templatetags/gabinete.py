@@ -24,7 +24,20 @@ def dinero(valor):
     if valor in (None, ''):
         return '—'
     texto = f'{Decimal(str(valor)):,.2f}'
-    return texto.replace(',', '·').replace('.', ',').replace('·', '.')
+    return texto.replace(',', '·').replace('.', ',').replace('·', '.').replace('-', '−')   # signo menos tipográfico
+
+
+@register.filter
+def monto_campo(valor):
+    """Valor de un campo de monto con separador de miles («1.234.567,89»); lo no numérico vuelve tal cual (para repintar
+    lo que la persona escribió)."""
+    from .. import calculo
+    if valor in (None, ''):
+        return ''
+    n = Decimal(str(valor)) if isinstance(valor, (Decimal, int, float)) else calculo.leer_monto(valor)
+    if n is None:
+        return valor
+    return f'{n:,.2f}'.replace(',', '·').replace('.', ',').replace('·', '.')
 
 
 @register.filter

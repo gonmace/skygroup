@@ -4,18 +4,54 @@
 {% block wrap_max %}max-w-7xl{% endblock %}
 {% block content_main %}
 {% include "reg_gabinete_base/base/_cabecera.html" %}
-<p class="mb-3 text-sm text-base-content/70">Inicio y fin programados de cada ítem. Plazo del contrato: <strong>{{ pg.fecha_inicio|date:"d/m/Y" }} – {{ pg.fecha_fin|date:"d/m/Y" }}</strong> (si un ítem queda fuera, se avisa al guardar). Con estas fechas se calcula la curva S programada (reparto lineal por ítem).</p>
+<div class="mb-4 grid gap-3 sm:grid-cols-3">
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Plazo del contrato</p><p class="text-xl font-semibold tabular-nums">{{ pg.fecha_inicio|date:"d/m/Y" }} – {{ pg.fecha_fin|date:"d/m/Y" }}</p><p class="mt-1 text-xs text-base-content/60">{{ pg.plazo_dias }} días calendario</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Fin del cronograma</p><p class="text-xl font-semibold tabular-nums">{{ fin_cronograma|date:"d/m/Y"|default:"—" }}</p>
+    <p class="mt-1">{% if not fin_cronograma %}<span class="text-xs text-base-content/60">Sin fechas todavía</span>{% elif fuera_de_plazo %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Pasa del plazo</span>{% else %}<span class="badge badge-success badge-soft gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Dentro del plazo</span>{% endif %}</p></div>
+  <div class="dato-tile {% if items and n_con_fechas == items|length %}dato-tile-fuerte{% endif %}"><p class="text-xs text-base-content/60">Ítems con inicio y fin</p><p class="text-xl font-semibold tabular-nums">{{ n_con_fechas }} de {{ items|length }}</p>
+    <p class="mt-1">{% if not items %}{% elif n_con_fechas == items|length %}<span class="badge badge-success badge-soft gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Completo</span>{% elif n_con_fechas %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="alert-triangle" cls="size-3" %} Faltan {{ n_sin_fechas }}</span>{% else %}<span class="badge badge-error badge-soft gap-1">{% include "components/icon.html" with name="x-circle" cls="size-3" %} Sin fechas</span>{% endif %}</p></div>
+</div>
 {% if not items %}<div class="reg-vacio">Primero carga los ítems.</div>{% else %}
 {% if editable %}
-<section class="superficie mb-4 p-4">
-  <form method="post" action="{% url 'reg_gabinete_base:importar_project' pg.pk %}" enctype="multipart/form-data" class="flex flex-wrap items-center gap-3"{% if con_fechas %} data-confirmar="Los ítems que coincidan con una tarea de Project tomarán sus fechas y se reemplazarán las que tienen ahora. Los demás no cambian."{% endif %}>{% csrf_token %}
-    <label class="text-sm font-medium" for="gb-project">Importar de MS Project</label>
-    <input id="gb-project" type="file" name="archivo" accept=".xml,application/xml,text/xml" required class="file-input file-input-sm">
-    <button class="btn btn-sm btn-success gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Importar fechas</button>
-  </form>
-  <p class="mt-2 text-xs text-base-content/60">En Project: <strong>Archivo → Guardar como → XML (*.xml)</strong>. Solo se toman inicio y fin: cada ítem busca la tarea con su código (en la EDT o al comienzo del nombre, p. ej. «11. Losa…») o con su misma descripción. Si el ítem es una tarea con subtareas o tramos, toma desde el primero hasta el último. Cantidades y precios no cambian.</p>
+<section class="superficie mb-4 p-4 sm:p-5" aria-labelledby="gb-crono-titulo">
+  <div class="mb-4 flex items-start gap-3">
+    <span class="ficha">{% include "components/icon.html" with name="upload" cls="size-5" %}</span>
+    <div class="min-w-0">
+      <h2 id="gb-crono-titulo" class="font-semibold">Importar el cronograma</h2>
+      <p class="text-sm text-base-content/70">Pone inicio y fin a los ítems que ya existen. No crea ítems ni cambia cantidades o precios.</p>
+    </div>
+  </div>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <form method="post" action="{% url 'reg_gabinete_base:importar_cronograma_excel' pg.pk %}" enctype="multipart/form-data" class="grid content-start gap-3 rounded-2xl border border-base-content/10 p-4"{% if con_fechas %} data-confirmar="Los ítems que coincidan tomarán las fechas del archivo y se reemplazarán las que tienen ahora. Los demás no cambian."{% endif %}>{% csrf_token %}
+      <h3 class="flex items-center gap-2 text-sm font-semibold">{% include "components/icon.html" with name="excel" cls="size-5" %} Desde Excel</h3>
+      <ol class="grid gap-2 text-sm">
+        <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">1</span><span><strong>Descarga la planilla con los ítems</strong>: ya trae tus {{ items|length }} ítems con su código.</span></li>
+        <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">2</span><span>Llena las columnas <strong>Inicio</strong> y <strong>Fin</strong> de cada ítem.</span></li>
+        <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">3</span><span>Súbela aquí. También sirve otra planilla con <strong>Código</strong> o <strong>Descripción</strong>, Inicio y Fin.</span></li>
+      </ol>
+      <label class="sr-only" for="gb-crono-excel">Archivo Excel del cronograma</label>
+      <input id="gb-crono-excel" type="file" name="archivo" accept=".xlsx" required class="file-input w-full">
+      <div class="flex flex-wrap items-center gap-2">
+        <button class="btn btn-success gap-1">{% include "components/icon.html" with name="upload" cls="size-4" %} Importar fechas</button>
+        <a href="{% url 'reg_gabinete_base:plantilla_cronograma' pg.pk %}" class="btn btn-sm btn-ghost gap-1">{% include "components/icon.html" with name="excel" cls="size-4" %} Descargar planilla con los ítems</a>
+      </div>
+    </form>
+    <form method="post" action="{% url 'reg_gabinete_base:importar_project' pg.pk %}" enctype="multipart/form-data" class="grid content-start gap-3 rounded-2xl border border-base-content/10 p-4"{% if con_fechas %} data-confirmar="Los ítems que coincidan tomarán las fechas del archivo y se reemplazarán las que tienen ahora. Los demás no cambian."{% endif %}>{% csrf_token %}
+      <h3 class="flex items-center gap-2 text-sm font-semibold">{% include "components/icon.html" with name="project" cls="size-5" %} Desde MS Project</h3>
+      <ol class="grid gap-2 text-sm">
+        <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">1</span><span>En Project: <strong>Archivo → Guardar como → XML (*.xml)</strong>. El archivo .mpp no se puede leer.</span></li>
+        <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">2</span><span>Cada ítem busca la tarea con su <strong>código</strong> (en la EDT o al comienzo del nombre, p. ej. «3.2 Zapatas…») o con su misma descripción.</span></li>
+        <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">3</span><span>Si la tarea tiene subtareas o tramos, el ítem va desde el primero hasta el último.</span></li>
+      </ol>
+      <label class="sr-only" for="gb-project">Archivo XML de Project</label>
+      <input id="gb-project" type="file" name="archivo" accept=".xml,application/xml,text/xml" required class="file-input w-full">
+      <div><button class="btn btn-success gap-1">{% include "components/icon.html" with name="upload" cls="size-4" %} Importar fechas</button></div>
+    </form>
+  </div>
 </section>
 {% endif %}
+<p class="mb-2 text-sm text-base-content/70">{% if editable %}O cárgalas aquí: la fila de cada grupo aplica las mismas fechas a todos sus ítems. Un ítem fuera del plazo se avisa al guardar. {% endif %}Con estas fechas se calcula la curva S programada (reparto lineal por ítem).</p>
+{% if actualizacion %}<p class="mb-2 flex flex-wrap items-center gap-2 text-xs text-base-content/70">Respecto a la versión vigente: <span class="badge badge-info badge-soft badge-sm gap-1">{% include "components/icon.html" with name="plus" cls="size-3" %} Nuevo</span> ítem agregado <span class="badge badge-warning badge-soft badge-sm gap-1">{% include "components/icon.html" with name="pencil" cls="size-3" %} Modificado</span> fechas distintas</p>{% endif %}
 <form method="post" data-gb-aviso-cambios>{% csrf_token %}
 <fieldset {% if not editable %}disabled{% endif %}>
 <div class="table-card"><table class="table table-sm">
@@ -23,12 +59,12 @@
   <tbody>
   {% for i in items %}
     {% ifchanged i.agrupador %}
-    <tr data-gb-cabeza="{{ i.agrupador }}"><th colspan="3" class="text-left">{{ i.agrupador|default:"Sin capítulo" }}</th>
-      <th>{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-inicio aria-label="Inicio para todo el capítulo {{ i.agrupador }}">{% endif %}</th>
-      <th><div class="flex items-center gap-1">{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-fin aria-label="Fin para todo el capítulo {{ i.agrupador }}"><button type="button" class="btn-icono icono-ok" data-gb-grupo-aplicar title="Aplicar estas fechas a todo el capítulo" aria-label="Aplicar a todo el capítulo">{% include "components/icon.html" with name="check" cls="size-4" %}</button>{% endif %}</div></th></tr>
+    <tr data-gb-cabeza="{{ i.agrupador }}"><th colspan="3" class="text-left">{{ i.agrupador|default:"Sin grupo" }}</th>
+      <th>{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-inicio aria-label="Inicio para todo el grupo {{ i.agrupador }}">{% endif %}</th>
+      <th><div class="flex items-center gap-1">{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-fin aria-label="Fin para todo el grupo {{ i.agrupador }}"><button type="button" class="btn-icono icono-ok" data-gb-grupo-aplicar title="Aplicar estas fechas a todo el grupo" aria-label="Aplicar a todo el grupo">{% include "components/icon.html" with name="check" cls="size-4" %}</button>{% endif %}</div></th></tr>
     {% endifchanged %}
-    <tr data-gb-grupo="{{ i.agrupador }}">
-      <td class="whitespace-nowrap">{{ i.codigo|default:"—" }}</td><td>{{ i.descripcion }}</td>
+    <tr data-gb-grupo="{{ i.agrupador }}"{% if i.marca == 'nuevo' %} class="fila-estado fila-estado-nuevo"{% elif i.marca == 'modificado' %} class="fila-estado fila-estado-modificado"{% endif %}>
+      <td class="whitespace-nowrap">{{ i.codigo|default:"—" }}</td><td>{{ i.descripcion }}{% if i.marca == 'nuevo' %} <span class="badge badge-info badge-soft badge-sm gap-1" title="Ítem nuevo: todavía no está en la línea base vigente">{% include "components/icon.html" with name="plus" cls="size-3" %} Nuevo</span>{% elif i.marca == 'modificado' %} <span class="badge badge-warning badge-soft badge-sm gap-1" title="Fechas distintas de la versión vigente: {{ i.marca_detalle }}">{% include "components/icon.html" with name="pencil" cls="size-3" %} Modificado</span>{% endif %}</td>
       <td class="whitespace-nowrap text-right tabular-nums">{{ i.monto|dinero }}</td>
       <td><input type="date" class="input input-sm" name="inicio_{{ i.pk }}" value="{{ i.inicio|date:'Y-m-d' }}" data-gb-inicio aria-label="Inicio de {{ i.descripcion }}"></td>
       <td><input type="date" class="input input-sm" name="fin_{{ i.pk }}" value="{{ i.fin|date:'Y-m-d' }}" data-gb-fin aria-label="Fin de {{ i.descripcion }}"></td>
@@ -37,8 +73,8 @@
   </tbody>
 </table></div>
 </fieldset>
-{% if editable %}<div class="mt-3 flex justify-end"><button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar cronograma</button></div>{% endif %}
+{% if editable %}<div class="mt-3 flex flex-wrap justify-end gap-2"><button type="submit" class="btn gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button><button type="submit" name="continuar" value="1" class="btn btn-primary gap-1" title="Guarda los cambios y pasa al siguiente paso">Continuar {% include "components/icon.html" with name="arrow-right" cls="size-4" %}</button></div>{% endif %}
 </form>
 {% endif %}
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/reg-gabinete.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-gabinete.js' %}?v=3" defer></script>{% endblock %}

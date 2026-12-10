@@ -1,15 +1,34 @@
+{# Anexos: fotos de las visitas de campo (se eligen) e imágenes propias (se suben y van todas al anexo). #}
+<section class="space-y-2">
+  <h4 class="text-sm font-semibold">Fotos de las visitas de campo</h4>
 {% if b.visitas %}
-{% if puede_escribir %}<p class="text-xs text-base-content/60">Marca las fotos que van al anexo del informe (hasta {{ b.maximo }}).</p>{% endif %}
+{% if puede_escribir %}<p class="text-xs text-base-content/60">Marca el círculo de las fotos que van al anexo (hasta {{ b.maximo }}); toca la foto para verla ampliada.</p>{% endif %}
 {% for v in b.visitas %}
 <fieldset {% if not puede_escribir %}disabled{% endif %}>
-  <legend class="mb-1 text-sm font-semibold">Visita {{ v.visita.numero }} · {{ v.visita.fecha|date:"d/m/Y" }}</legend>
+  <legend class="mb-1 text-sm font-medium">Visita {{ v.visita.numero }} · {{ v.visita.fecha|date:"d/m/Y" }}</legend>
   <div class="flex flex-wrap gap-2">
     {% for f in v.fotos %}
-    <label class="gb-foto"><input type="checkbox" class="sr-only" name="{{ b.campo }}" value="{{ f.pk }}"{% if f.pk in b.elegidas %} checked{% endif %}>
-      <img src="{% url 'reg_fotos:miniatura' f.pk %}" alt="{{ f.descripcion|default:'Foto de la visita' }}" loading="lazy">
-      <span class="gb-foto-marca">{% include "components/icon.html" with name="check" cls="size-4" %}</span></label>
+    <div class="gb-foto">
+      <a href="{% url 'reg_fotos:imagen' f.pk %}" class="block h-full" title="Ver ampliada"><img src="{% url 'reg_fotos:miniatura' f.pk %}" alt="{{ f.descripcion|default:'Foto de la visita' }}" loading="lazy"></a>
+      <label class="gb-foto-circulo" title="Incluir en el anexo"><input type="checkbox" class="sr-only" name="{{ b.campo }}" value="{{ f.pk }}"{% if f.pk in b.elegidas %} checked{% endif %} aria-label="Incluir en el anexo la foto de la visita {{ v.visita.numero }}"><span class="gb-circulo">{% include "components/icon.html" with name="check" cls="size-3.5" %}</span></label>
+    </div>
     {% endfor %}
   </div>
 </fieldset>
 {% endfor %}
 {% else %}<p class="text-sm text-base-content/60">No hay fotos en las visitas de Supervisión Campo del período.</p>{% endif %}
+</section>
+
+<section class="space-y-2 border-t border-base-content/10 pt-4" data-gb-anexo data-url-quitar="{{ b.url_quitar }}">
+  <h4 class="text-sm font-semibold">Otras imágenes</h4>
+  <p class="text-xs text-base-content/60">Planos, capturas, documentos escaneados… Van todas al anexo y no necesitan fecha ni ubicación.{% if puede_escribir %} Se suben al elegirlas; el pie de cada una se guarda con el capítulo.{% endif %}</p>
+  <ul class="flex flex-wrap gap-3" data-gb-anexo-lista>
+    {% for f in b.propias %}{% include "reg_gabinete_base/widgets/_anexo_imagen.html" %}{% endfor %}
+  </ul>
+  {% if not b.propias and not puede_escribir %}<p class="text-sm text-base-content/60">Sin otras imágenes.</p>{% endif %}
+  {% if puede_escribir %}
+  <label class="btn btn-sm btn-success cursor-pointer gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar imágenes
+    <input type="file" class="sr-only" accept="image/*" multiple data-gb-anexo-subir data-url="{{ b.url_subir }}" aria-label="Agregar imágenes al anexo"></label>
+  <template data-gb-anexo-plantilla>{% include "reg_gabinete_base/widgets/_anexo_imagen.html" with f=None %}</template>
+  {% endif %}
+</section>

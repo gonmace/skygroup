@@ -1,6 +1,6 @@
 {# Acciones de la visita bajo los pasos: la franja es la compartida (reg_base/_acciones.html). #}
 {% if puede_emitir %}{% url 'reg_construccion_base:emitir' r.pk as u_tg %}{% elif puede_reabrir %}{% url 'reg_construccion_base:reabrir' r.pk as u_tg %}{% endif %}
-{% if request.user.is_superuser and not r.concluido %}{% url 'reg_construccion_base:eliminar' r.pk as u_eliminar %}{% endif %}
+{% if puede_borrar %}{% url 'reg_construccion_base:eliminar' r.pk as u_eliminar %}{% endif %}
 {% url 'reg_construccion_base:pdf' r.pk as u_pdf %}
 {# Los textos salen de la plantilla de pasos (`terminos`: reg_actividades/terminos.py). #}
 {% if puede_emitir and aviso_faltan %}

@@ -17,5 +17,6 @@ uvicorn[standard]>=0.49
 uvicorn-worker>=0.4
 pymupdf>=1.24  # miniaturas de PDF (tar_adjuntos)
 weasyprint>=68  # PDF «Reporte de avance» (reg_construccion); necesita pango en el sistema
+python-pptx>=1.0  # «Reporte ejecutivo» (reg_ejecutivo) en PowerPoint
 openpyxl>=3.1  # exportación a Excel (Jornadas)
 requests>=2.32  # imagen estática de Google Maps (widgets de mapa de Registros)

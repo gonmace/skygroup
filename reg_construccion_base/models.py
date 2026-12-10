@@ -121,7 +121,7 @@ class RegConstruccionBase(RegistroBase, RevisionesMixin):
 
     def titulos_etapas_pdf(self):
         """Título de las etapas de fotos que no son un paso (fotos de hallazgos y de verificaciones)."""
-        titulos = {h.etapa_fotos: f'{h.codigo} · Hallazgo' for h in self.hallazgos.filter(is_deleted=False)}
+        titulos = {h.etapa_fotos: f'{h.codigo} · Observación' for h in self.hallazgos.filter(is_deleted=False)}
         titulos.update({s.etapa_fotos: f'{s.hallazgo.codigo} · Verificación'
                         for s in self.seguimientos.select_related('hallazgo')})
         return titulos
@@ -144,9 +144,9 @@ class Hallazgo(models.Model):
         MENOR = 'menor', 'Menor'
 
     class Estado(models.TextChoices):
-        ABIERTO = 'abierto', 'Abierto'
+        ABIERTO = 'abierto', 'Abierta'
         EN_PROCESO = 'en_proceso', 'En proceso'
-        CERRADO = 'cerrado', 'Cerrado'
+        CERRADO = 'cerrado', 'Cerrada'
 
     empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='+')
     proyecto = models.ForeignKey('proyectos.Proyecto', null=True, blank=True, on_delete=models.SET_NULL,
@@ -171,8 +171,8 @@ class Hallazgo(models.Model):
     is_deleted = models.BooleanField(default=False, db_index=True)
 
     class Meta:
-        verbose_name = 'Hallazgo'
-        verbose_name_plural = 'Hallazgos'
+        verbose_name = 'Observación'
+        verbose_name_plural = 'Observaciones'
         ordering = ['numero', 'id']
         constraints = [
             models.UniqueConstraint(fields=['empresa', 'proyecto', 'numero', 'visita'], condition=Q(is_deleted=False),
@@ -184,7 +184,7 @@ class Hallazgo(models.Model):
 
     @property
     def codigo(self):
-        return f'H-{self.numero:03d}'
+        return f'OBS-{self.numero:03d}'
 
     @property
     def vencido(self):
@@ -225,8 +225,8 @@ class SeguimientoHallazgo(models.Model):
     creado = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = 'Seguimiento de hallazgo'
-        verbose_name_plural = 'Seguimientos de hallazgos'
+        verbose_name = 'Seguimiento de observación'
+        verbose_name_plural = 'Seguimientos de observaciones'
         ordering = ['creado', 'id']
         constraints = [models.UniqueConstraint(fields=['hallazgo', 'visita'], name='cb_seguimiento_unico')]
 

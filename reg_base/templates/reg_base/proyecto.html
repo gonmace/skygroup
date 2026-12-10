@@ -1,0 +1,120 @@
+{% extends "shell.html" %}
+{% load interfaz %}
+{% block page_title %}Servicios · {{ p.nombre }}{% endblock %}
+{% block wrap_max %}max-w-6xl{% endblock %}
+{% block content_main %}
+{% url 'reg_base:proyectos' as url_lista %}
+{% encabezado titulo=p.nombre descripcion="Servicios que se supervisan, cada uno con el nombre de su contrato y su contratista. Un servicio con reportes o línea base no se elimina: se desactiva o se apaga su supervisión." volver_url=url_lista volver_texto=termino_proyectos %}
+  {% if puede_quitar %}
+  <form method="post" action="{% url 'reg_base:proyecto_quitar' p.pk %}" data-confirmar="¿Quitar {{ p.nombre }} de Reportes? Sus servicios se conservan en el {{ termino_proyecto|lower }}." data-confirmar-tipo="peligro">{% csrf_token %}
+    <button type="submit" class="btn btn-ghost gap-1">{% include "components/icon.html" with name="x" cls="size-4" %} Quitar de Reportes</button>
+  </form>
+  {% endif %}
+  {% if volver %}<a href="{{ volver }}" class="btn btn-ghost gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Volver al reporte</a>{% endif %}
+{% endencabezado %}
+<section class="table-card overflow-x-auto">
+  <table class="table">
+    <thead><tr>
+      <th>Servicio</th><th>Contratista</th>
+      {% for t, nombre in tipos_activos %}<th class="text-center">{{ nombre|cut:"Supervisión " }}<span class="sr-only"> (supervisión)</span></th>{% endfor %}
+      {% if con_gabinete %}<th>Línea base</th>{% endif %}
+      <th>Equipo</th>
+      <th class="text-center">Activo</th><th><span class="sr-only">Acciones</span></th>
+    </tr></thead>
+    <tbody>
+    {% for x in filas %}
+      <tr class="{% if not x.s.activo %}opacity-60{% endif %}">
+        <td class="font-medium">{{ x.s.nombre }}{% if not x.s.activo %} <span class="badge badge-soft badge-sm">Inactivo</span>{% endif %}</td>
+        <td>{% if x.s.contratista %}{{ x.s.contratista.nombre }}<span class="block text-xs text-base-content/60">{{ x.s.contratista.codigo }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
+        {% for t, nombre, encendido in x.sup %}
+        <td class="text-center">{% include "reg_base/_interruptor_supervision.html" with p=p s=x.s siguiente=aqui %}</td>
+        {% endfor %}
+        {% if con_gabinete %}<td class="whitespace-nowrap">{% if x.base %}<a href="{{ x.base.2 }}" class="badge badge-soft {{ x.base.1 }} badge-sm">{{ x.base.0 }}</a>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>{% endif %}
+        <td class="text-sm">
+          {% for m in x.eq_sup %}<span class="block">{{ m.user.get_full_name|default:m.user.email }}</span>{% endfor %}
+          {% for m in x.eq_esp %}<span class="block text-base-content/70">{{ m.user.get_full_name|default:m.user.email }} <span class="text-xs">(especialista)</span></span>{% endfor %}
+          {% if x.eq_pmo %}<span class="block text-base-content/70">{{ x.eq_pmo.user.get_full_name|default:x.eq_pmo.user.email }} <span class="text-xs">(PMO)</span></span>{% endif %}
+          {% if not x.eq_sup and not x.eq_esp and not x.eq_pmo %}<span class="text-base-content/40">Sin equipo</span>{% endif %}
+        </td>
+        <td class="text-center">
+          <form method="post" action="{% url 'reg_base:servicio_alternar' p.pk x.s.pk %}" class="inline-flex">{% csrf_token %}<input type="hidden" name="next" value="{{ aqui }}">
+            <input type="checkbox" role="switch" class="toggle toggle-success toggle-sm" {% if x.s.activo %}checked{% endif %}
+                   title="{% if x.s.activo %}Desactivar{% else %}Activar{% endif %}" aria-label="{% if x.s.activo %}Desactivar{% else %}Activar{% endif %} el servicio {{ x.s.nombre }}"
+                   data-autoenviar="{% if x.s.activo %}¿Desactivar el servicio «{{ x.s.nombre }}»? No se podrá elegir en reportes nuevos.{% endif %}">
+          </form>
+        </td>
+        <td class="whitespace-nowrap text-right">
+          <button type="button" class="btn-icono icono-editar" data-abrir-modal="editar-servicio-{{ x.s.pk }}" title="Editar nombre, contratista y equipo" aria-label="Editar {{ x.s.nombre }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</button>
+          {% if not x.en_uso %}
+          <form method="post" action="{% url 'reg_base:servicio_eliminar' p.pk x.s.pk %}" class="inline" data-confirmar="¿Eliminar el servicio «{{ x.s.nombre }}»?" data-confirmar-tipo="peligro">{% csrf_token %}<input type="hidden" name="next" value="{{ aqui }}">
+            <button type="submit" class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar {{ x.s.nombre }}">{% include "components/icon.html" with name="trash" cls="size-5" %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+<div class="mt-3 flex justify-end">
+  <button type="button" class="btn btn-primary gap-1" data-abrir-modal="agregar-servicio">{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar servicio</button>
+</div>
+{% for x in filas %}
+<dialog id="editar-servicio-{{ x.s.pk }}" class="modal">
+  <form method="post" action="{% url 'reg_base:servicio_editar' p.pk x.s.pk %}" class="modal-box grid max-w-2xl gap-4">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ aqui }}"><input type="hidden" name="equipo" value="1">
+    <h3 class="text-lg font-semibold">Editar servicio</h3>
+    <div>
+      <label for="s{{ x.s.pk }}-nombre" class="mb-1 block text-sm font-medium">Nombre del servicio<span class="text-error" aria-hidden="true"> *</span></label>
+      <input id="s{{ x.s.pk }}-nombre" type="text" name="s{{ x.s.pk }}-nombre" value="{{ x.s.nombre }}" maxlength="120" required class="input w-full" aria-describedby="s{{ x.s.pk }}-ayuda">
+      <p id="s{{ x.s.pk }}-ayuda" class="mt-1 text-xs text-base-content/70">Como en el contrato</p>
+    </div>
+    <div>
+      <label for="s{{ x.s.pk }}-contratista" class="mb-1 block text-sm font-medium">Contratista</label>
+      <select id="s{{ x.s.pk }}-contratista" name="s{{ x.s.pk }}-contratista" data-contratistas class="select w-full">
+        <option value="">—</option>
+        {% for c in contratistas %}<option value="{{ c.pk }}" {% if c.pk == x.s.contratista_id %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        {% if x.s.contratista and x.s.contratista not in contratistas %}<option value="{{ x.s.contratista_id }}" selected>{{ x.s.contratista }}</option>{% endif %}
+      </select>
+    </div>
+    {% include "reg_base/_equipo_casillas.html" with clave=x.s.pk sup_marcados=x.sup_ids esp_marcados=x.esp_ids pmo_marcado=x.pmo_id %}
+    <div class="modal-action mt-0">
+      <button type="submit" formmethod="dialog" formnovalidate class="btn btn-ghost">Cancelar</button>
+      <button type="submit" class="btn btn-success gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+    </div>
+  </form>
+  <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
+</dialog>
+{% endfor %}
+
+<dialog id="agregar-servicio" class="modal"{% if form.errors %} data-abrir-al-cargar{% endif %}>
+  <form method="post" class="modal-box grid max-w-2xl gap-4">{% csrf_token %}
+    <h3 class="text-lg font-semibold">Agregar servicio</h3>
+    {% if form.non_field_errors %}<div role="alert" class="alert alert-error text-sm">{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}<span>{{ form.non_field_errors.0 }}</span></div>{% endif %}
+    <div>
+      <label for="{{ form.nombre.id_for_label }}" class="mb-1 block text-sm font-medium">{{ form.nombre.label }}<span class="text-error" aria-hidden="true"> *</span></label>
+      {{ form.nombre }}
+      <p id="{{ form.nombre.id_for_label }}_helptext" class="mt-1 text-xs text-base-content/70">{{ form.nombre.help_text }}</p>
+      {% for e in form.nombre.errors %}<p class="mt-1 text-sm text-error">{{ e }}</p>{% endfor %}
+    </div>
+    <div>
+      <label for="{{ form.contratista.id_for_label }}" class="mb-1 block text-sm font-medium">{{ form.contratista.label }}</label>
+      {{ form.contratista }}
+      {% for e in form.contratista.errors %}<p class="mt-1 text-sm text-error">{{ e }}</p>{% endfor %}
+    </div>
+    <fieldset class="flex flex-wrap gap-x-5 gap-y-1">
+      <legend class="mb-1 text-sm font-medium">Supervisión</legend>
+      {% for t, nombre in tipos_activos %}
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="nuevo-{{ t }}" class="checkbox checkbox-sm" checked> {{ nombre }}</label>
+      {% endfor %}
+    </fieldset>
+    {% include "reg_base/_equipo_casillas.html" with clave="nuevo" %}
+    <div class="modal-action mt-0">
+      <button type="submit" formmethod="dialog" formnovalidate class="btn btn-ghost">Cancelar</button>
+      <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar</button>
+    </div>
+  </form>
+  <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
+</dialog>
+{% if puede_contratistas %}{% include "components/contratista_rapido.html" %}{% endif %}
+{% endblock %}

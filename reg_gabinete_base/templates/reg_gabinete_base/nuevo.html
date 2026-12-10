@@ -1,13 +1,13 @@
 {% extends "shell.html" %}
 {% load interfaz static %}
-{% block page_title %}Nuevo informe semanal{% endblock %}
+{% block page_title %}Nuevo reporte{% endblock %}
 {% block content_main %}
-{% encabezado titulo="Nuevo informe semanal" %}{% endencabezado %}
+{% encabezado titulo="Nuevo reporte" %}{% endencabezado %}
 <form method="post" class="card max-w-2xl bg-base-100"><div class="card-body gap-4">
   {% csrf_token %}
   <p class="text-sm text-base-content/70">Solo aparecen los habilitados (con línea base confirmada).</p>
   {% include "components/campos.html" %}
-  <div class="card-actions justify-end"><a href="{% url 'reg_gabinete_base:lista' %}" class="btn btn-ghost">Cancelar</a><button type="submit" class="btn btn-primary">Crear informe</button></div>
+  <div class="card-actions justify-end"><a href="{% url 'reg_gabinete_base:lista' %}" class="btn btn-ghost">Cancelar</a><button type="submit" class="btn btn-primary">Crear reporte</button></div>
 </div></form>
 <script src="{% static 'js/servicio-proyecto.js' %}" defer></script>
 {% endblock %}

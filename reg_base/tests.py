@@ -254,7 +254,7 @@ class ConfigYModuloTests(BaseRegistros):
         self.assertNotIn('Plantillas', root)
         self.assertEqual(root[-1], 'Roles-Reportes')                                # «Roles» va siempre al pie
         self.assertEqual(nombres(self.ito1), ['Resumen', 'TX/TSS', 'Construcción',
-                                              'Supervisión Campo', 'Hallazgos'])   # los tipos de proyecto son pestañas; solo los tipos activos
+                                              'Supervisión Campo', 'Observaciones'])   # los tipos de proyecto son pestañas; solo los tipos activos
 
     def test_registros_aparece_como_aplicacion_disponible(self):
         self.client.force_login(self.ito1)

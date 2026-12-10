@@ -8,15 +8,17 @@ Resultado = SeguimientoHallazgo.Resultado
 
 
 def pendientes_de_seguimiento(visita):
-    """Hallazgos de visitas ANTERIORES del proyecto que esta visita debe revisar: los que siguen abiertos o en
+    """Hallazgos de visitas ANTERIORES del proyecto (y del mismo servicio) que esta visita debe revisar: los que siguen abiertos o en
     proceso, más los que ella misma cerró (para poder corregirlo mientras está abierta). Solo cuentan los
     hallazgos de la revisión vigente de cada visita anterior."""
     if not visita.proyecto_id:
         return Hallazgo.objects.none()
-    return (Hallazgo.objects.filter(empresa_id=visita.empresa_id, proyecto_id=visita.proyecto_id, is_deleted=False,
-                                    visita__is_deleted=False, visita__rev_vigente=True, visita__numero__lt=visita.numero)
-            .filter(Q(estado__in=[Estado.ABIERTO, Estado.EN_PROCESO]) | Q(cerrado_en__serie=visita.serie))
-            .select_related('visita').order_by('numero'))
+    pendientes = (Hallazgo.objects.filter(empresa_id=visita.empresa_id, proyecto_id=visita.proyecto_id, is_deleted=False,
+                                          visita__is_deleted=False, visita__rev_vigente=True, visita__numero__lt=visita.numero)
+                  .filter(Q(estado__in=[Estado.ABIERTO, Estado.EN_PROCESO]) | Q(cerrado_en__serie=visita.serie)))
+    if visita.servicio_id:   # cada servicio verifica lo suyo (con varios contratistas no se verifica lo del otro); lo anterior a los servicios, sí
+        pendientes = pendientes.filter(Q(visita__servicio_id=visita.servicio_id) | Q(visita__servicio__isnull=True))
+    return pendientes.select_related('visita').order_by('numero')
 
 
 PASOS_ARRASTRADOS = ('cb_actividades', 'cb_recursos')
@@ -32,6 +34,7 @@ def importar_de_anterior(visita):
         return None
     anterior = (RegConstruccionBase.objects.filter(empresa_id=visita.empresa_id, proyecto_id=visita.proyecto_id,
                                                    is_deleted=False, rev_vigente=True, numero__lt=visita.numero)
+                .filter(**({'servicio_id': visita.servicio_id} if visita.servicio_id else {}))   # del mismo servicio
                 .order_by('-numero').first())
     if anterior is None:
         return None

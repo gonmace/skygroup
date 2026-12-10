@@ -3,19 +3,19 @@
   <h2 class="text-lg font-semibold">Supervisión Gabinete</h2>
   <div class="grid gap-3 sm:grid-cols-3">
     <div class="dato-tile"><p class="text-xs text-base-content/60">Proyectos habilitados</p><p class="text-2xl font-semibold tabular-nums">{{ habilitados_gb }}</p></div>
-    <div class="dato-tile"><p class="text-xs text-base-content/60">Con atraso (último informe)</p><p class="text-2xl font-semibold tabular-nums">{{ con_atraso_gb }}</p></div>
-    <div class="dato-tile"><p class="text-xs text-base-content/60">Sin informe de esta semana</p><p class="text-2xl font-semibold tabular-nums">{{ pendientes_gb }}</p></div>
+    <div class="dato-tile"><p class="text-xs text-base-content/60">Con atraso (último reporte)</p><p class="text-2xl font-semibold tabular-nums">{{ con_atraso_gb }}</p></div>
+    <div class="dato-tile"><p class="text-xs text-base-content/60">Sin reporte de esta semana</p><p class="text-2xl font-semibold tabular-nums">{{ pendientes_gb }}</p></div>
   </div>
   {% if filas_gb %}<div class="table-card"><table class="table table-sm">
-    <thead><tr><th>{{ termino_proyecto|default:"Proyecto" }}</th><th>Último informe</th><th class="text-right">Programado</th><th class="text-right">Real</th><th class="text-right">SPI</th><th>Estado</th><th><span class="sr-only">Abrir</span></th></tr></thead>
+    <thead><tr><th>{{ termino_proyecto|default:"Proyecto" }}</th><th>Último reporte</th><th class="text-right">Programado</th><th class="text-right">Real</th><th class="text-right">SPI</th><th>Estado</th><th><span class="sr-only">Abrir</span></th></tr></thead>
     <tbody>{% for f in filas_gb %}
       <tr><td>{{ f.proyecto.nombre }}{% if f.servicio %}<span class="block text-xs text-base-content/60">{{ f.servicio.nombre }}</span>{% endif %}</td>
-        <td class="whitespace-nowrap">{% if f.informe %}Semana {{ f.informe.numero }} · {{ f.informe.fecha|date:"d/m/Y" }}{% else %}—{% endif %}{% if f.pendiente %} <span class="badge badge-warning badge-soft badge-xs gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Pendiente</span>{% endif %}</td>
+        <td class="whitespace-nowrap">{% if f.informe %}Reporte {{ f.informe.numero }} · {{ f.informe.fecha|date:"d/m/Y" }}{% else %}—{% endif %}{% if f.pendiente %} <span class="badge badge-warning badge-soft badge-xs gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Pendiente</span>{% endif %}</td>
         <td class="text-right tabular-nums">{% if f.med %}{{ f.med.ind.pct_programado|floatformat:1 }} %{% else %}—{% endif %}</td>
         <td class="text-right tabular-nums">{% if f.med %}{{ f.med.ind.pct_real|floatformat:1 }} %{% else %}—{% endif %}</td>
         <td class="text-right tabular-nums">{% if f.med %}{{ f.med.ind.spi|floatformat:2|default:"—" }}{% else %}—{% endif %}</td>
         <td>{% if f.estado %}<span class="badge badge-soft badge-sm gap-1 {% if f.estado.0 == 'ok' %}badge-success{% elif f.estado.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% if f.estado.0 == 'ok' %}{% include "components/icon.html" with name="check" cls="size-3" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3" %}{% endif %} {{ f.estado.1 }}</span>{% else %}—{% endif %}</td>
-        <td class="text-right">{% if f.url %}<a href="{{ f.url }}" class="btn-icono icono-ver" title="Abrir" aria-label="Abrir el último informe de {{ f.proyecto.nombre }}">{% include "components/icon.html" with name="eye" cls="size-4" %}</a>{% endif %}</td></tr>
+        <td class="text-right">{% if f.url %}<a href="{{ f.url }}" class="btn-icono icono-ver" title="Abrir" aria-label="Abrir el último reporte de {{ f.proyecto.nombre }}">{% include "components/icon.html" with name="eye" cls="size-4" %}</a>{% endif %}</td></tr>
     {% endfor %}</tbody>
   </table></div>{% endif %}
 </section>

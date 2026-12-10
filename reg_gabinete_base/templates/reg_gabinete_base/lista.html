@@ -1,51 +1,139 @@
 {% extends "shell.html" %}
 {% load interfaz %}
 {% block page_title %}Supervisión Gabinete{% endblock %}
-{% block wrap_max %}max-w-6xl{% endblock %}
 {% block content_main %}
 {% migas titulo="Supervisión Gabinete" %}
 {% pestanas pestanas %}
-<div class="mb-4 flex flex-wrap items-start gap-3">
-  <div class="min-w-0 flex-1">
-    <h2 class="text-2xl font-semibold">Supervisión Gabinete</h2>
-    <p class="text-sm text-base-content/70">Informe semanal: avance programado frente a real, hitos, avance financiero, cambios y calidad.</p>
-  </div>
-  {% if puede_nuevo and habilitados %}<a href="{% url 'reg_gabinete_base:nuevo' %}{% if sel %}?proyecto={{ sel_proyecto }}&amp;servicio={{ sel }}{% endif %}" class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo informe</a>{% endif %}
+<div class="mb-3 flex items-center gap-2 sm:mb-4">
+  <form method="get" class="flex min-w-0 flex-1 items-center gap-2">
+    {% if sel %}<input type="hidden" name="servicio" value="{{ sel }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Nombre o código…" aria-label="Buscar {{ termino_proyecto|lower }} por nombre o código" enterkeyhint="search" data-autobuscar="3" autocomplete="off" class="input input-bordered input-sm min-w-0 flex-1 sm:max-w-xs">
+    <button class="btn btn-sm btn-compacto max-sm:px-2" title="Buscar" aria-label="Buscar">{% include "components/icon.html" with name="search" cls="size-4 sm:hidden" %}<span class="max-sm:hidden">Buscar</span></button>
+  </form>
 </div>
-{% if not habilitados %}
-<div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="calendar" cls="size-5" %}</span>Para crear informes primero hay que habilitar un {{ termino_proyecto|lower }} con su línea base.{% if puede_gestionar %} <a class="link" href="{% url 'reg_gabinete_base:habilitar' %}">Habilitar uno</a>.{% endif %}</div>
+
+{% if not servicios_gb and not q %}
+<div class="reg-vacio"><span class="ficha">{% include "components/icon.html" with name="monitor" cls="size-5" %}</span>No hay servicios habilitados para Supervisión Gabinete. Se habilitan en Reportes → {{ termino_proyectos }}.</div>
 {% else %}
-<form method="get" class="mb-3 flex flex-wrap items-center gap-2">
-  <label for="gb-filtro" class="text-sm font-medium">{{ termino_proyecto }}</label>
-  <select id="gb-filtro" name="servicio" class="select select-sm w-auto max-w-full">
-    <option value="">Todos</option>{% for pg in habilitados %}<option value="{{ pg.servicio_id }}"{% if pg.servicio_id == sel %} selected{% endif %}>{% if pg.proyecto.codigo %}{{ pg.proyecto.codigo }} · {% endif %}{{ pg.proyecto.nombre }}{% if pg.proyecto_id in varios %} · {{ pg.servicio.nombre }}{% endif %}</option>{% endfor %}
-  </select>
-  <button class="btn btn-sm gap-1">{% include "components/icon.html" with name="search" cls="size-4" %} Filtrar</button>
-</form>
-{% if pagina.object_list %}
-<div class="table-card"><table class="table">
-  <thead><tr><th>Informe</th><th>{{ termino_proyecto }}</th><th>Período</th><th>Supervisor</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
-  <tbody>
+
+{# Servicios habilitados: misma tabla que la de proyectos de Supervisión Campo; elegir una fila filtra los reportes de abajo #}
+<div data-refrescar="servicios">
+<div class="table-card mb-6 hidden max-h-72 overflow-y-auto sm:block">
+  <table class="table table-pin-rows [&_:is(th,td)]:px-3">
+    <thead><tr><th class="w-full {% if varios %}py-1 leading-none{% endif %}"><span class="font-bold">{{ termino_proyecto }}</span>{% if varios %}<span class="mt-0.5 block text-[0.7rem] font-normal normal-case">Servicio</span>{% endif %}</th><th class="w-0 text-center">Estado</th><th class="w-0 text-center">Línea base</th><th class="w-0 text-center">Reportes</th><th class="w-0 text-center">Último corte</th><th class="w-0"><span class="sr-only">Acciones</span></th></tr></thead>
+    <tbody>
+    {% for f in servicios_gb %}
+      <tr data-href="?{% if q %}q={{ q|urlencode }}&{% endif %}servicio={{ f.s.pk }}#reportes" class="hover cursor-pointer {% if f.s.pk == sel %}bg-primary/10 font-semibold{% endif %}">
+        <td class="{% if f.s.proyecto_id in varios %}py-1.5 {% endif %}leading-tight"><a class="link font-medium" href="?{% if q %}q={{ q|urlencode }}&{% endif %}servicio={{ f.s.pk }}#reportes">{{ f.s.proyecto.codigo|default:f.s.proyecto.nombre }}</a>{% if f.s.proyecto.codigo %} <span class="text-sm text-base-content/60">{{ f.s.proyecto.nombre }}</span>{% endif %}{% if f.s.proyecto_id in varios %}<span class="block text-xs font-normal leading-none text-info" title="Servicio">{{ f.s.nombre }}</span>{% endif %}</td>
+        <td class="whitespace-nowrap text-center"{% if f.estado_detalle %} title="{{ f.estado_detalle }}"{% endif %}><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm"><span class="size-2 shrink-0 rounded-full {{ f.estado_info.barra }}" aria-hidden="true"></span>{{ f.estado_info.nombre }}</span></td>
+        <td class="whitespace-nowrap text-center"><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm"><span class="size-2 shrink-0 rounded-full {% if f.clase == 'badge-success' %}bg-success{% elif f.clase == 'badge-warning' %}bg-warning{% else %}bg-error{% endif %}" aria-hidden="true"></span>{{ f.estado }}{% if f.version %}<span class="text-xs text-base-content/60" title="Versión de la línea base con la que miden los reportes">· {{ f.version }}</span>{% endif %}</span></td>
+        <td class="text-center tabular-nums"{% if f.borradores %} title="{{ f.borradores }} en borrador"{% endif %}>{{ f.n_reportes }}</td>
+        <td class="whitespace-nowrap text-center text-sm tabular-nums">{{ f.ultimo|date:"d/m/Y"|default:"—" }}</td>
+        <td class="whitespace-nowrap text-right">
+          {% if f.ver_base and f.actualizar.1 != f.ver_base %}<a href="{{ f.ver_base }}" class="btn-icono icono-ver" title="Ver la línea base" aria-label="Ver la línea base">{% include "components/icon.html" with name="eye" cls="size-5" %}</a>{% endif %}
+          {% if f.actualizar %}<a href="{{ f.actualizar.1 }}" class="btn-icono{% if f.actualizar.2 %} icono-por-aprobar{% endif %}" title="{{ f.actualizar.0 }}" aria-label="{{ f.actualizar.0 }}">{% include "components/icon.html" with name=f.actualizar.2|yesno:"check-circle,layers" cls="size-5" %}</a>{% endif %}
+          {% if f.accion.2 == 'plus' %}<form method="post" action="{% url 'reg_gabinete_base:crear' %}" data-ajax class="inline">{% csrf_token %}<input type="hidden" name="servicio" value="{{ f.s.pk }}"><button class="btn-icono icono-ok" title="Crear el reporte de hoy" aria-label="Crear el reporte de hoy">{% include "components/icon.html" with name="plus" cls="size-5" %}</button></form>
+          {% elif f.accion %}<a href="{{ f.accion.1 }}" class="btn-icono {% if f.accion.2 == 'pencil' %}icono-editar{% else %}icono-ok{% endif %}" title="{{ f.accion.0 }}" aria-label="{{ f.accion.0 }}">{% include "components/icon.html" with name=f.accion.2 cls="size-5" %}</a>
+          {% elif not f.pg or not f.pg.habilitado %}<span class="text-base-content/40" title="La prepara el Coordinador o el supervisor del servicio">{% include "components/icon.html" with name="lock" cls="size-5" %}</span>{% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="py-8 text-center text-base-content/60">No hay servicios{% if q %} con esa búsqueda{% endif %}.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<ul class="mb-4 space-y-2 sm:hidden">
+  {% for f in servicios_gb %}
+  <li class="superficie px-3 py-2 {% if f.s.pk == sel %}sitio-elegido{% endif %}">
+    <a class="block" href="?{% if q %}q={{ q|urlencode }}&{% endif %}servicio={{ f.s.pk }}#reportes"{% if f.s.pk == sel %} aria-current="true"{% endif %}>
+      <div class="flex items-center gap-1.5 truncate">{% if f.s.pk == sel %}<span class="sitio-elegido-marca" title="Elegido">{% include "components/icon.html" with name="check" cls="size-3.5" %}<span class="sr-only">Elegido:</span></span>{% endif %}<span class="truncate"><span class="font-medium">{{ f.s.proyecto.codigo|default:f.s.proyecto.nombre }}</span>{% if f.s.proyecto.codigo %} <span class="text-sm text-base-content/60">{{ f.s.proyecto.nombre }}</span>{% endif %}</span></div>
+      {% if f.s.proyecto_id in varios %}<div class="truncate text-xs text-base-content/60">{{ f.s.nombre }}</div>{% endif %}
+      <div class="mt-1 flex items-center gap-2 text-xs">
+        {% if f.fase_info %}<span class="truncate">{{ f.fase_info.nombre }}</span>{% endif %}
+        <span class="inline-flex shrink-0 items-center gap-1.5"{% if f.estado_detalle %} title="{{ f.estado_detalle }}"{% endif %}><span class="size-2 shrink-0 rounded-full {{ f.estado_info.barra }}" aria-hidden="true"></span>{{ f.estado_info.nombre }}</span>
+      </div>
+      <div class="mt-1 flex items-center gap-2 text-xs">
+        <span class="inline-flex shrink-0 items-center gap-1.5"><span class="size-2 shrink-0 rounded-full {% if f.clase == 'badge-success' %}bg-success{% elif f.clase == 'badge-warning' %}bg-warning{% else %}bg-error{% endif %}" aria-hidden="true"></span>{{ f.estado }}{% if f.version %} · {{ f.version }}{% endif %}</span>
+        <span class="ml-auto shrink-0 tabular-nums text-base-content/60">{{ f.n_reportes }} rep.{% if f.ultimo %} · {{ f.ultimo|date:"d/m/y" }}{% endif %}</span>
+      </div>
+    </a>
+    {% if f.accion or f.actualizar %}<div class="flex justify-end gap-1">{% if f.actualizar %}<a href="{{ f.actualizar.1 }}" class="btn btn-xs gap-1 {% if f.actualizar.2 %}btn-warning{% else %}btn-ghost{% endif %}">{% include "components/icon.html" with name=f.actualizar.2|yesno:"check-circle,layers" cls="size-4" %} {{ f.actualizar.0 }}</a>{% endif %}{% if f.accion.2 == 'plus' %}<form method="post" action="{% url 'reg_gabinete_base:crear' %}" data-ajax>{% csrf_token %}<input type="hidden" name="servicio" value="{{ f.s.pk }}"><button class="btn btn-ghost btn-xs gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Crear el reporte de hoy</button></form>{% elif f.accion %}<a href="{{ f.accion.1 }}" class="btn btn-ghost btn-xs gap-1">{% include "components/icon.html" with name=f.accion.2 cls="size-4" %} {{ f.accion.0 }}</a>{% endif %}</div>{% endif %}
+  </li>
+  {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-base-content/60">No hay servicios{% if q %} con esa búsqueda{% endif %}.</li>{% endfor %}
+</ul>
+</div>
+
+{# Los reportes solo se despliegan con un servicio elegido (como en Supervisión Campo) #}
+{% if sel %}
+{# Reportes: misma estructura que la lista de Supervisión Campo (filtros arriba, tabla con franja de estado, tarjetas en el móvil) #}
+<div id="reportes" class="mb-2 flex min-h-8 items-center justify-between gap-2">
+  <h2 class="min-w-0 text-sm font-semibold leading-tight text-base-content/70">Reportes{% for pg in habilitados %}{% if pg.servicio_id == sel %} · {% if pg.proyecto.codigo %}{{ pg.proyecto.codigo }} {% endif %}<span class="font-normal">{{ pg.proyecto.nombre }}</span>{% if pg.proyecto_id in varios %}<span class="mt-0.5 block text-xs font-normal text-info">{{ pg.servicio.nombre }}</span>{% endif %}{% endif %}{% endfor %}</h2>
+</div>
+<div class="mb-3 flex items-center gap-2">
+  <form method="get" class="flex min-w-0 flex-1 items-center gap-2">
+    {% if sel %}<input type="hidden" name="servicio" value="{{ sel }}">{% endif %}{% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+    <select name="estado" class="select select-bordered select-sm min-w-0 flex-1 sm:w-auto sm:flex-none" aria-label="Situación del reporte">
+      <option value="">Todos los reportes</option>
+      <option value="rojo" {% if estado == 'rojo' %}selected{% endif %}>Vacío</option>
+      <option value="amarillo" {% if estado == 'amarillo' %}selected{% endif %}>En proceso</option>
+      <option value="verde" {% if estado == 'verde' %}selected{% endif %}>Emitido</option>
+    </select>
+    <label class="text-xs text-base-content/60 max-sm:hidden">Desde <input type="date" name="desde" value="{{ desde }}" class="input input-bordered input-sm w-auto"></label>
+    <label class="text-xs text-base-content/60 max-sm:hidden">Hasta <input type="date" name="hasta" value="{{ hasta }}" class="input input-bordered input-sm w-auto"></label>
+    <button class="btn btn-sm btn-compacto shrink-0">Filtrar</button>
+  </form>
+  {% if actualizar_sel %}<a href="{{ actualizar_sel.1 }}" class="btn btn-sm relative shrink-0 gap-1{% if actualizar_sel.2 %} btn-warning{% endif %}" title="{{ actualizar_sel.0 }}{% if actualizar_sel.2 %}: está esperando tu aprobación{% else %}: un contrato modificatorio u otro documento aprobado cambia la línea base{% endif %}">{% include "components/icon.html" with name=actualizar_sel.2|yesno:"check-circle,layers" cls="size-4" %}<span class="max-sm:hidden">{{ actualizar_sel.0 }}</span>{% if actualizar_sel.2 %}<span class="punto-por-aprobar" aria-hidden="true"></span>{% endif %}</a>{% endif %}
+  {% if puede_nuevo and habilitados %}{% if sel %}
+  <form method="post" action="{% url 'reg_gabinete_base:crear' %}" data-ajax class="shrink-0">{% csrf_token %}<input type="hidden" name="servicio" value="{{ sel }}">
+    <button class="btn btn-primary btn-sm" title="Crea el reporte de hoy ({% now 'd/m/Y' %}) y lo deja en la lista">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo reporte</button></form>
+  {% else %}<a href="{% url 'reg_gabinete_base:nuevo' %}" class="btn btn-primary btn-sm shrink-0" title="Elige el servicio y la fecha de corte">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo reporte</a>{% endif %}{% endif %}
+</div>
+<div data-refrescar="reportes">
+<div class="table-card hidden sm:block">
+  <table class="table [&_:is(th,td)]:px-3">
+    <thead><tr><th class="w-0">Reporte</th><th class="w-0">Corte</th><th class="w-0 text-center">Situación</th><th class="w-full py-1 leading-none"><span class="font-bold">Supervisor</span><span class="mt-0.5 block text-[0.7rem] font-normal normal-case">Contratista</span></th><th class="w-0">Avance</th><th class="w-0 text-center">Revisión</th><th class="w-0 text-right">Acciones</th></tr></thead>
+    <tbody>
+    {% for r in pagina %}
+      {% url 'reg_gabinete_base:detalle' r.pk as url_detalle %}
+      <tr data-href="{{ url_detalle }}" class="hover cursor-pointer{% if r.pk == nuevo_pk %} fila-parpadeo{% endif %} fila-estado fila-estado-sobria fila-estado-{% if r.color == 'verde' %}ok{% elif r.color == 'amarillo' %}parcial{% else %}vacio{% endif %}">
+        <td class="whitespace-nowrap tabular-nums"><a class="link font-semibold" href="{{ url_detalle }}">#{{ r.numero }}</a></td>
+        <td class="whitespace-nowrap tabular-nums" title="Semana desde {{ r.periodo_desde|date:'d/m/Y' }}">{{ r.fecha|date:"d/m/Y" }}</td>
+        <td class="whitespace-nowrap py-0 text-center">{% include "reg_base/_estado_fila.html" with c=r.color txt_ok="Emitido" sobrio=True apilado=True %}</td>
+        <td class="max-w-0 py-0 leading-tight"><div class="truncate text-sm" title="Supervisor">{{ r.responsable_nombre }}</div><div class="mt-0.5 truncate text-xs text-base-content/60" title="Contratista">{{ r.servicio.contratista.nombre|default:"Sin contratista" }}{% if not sel %} · {{ r.proyecto.codigo|default:r.proyecto.nombre }}{% endif %}</div></td>
+        <td class="text-right"><div class="ml-auto flex items-center justify-end gap-2"><progress class="progress progress-primary w-24 xl:w-48" value="{{ r.avance_pct|floatformat:"0u" }}" max="100" aria-hidden="true"></progress><span class="w-10 tabular-nums">{{ r.avance_pct|floatformat:0 }}%</span></div></td>
+        <td class="whitespace-nowrap text-center text-sm">{{ r.rev_etiqueta }}</td>
+        <td class="whitespace-nowrap text-right">
+          {% if r.concluido %}<a href="{{ url_detalle }}" class="btn-icono icono-ver" title="Ver" aria-label="Ver">{% include "components/icon.html" with name="eye" cls="size-5" %}</a>
+          {% else %}<a href="{{ url_detalle }}" class="btn-icono icono-editar" title="Editar reporte" aria-label="Editar reporte">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>{% endif %}
+          <a href="{% url 'reg_gabinete_base:pdf' r.pk %}" target="_blank" rel="noopener" class="btn-icono" title="{% if r.concluido %}Generar PDF{% else %}Generar PDF (borrador){% endif %}" aria-label="Generar PDF">{% include "components/icon.html" with name="pdf" cls="size-5" %}</a>
+          {% if r.eliminable %}<form method="post" action="{% url 'reg_gabinete_base:eliminar' r.pk %}" class="inline" data-ajax data-confirmar="¿Eliminar el reporte {{ r.numero }}?{% if r.color == 'rojo' %} Está vacío, no se pierde nada.{% else %} Se pierden sus datos.{% endif %}" data-confirmar-tipo="peligro">{% csrf_token %}<button class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar el reporte {{ r.numero }}">{% include "components/icon.html" with name="trash" cls="size-5" %}</button></form>{% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="py-8 text-center text-base-content/60">{% if not habilitados %}Los reportes aparecerán aquí cuando un servicio tenga su línea base vigente.{% elif estado or desde or hasta %}No hay reportes con esos filtros.{% else %}Todavía no hay reportes{% if sel %} de este servicio{% endif %}.{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<ul class="space-y-2 sm:hidden">
   {% for r in pagina %}
-    <tr class="fila-estado {% if r.color == 'verde' %}fila-estado-ok{% elif r.color == 'amarillo' %}fila-estado-parcial{% else %}fila-estado-vacio{% endif %}">
-      <td class="whitespace-nowrap font-medium">Semana {{ r.numero }}{% if r.rev_numero %} <span class="text-xs font-normal text-base-content/60">{{ r.rev_etiqueta }}</span>{% endif %}</td>
-      <td>{{ r.proyecto.nombre|default:"—" }}{% if r.proyecto_id in varios and r.servicio %}<span class="block text-xs text-base-content/60">{{ r.servicio.nombre }}</span>{% endif %}</td>
-      <td class="whitespace-nowrap tabular-nums">{{ r.periodo_desde|date:"d/m/Y" }} – {{ r.fecha|date:"d/m/Y" }}</td>
-      <td>{{ r.responsable_nombre }}</td>
-      <td>{% if r.concluido %}<span class="badge badge-success badge-soft badge-sm gap-1">{% include "components/icon.html" with name="check" cls="size-3" %} Emitido</span>{% elif r.color == 'amarillo' %}<span class="badge badge-warning badge-soft badge-sm gap-1">{% include "components/icon.html" with name="pencil" cls="size-3" %} En borrador</span>{% else %}<span class="badge badge-error badge-soft badge-sm gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Sin datos</span>{% endif %}</td>
-      <td class="whitespace-nowrap text-right">
-        <a href="{% url 'reg_gabinete_base:detalle' r.pk %}" class="btn-icono icono-ver" title="Abrir" aria-label="Abrir el informe {{ r.numero }}">{% include "components/icon.html" with name="eye" cls="size-5" %}</a>
-        <a href="{% url 'reg_gabinete_base:pdf' r.pk %}" target="_blank" rel="noopener" class="btn-icono" title="Generar PDF" aria-label="Generar PDF del informe {{ r.numero }}">{% include "components/icon.html" with name="pdf" cls="size-5" %}</a>
-      </td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table></div>
-{% if pagina.has_other_pages %}<div class="mt-3 flex items-center justify-center gap-2">
-  {% if pagina.has_previous %}<a class="btn btn-sm" href="?servicio={{ sel|default:'' }}&page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
-  <span class="text-sm tabular-nums">{{ pagina.number }} / {{ pagina.paginator.num_pages }}</span>
-  {% if pagina.has_next %}<a class="btn btn-sm" href="?servicio={{ sel|default:'' }}&page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
-</div>{% endif %}
-{% else %}<div class="reg-vacio">Todavía no hay informes.</div>{% endif %}
+  <li class="superficie tarjeta-franja flex items-center gap-1 py-2 pl-4 pr-3{% if r.pk == nuevo_pk %} fila-parpadeo{% endif %} fila-estado-{% if r.color == 'verde' %}ok{% elif r.color == 'amarillo' %}parcial{% else %}vacio{% endif %}">
+    <a class="block min-w-0 flex-1" href="{% url 'reg_gabinete_base:detalle' r.pk %}">
+      <div class="flex items-center gap-2">
+        <span class="font-medium tabular-nums">#{{ r.numero }}</span>
+        <span class="text-sm tabular-nums text-base-content/70">{{ r.fecha|date:"d/m/Y" }}</span>
+        <span class="ml-auto shrink-0 text-xs">{% include "reg_base/_estado_fila.html" with c=r.color txt_ok="Emitido" sobrio=True %}</span>
+      </div>
+      <div class="mt-1 truncate text-xs text-base-content/70">{{ r.servicio.contratista.nombre|default:"Sin contratista" }} · <span title="Supervisor">{{ r.responsable_nombre }}</span></div>
+      <div class="mt-1 flex items-center gap-2"><progress class="progress progress-primary min-w-0 flex-1" value="{{ r.avance_pct|floatformat:"0u" }}" max="100" aria-hidden="true"></progress><span class="w-10 text-right text-xs tabular-nums">{{ r.avance_pct|floatformat:0 }}%</span></div>
+    </a>
+    <a href="{% url 'reg_gabinete_base:pdf' r.pk %}" target="_blank" rel="noopener" class="btn-icono -mr-1" title="Generar PDF" aria-label="Generar PDF">{% include "components/icon.html" with name="pdf" cls="size-5" %}</a>
+    {% if r.eliminable %}<form method="post" action="{% url 'reg_gabinete_base:eliminar' r.pk %}" class="-mr-1 flex" data-ajax data-confirmar="¿Eliminar el reporte {{ r.numero }}?{% if r.color == 'rojo' %} Está vacío, no se pierde nada.{% else %} Se pierden sus datos.{% endif %}" data-confirmar-tipo="peligro">{% csrf_token %}<button class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar el reporte {{ r.numero }}">{% include "components/icon.html" with name="trash" cls="size-5" %}</button></form>{% endif %}
+  </li>
+  {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-base-content/60">{% if estado or desde or hasta %}No hay reportes con esos filtros.{% else %}Todavía no hay reportes.{% endif %}</li>{% endfor %}
+</ul>
+{% include "tar_tickets/parciales/_paginacion.html" %}
+</div>
+{% else %}
+<div id="reportes" data-refrescar="reportes"><p class="rounded-box bg-base-100 py-8 text-center text-sm text-base-content/60">Selecciona un servicio para ver sus reportes.</p></div>
+{% endif %}
 {% endif %}
 {% endblock %}

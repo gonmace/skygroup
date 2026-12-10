@@ -19,6 +19,7 @@
 @source "../../../reg_txtss";
 @source "../../../reg_construccion";
 @source "../../../reg_construccion_base";
+@source "../../../reg_gabinete_base";
 @source "../../../reg_fotos";
 @source "../../../reg_actividades";
 @source "../../../jor_empleados";
@@ -430,6 +431,27 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--mod-ink, var(--p-text)) 45%, transparent);
 }
 .segmentado > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--mod-ink, var(--color-primary)); outline-offset: -2px; }
+/* Pasos con estado (línea base de Gabinete): icono y fondo pastel del color de estado; la activa conserva el del módulo
+   y el icono sigue diciendo su estado. Verde completo, ámbar a medias, rojo sin nada. */
+.segmentado > .paso-estado { --e: var(--color-base-content); }
+.segmentado > .paso-estado-ok { --e: var(--color-success); }
+.segmentado > .paso-estado-parcial { --e: var(--color-warning); }
+.segmentado > .paso-estado-vacio { --e: var(--color-error); }
+/* Sin pista gris: cada paso es su propia píldora pastel con contorno del estado, sobre el fondo de la página. */
+.segmentado.segmentado-pasos { background: none; box-shadow: none; padding: 0; gap: .375rem; }
+.segmentado > .paso-estado, .segmentado > .paso-estado[aria-current] {
+  background: color-mix(in oklab, var(--e) 14%, var(--color-base-100));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--e) 50%, transparent);
+  color: var(--color-base-content);
+}
+.segmentado > .paso-estado:hover { background: color-mix(in oklab, var(--e) 22%, var(--color-base-100)); color: var(--color-base-content); }
+/* El paso en el que estás: anillo del color del módulo por fuera y negrita; el fondo sigue diciendo su estado. */
+.segmentado > .paso-estado[aria-current] {
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--e) 50%, transparent), 0 0 0 2px var(--color-base-100), 0 0 0 4px var(--mod-ink, var(--p-text));
+}
+.segmentado.segmentado-pasos:has(> [aria-current]) { padding: 4px; }   /* que el anillo no se recorte con el scroll */
+.segmentado > .paso-estado > svg { color: color-mix(in oklab, var(--e) 85%, black); }
 /* Sobre el mapa de Leaflet: fondo semitransparente para que se lea. */
 .leaflet-control.segmentado {
   background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
@@ -442,18 +464,22 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
   box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px color-mix(in oklab, var(--mod-ink, var(--color-base-content)) 30%, transparent);
 }
 /* Campos: relleno gris sin borde, anillo al enfocar */
+/* background-color (no el atajo «background»): el atajo borraría la flecha de daisyUI del .select */
 .input, .select, .textarea {
-  background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+  background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
   /* Contorno fino del módulo (o gris fuera de uno), como botones y tarjetas */
   border-color: color-mix(in oklab, var(--mod-line, var(--color-base-content)) 60%, transparent); box-shadow: none;
 }
 /* La lista nativa de un <select> hereda el relleno translúcido: darle fondo sólido */
 .select option, .select optgroup { background-color: var(--color-base-100); color: var(--color-base-content); }
 .input:focus, .input:focus-within, .select:focus, .textarea:focus {
-  background: var(--color-base-100);
+  background-color: var(--color-base-100);
   border-color: var(--mod-ink, var(--p-text));
   outline: 3px solid color-mix(in oklab, var(--mod-ink, var(--p-text)) 25%, transparent); outline-offset: 0;
 }
+/* Un campo con envoltorio (<label class="input"><input></label>) ya dibuja su halo en el envoltorio con :focus-within;
+   el <input> de adentro no lleva contorno propio (el :focus-visible global dibujaba un segundo recuadro dentro). */
+.input > :is(input, select, textarea):is(:focus, :focus-visible) { outline: 0; box-shadow: none; }
 /* Insignias tintadas y suaves (estilo iOS) */
 .badge:not(.badge-ghost):not(.badge-outline) {
   --b: var(--badge-color, var(--color-base-content));
@@ -498,6 +524,22 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 .opciones-campo input:checked + span > svg { display: block; }
 .opciones-campo input:focus-visible + span { outline: 2px solid var(--mod-ink, var(--p-text)); outline-offset: 2px; }
 .opciones-campo input:disabled + span, .opciones-campo > label:has(input:disabled) { cursor: default; }
+/* Casillas con tarjeta (varias a la vez): cuadro visible que se marca + título y una línea de ayuda. La marcada = pastel + tinta
+   + contorno del módulo, con check (nunca solo color). */
+.opciones-check { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .5rem; }
+.opciones-check > label { display: flex; align-items: flex-start; gap: .625rem; padding: .5rem .75rem; cursor: pointer; border-radius: .75rem;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--mod-line, var(--color-base-content)) 60%, transparent); transition: background-color .15s, box-shadow .15s; }
+.opciones-check > label:hover { box-shadow: 0 0 0 1px var(--mod-ink, var(--p-text)); }
+.opciones-check .oc-caja { flex: none; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-top: .0625rem; border-radius: .375rem;
+  background: var(--color-base-100); box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--color-base-content) 45%, transparent); color: transparent; }
+.opciones-check .oc-caja > svg { width: .875rem; height: .875rem; }
+.opciones-check .oc-titulo { display: block; font-size: .875rem; font-weight: 500; line-height: 1.25; }
+.opciones-check .oc-ayuda { display: block; font-size: .75rem; line-height: 1.25; color: color-mix(in oklab, var(--color-base-content) 60%, transparent); }
+.opciones-check > label:has(input:checked) { background: var(--mod-soft, color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100)));
+  box-shadow: 0 0 0 1.5px var(--mod-ink, var(--p-text)); }
+.opciones-check input:checked ~ .oc-caja { background: var(--mod-ink, var(--p-text)); color: var(--color-base-100); box-shadow: 0 0 0 1.5px var(--mod-ink, var(--p-text)); }
+.opciones-check input:checked ~ .oc-texto .oc-titulo { font-weight: 600; color: var(--mod-ink, var(--p-text)); }
+.opciones-check input:focus-visible ~ .oc-caja { outline: 2px solid var(--mod-ink, var(--p-text)); outline-offset: 2px; }
 /* Enlace a Google Maps con la apariencia de Google (blanco, contorno gris, texto azul): no toma el color del módulo. */
 .btn-gmaps { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3rem; padding: .5rem 1rem;
   border-radius: 9999px; font-size: 1rem; font-weight: 500; color: #1a73e8; background: #fff; border: 1px solid #dadce0;
@@ -669,6 +711,14 @@ li:is(.row-concluido, .row-parcial, .row-vacio) {
 /* Casillas y botones de opción: contorno fino del módulo; marcados, tinta del módulo. */
 .checkbox, .radio { --input-color: color-mix(in oklab, var(--mod-line, var(--color-base-content)) 80%, transparent); box-shadow: none; }
 .checkbox:checked, .checkbox[aria-checked="true"], .radio:checked { --input-color: var(--mod-ink, var(--p-text)); color: var(--mod-ink, var(--p-text)); }
+/* Casilla marcada: fondo pastel + contorno + check en el color (estándar). Sin esto el relleno y el check de daisyUI
+   salían del mismo color y el check no se veía; el tick nativo de @tailwindcss/forms tampoco se usa. */
+.checkbox:checked, .checkbox[aria-checked="true"] {
+  background-color: color-mix(in oklab, var(--mod-ink, var(--p-text)) 16%, var(--color-base-100)); background-image: none; }
+.checkbox:checked:before, .checkbox[aria-checked="true"]:before { box-shadow: none; }
+/* Última opción de un selector que crea un elemento nuevo («＋ Agregar proyecto…», «＋ Nuevo contratista…»): verde de
+   «agregar» (estándar de iconos) y en negrita, para distinguirla de los valores de la lista. */
+option.opcion-agregar { color: var(--color-success); font-weight: 600; }
 
 /* Alerta en línea (solo para lo que se corrige en esa pantalla): pastel del color con contorno fino; no sólida. */
 .alert { --a: var(--alert-color, var(--color-base-content)); background-image: none; box-shadow: none; color: var(--color-base-content);
@@ -708,6 +758,21 @@ a.reg-fila:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); out
 .btn-icono:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); outline-offset: 2px; }
 .btn-icono:disabled, .btn-icono.disabled { opacity: .35; pointer-events: none; }
 .icono-ver { color: var(--ver); } .icono-editar { color: var(--edit); } .icono-ok { color: var(--color-success); } .icono-peligro { color: var(--color-error); }
+/* Pendiente de tu aprobación: icono ámbar con un aro que late (solo atrae la mirada; con movimiento reducido queda quieto). */
+.btn-icono.icono-por-aprobar { position: relative; color: var(--color-warning); background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-warning) 45%, transparent); }
+.btn-icono.icono-por-aprobar::after { content: ''; position: absolute; inset: 0; border-radius: .75rem; pointer-events: none;
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-warning) 65%, transparent); animation: por-aprobar-pulso 1.8s ease-out infinite; }
+.punto-por-aprobar { position: absolute; top: -.25rem; right: -.25rem; width: .6rem; height: .6rem; border-radius: 9999px; background: var(--color-warning);
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-warning) 65%, transparent); animation: por-aprobar-pulso 1.8s ease-out infinite; }
+/* Reporte recién creado en la lista: la fila parpadea 3 veces (sin movimiento, solo el fondo; reducir movimiento lo deja quieto). */
+.fila-parpadeo > td, li.fila-parpadeo { animation: fila-parpadeo .7s ease-in-out 3; }
+@keyframes fila-parpadeo { 50% { background-color: color-mix(in oklab, var(--color-success) 38%, transparent); } }
+@keyframes por-aprobar-pulso { 70%, 100% { box-shadow: 0 0 0 .55rem transparent; } }
+/* Aviso importante (ámbar): ficha pastel con contorno, para que no pase desapercibido (p. ej. «Avance estimado»). */
+.btn-icono.icono-aviso { color: var(--color-warning); background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-warning) 45%, transparent); }
+.btn-icono.icono-aviso:hover { background: color-mix(in oklab, var(--color-warning) 26%, var(--color-base-100)); }
 @media (pointer: coarse) { .btn-icono { width: 2.75rem; height: 2.75rem; } }
 
 /* Widget «Lista» de los pasos. Cada elemento es UNA ficha-campo de una línea (crece con lo escrito). Mientras se escribe
@@ -723,7 +788,7 @@ a.reg-fila:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); out
 .reg-lista-texto textarea:focus { outline: 0; box-shadow: none; }
 /* Lista de textos: campos de varias líneas; los botones de la fila van en columna para dejar ancho al texto. */
 .reg-lista-multi .reg-lista-item { align-items: flex-start; }
-.reg-lista-multi .reg-lista-texto textarea { min-height: 8.5rem; }
+.reg-lista-multi .reg-lista-texto textarea { min-height: 4rem; }
 .reg-lista-multi .reg-lista-acciones { flex-direction: column; }
 .reg-lista-multi .reg-lista-quitar { margin-left: 0; }
 .reg-lista-multi [data-reg-lista-filas] > li:only-child [data-reg-lista-quitar] { display: none; }   /* como en Hallazgos */
@@ -837,6 +902,8 @@ a.reg-fila:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); out
 /* Fila de tabla con estado: franja izquierda de 4 px + fondo al 6 % + línea teñida (acompañar siempre con insignia de icono y texto). */
 .fila-estado { --e: var(--color-base-content); }
 .fila-estado-ok { --e: var(--color-success); } .fila-estado-parcial { --e: var(--color-warning); } .fila-estado-vacio { --e: var(--color-error); }
+.fila-estado-modificado { --e: var(--color-warning); }   /* lo que cambió respecto a la versión vigente */
+.fila-estado-nuevo { --e: var(--color-info); }   /* lo recién agregado a una planilla (p. ej. ítems nuevos de una actualización) */
 .table tbody tr.fila-estado > td { background: color-mix(in oklab, var(--e) 6%, var(--color-base-100)); border-top-color: color-mix(in oklab, var(--e) 18%, transparent); }
 .table tbody tr.fila-estado > td:first-child { box-shadow: inset 4px 0 0 var(--e); }
 .table tbody tr.fila-estado:hover > td { background: color-mix(in oklab, var(--e) 12%, var(--color-base-100)); }
@@ -882,11 +949,41 @@ a.reg-fila:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); out
 /* ── Supervisión Gabinete (pantalla de escritorio) ─────────────────────────────
    Barra de capítulos: la entrada activa como el botón «Abrir» (pastel del módulo, contorno fino). El estado de cada
    capítulo va en una insignia con icono y texto. */
-.gb-capitulo { display: flex; align-items: flex-start; gap: .625rem; padding: .5rem .625rem; border-radius: .75rem; transition: background-color .15s, box-shadow .15s; }
+.gb-capitulo { display: flex; align-items: center; gap: .625rem; padding: .4375rem .625rem; border-radius: .75rem; transition: background-color .15s, box-shadow .15s; }
 .gb-capitulo:hover { background: color-mix(in oklab, var(--color-base-content) 5%, transparent); }
 .gb-capitulo[aria-current="page"] { background: var(--mod-soft); color: var(--mod-ink); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mod-ink) 45%, transparent); }
 .gb-capitulo-numero { display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 9999px; font-size: .75rem; font-weight: 600;
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mod-line, var(--color-base-content)) 70%, transparent); }
+/* El número del capítulo lleva su estado (verde completo, ámbar parcial, rojo sin datos); el texto va debajo del título. */
+.gb-capitulo-numero[data-estado="ok"] { background: color-mix(in oklab, var(--color-success) 16%, var(--color-base-100)); color: color-mix(in oklab, var(--color-success) 80%, var(--color-base-content));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-success) 45%, transparent); }
+.gb-capitulo-numero[data-estado="parcial"] { background: color-mix(in oklab, var(--color-warning) 18%, var(--color-base-100)); color: color-mix(in oklab, var(--color-warning) 70%, var(--color-base-content));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-warning) 50%, transparent); }
+.gb-capitulo-numero[data-estado="vacio"] { background: color-mix(in oklab, var(--color-error) 10%, var(--color-base-100)); color: color-mix(in oklab, var(--color-error) 75%, var(--color-base-content));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-error) 40%, transparent); }
+.gb-capitulo-estado .badge { margin-top: .125rem; }
+/* Cabecera e indicadores del reporte: el avance (real frente a programado) ocupa dos columnas; el estado del SPI y un
+   plazo vencido se marcan con la franja izquierda de 4 px (colores de estado). */
+.gb-cabecera { margin-bottom: 1.25rem; }
+.gb-indicadores { display: grid; gap: .75rem; margin-bottom: 1.25rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gb-kpi-avance { grid-column: span 2; }
+@media (min-width: 48rem) { .gb-indicadores { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 80rem) { .gb-indicadores { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.dato-tile.gb-sin-fondo { background: var(--color-base-100); }   /* fondo blanco como las demás tarjetas (superficie, card) */
+.gb-kpi { display: flex; flex-direction: column; gap: .125rem; }
+.gb-kpi-ok, .gb-kpi-parcial, .gb-kpi-vacio { position: relative; overflow: hidden; }
+.gb-kpi-ok::before, .gb-kpi-parcial::before, .gb-kpi-vacio::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; }
+.gb-kpi-ok::before { background: var(--color-success); }
+.gb-kpi-parcial::before { background: var(--color-warning); }
+.gb-kpi-vacio::before { background: var(--color-error); }
+.gb-progreso-real { color: var(--mod-ink, var(--color-primary)); }
+.gb-progreso-programado { color: color-mix(in oklab, var(--color-base-content) 38%, transparent); }
+.gb-progreso-plazo { color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+.gb-kpi-vacio .gb-progreso-plazo { color: var(--color-error); }
+/* En el escritorio las opciones de un campo (pensadas para el dedo en obra) van en una fila, a su ancho. */
+.gb-hoja .opciones-campo { display: flex; flex-wrap: wrap; }
+.gb-hoja .opciones-campo > label { flex: 0 0 auto; }
+.gb-hoja .opciones-campo span { min-height: 2.25rem; padding-inline: 1.125rem; }
 /* Curva S (SVG del servidor). */
 .gb-curva { display: block; width: 100%; max-width: 60rem; height: auto; min-width: 34rem; }
 .gb-curva-texto { fill: color-mix(in oklab, var(--color-base-content) 65%, transparent); font-size: 10px; }
@@ -898,13 +995,93 @@ a.reg-fila:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); out
 .gb-leyenda { display: inline-flex; align-items: center; gap: .375rem; }
 .gb-leyenda::before { content: ""; width: 1.25rem; border-top: 2.5px solid var(--mod-ink, var(--p-text)); }
 .gb-leyenda-programado::before { border-top: 2px dashed color-mix(in oklab, var(--color-base-content) 50%, transparent); }
+/* Tabla de avance: la columna que se llena se destaca con el pastel del módulo; cabeceras de capítulo; fila con avance
+   de la semana marcada; barra real (color del módulo) con la marca del programado. */
+/* Tabla de avance compacta: menos relleno lateral (una cifra no necesita 1 rem a cada lado) y columnas del ancho de su contenido;
+   la descripción del ítem es la única que cede y se parte en líneas. */
+.gb-avance :is(th, td) { padding-inline: .5rem; }
+.gb-avance :is(th, td):first-child { padding-left: .75rem; }
+.gb-avance :is(th, td):last-child { padding-right: .75rem; }
+.gb-avance thead th { white-space: nowrap; }
+/* Columna de captura: el campo queda centrado bajo su título y el botón «completar saldo» va dentro del campo (a la derecha),
+   así la columna no se ensancha. Reserva su sitio aunque no se vea, para que el número no se corra al aparecer. */
+.gb-avance .gb-captura { display: flex; align-items: center; justify-content: center; }
+.gb-avance .gb-captura .btn-icono { width: 1.5rem; height: 1.5rem; border-radius: .5rem; }
+.gb-avance .gb-captura [data-gb-completar][hidden] { display: inline-grid; visibility: hidden; }
+.gb-avance .gb-avance-col { background: color-mix(in oklab, var(--mod-soft, var(--color-base-200)) 15%, transparent); }
+.gb-avance thead .gb-avance-col { color: var(--mod-ink, var(--p-text)); }
+.gb-avance tr.gb-grupo th { position: static; padding-top: .75rem; font-size: .75rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent); background: color-mix(in oklab, var(--color-base-content) 1.5%, transparent); }
+.gb-avance tr.gb-con-avance td:first-child { font-weight: 500; }
+.gb-avance tr.gb-con-avance .gb-avance-col { background: color-mix(in oklab, var(--mod-soft, var(--color-base-200)) 35%, transparent); }
+.gb-barra { position: relative; height: .5rem; border-radius: 9999px; overflow: visible;
+  background: color-mix(in oklab, var(--color-base-content) 5%, transparent); }
+.gb-barra-real { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 9999px; background: var(--mod-ink, var(--p-text)); transition: width .2s; }
+.gb-barra-prog { position: absolute; top: -.1875rem; bottom: -.1875rem; width: 2px; margin-left: -1px; border-radius: 1px;
+  background: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+/* Barra de acciones del capítulo: queda pegada al pie de la ventana mientras se recorre el capítulo. */
+.gb-barra-acciones { position: sticky; bottom: 0; z-index: 5; margin: 0 calc(-1 * var(--card-p, 1.5rem)) calc(-1 * var(--card-p, 1.5rem)); padding: .75rem var(--card-p, 1.5rem);
+  border-top: 1px solid color-mix(in oklab, var(--mod-line, var(--color-base-content)) 70%, transparent);
+  border-radius: 0 0 1rem 1rem; box-shadow: 0 -6px 12px -8px rgb(0 0 0 / .18);
+  /* Fondo propio (tinte del módulo) para distinguir la barra de botones del contenido que pasa por debajo */
+  background: color-mix(in oklab, var(--mod-soft, var(--color-base-200)) 85%, var(--color-base-100)); }
 /* Fotos de campo elegibles para el anexo: miniatura cuadrada; elegida = contorno del módulo y marca. */
 .gb-foto { position: relative; width: 5.5rem; height: 5.5rem; border-radius: .75rem; overflow: hidden; cursor: pointer;
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--mod-line, var(--color-base-content)) 70%, transparent); }
 .gb-foto img { width: 100%; height: 100%; object-fit: cover; }
-.gb-foto-marca { position: absolute; top: .25rem; right: .25rem; display: none; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: .5rem; background: var(--mod-soft); color: var(--mod-ink); }
+/* Imagen propia del anexo: más ancha (lleva pie debajo) y con «quitar» (único rojo, solo icono, 24 px) sobre la imagen. */
+.gb-foto-ancha { width: 8rem; height: 6rem; cursor: default; }
+.gb-foto-quitar { position: absolute; top: .25rem; right: .25rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0;
+  border: 0; border-radius: .5rem; cursor: pointer; background: var(--color-base-100); color: var(--color-error);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-error) 35%, transparent); }
+.gb-foto-quitar:hover { background: color-mix(in oklab, var(--color-error) 14%, var(--color-base-100)); }
+/* Círculo de selección (como en las galerías): vacío = fuera del anexo; con el check y el color del módulo = incluida.
+   Tocar la foto la abre ampliada (visor con zoom); solo el círculo marca o desmarca. */
+.gb-foto-circulo { position: absolute; top: .25rem; left: .25rem; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; cursor: pointer; }
+.gb-circulo { display: grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 9999px; color: transparent;
+  border: 2px solid rgb(255 255 255 / .95); background: rgb(0 0 0 / .3); box-shadow: 0 0 0 1px rgb(0 0 0 / .25); transition: background-color .12s, color .12s, border-color .12s; }
+.gb-foto-circulo:hover .gb-circulo { background: rgb(0 0 0 / .5); }
+.gb-foto-circulo input:checked + .gb-circulo { background: var(--mod-ink); border-color: var(--mod-ink); color: var(--mod-soft); box-shadow: 0 0 0 2px rgb(255 255 255 / .9); }
+.gb-foto-circulo input:focus-visible + .gb-circulo { outline: 2px solid var(--mod-ink); outline-offset: 2px; }
 .gb-foto:has(input:checked) { box-shadow: 0 0 0 3px var(--mod-ink); }
-.gb-foto:has(input:checked) .gb-foto-marca { display: grid; }
-.gb-foto:has(input:focus-visible) { outline: 2px solid var(--mod-ink); outline-offset: 3px; }
 fieldset:disabled .gb-foto { cursor: default; }
+fieldset:disabled .gb-foto-circulo { pointer-events: none; }
 fieldset:disabled .gb-foto:not(:has(input:checked)) { display: none; }
+
+/* Lista de sitios en el celular (reg_base/lista_sitios.html): la tarjeta del proyecto elegido se distingue con el
+   pastel del módulo, contorno de su color, franja izquierda y una ficha con check (no solo el color). */
+.sitio-elegido { background: color-mix(in oklab, var(--mod-soft, var(--color-primary)) 70%, var(--color-base-100));
+  box-shadow: inset 4px 0 0 var(--mod-ink, var(--color-primary)), 0 0 0 1.5px var(--mod-ink, var(--color-primary)), var(--elev-1); }
+.sitio-elegido .font-medium { color: var(--mod-ink, var(--color-primary)); font-weight: 700; }
+.sitio-elegido-marca { display: inline-grid; place-items: center; flex-shrink: 0; width: 1.25rem; height: 1.25rem; border-radius: 9999px;
+  background: var(--mod-ink, var(--color-primary)); color: var(--color-base-100); }
+
+
+/* Menú lateral contraído (escritorio): solo iconos; el nombre sale al pasar el cursor (title). */
+.sb-mini { display: none; }
+@media (min-width: 48rem) {
+  #sidebar { transition: width .2s ease; }
+  .sidebar-colapsado #sidebar { width: 4.5rem; }
+  .sidebar-colapsado #sidebar .sb-texto { display: none; }
+  .sidebar-colapsado #sidebar .sb-logo { justify-content: center; padding-inline: 0; }
+  .sidebar-colapsado #sidebar .sb-logo > a { display: none; }
+  .sidebar-colapsado #sidebar .sb-mini { display: grid; }
+  .sidebar-colapsado #sidebar .sb-modulos { display: none; }   /* los módulos se cambian desde la cabecera; queda el icono del activo */
+  .sidebar-colapsado #sidebar .sb-app { justify-content: center; padding-inline: 0; }
+  .sidebar-colapsado #sidebar .sb-menu { padding-inline: .625rem; }
+  .sidebar-colapsado #sidebar .sb-menu > a { justify-content: center; padding-inline: 0; }
+  .sidebar-colapsado #sidebar .sb-seccion { font-size: 0; line-height: 0; padding-inline: 0; padding-top: .5rem; }
+}
+
+/* Flecha para contraer o expandir el menú: sobre el borde derecho de la barra (solo escritorio). */
+.sb-toggle { display: none; }
+@media (min-width: 48rem) {
+  .sb-toggle { position: absolute; z-index: 10; top: 1.125rem; right: -1rem; display: grid; place-items: center; width: 2rem; height: 2rem;
+    border-radius: 9999px; border: 1px solid color-mix(in oklab, var(--color-base-content) 18%, transparent); background: var(--color-base-100);
+    color: color-mix(in oklab, var(--color-base-content) 65%, transparent); box-shadow: 0 1px 3px rgb(0 0 0 / .12); cursor: pointer;
+    transition: color .15s, background-color .15s, border-color .15s; }
+  .sb-toggle:hover { color: var(--color-base-content); background: var(--color-base-200); }
+  .sb-toggle:focus-visible { outline: 2px solid var(--mod-ink, var(--color-primary)); outline-offset: 2px; }
+  .sb-toggle svg { transition: transform .2s ease; }
+  .sidebar-colapsado .sb-toggle svg { transform: rotate(180deg); }
+}

@@ -9,7 +9,7 @@ PREDETERMINADOS = {
     'txtss': ('concluir', 'reporte'),
     'construccion': ('emitir', 'reporte'),
     'construccion-base': ('emitir', 'reporte'),
-    'gabinete-base': ('emitir', 'informe'),
+    'gabinete-base': ('emitir', 'reporte'),
 }
 
 

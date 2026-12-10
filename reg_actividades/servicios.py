@@ -112,6 +112,7 @@ def construir_paso(registro, clave, paso, dato, user, puede_escribir, datos_por_
         hay = hay or (not w.vacio(d) if w.guarda_datos else nivel > 1)
         bloques.append({'pw': pw, 'widget': w, 'nivel': nivel, 'plantilla': w.plantilla,
                         'datos': d, 'errores': [], 'opcional': opcional, 'opcional_por_condicion': por_condicion,
+                        'cantidad': w.conteo(d, pw.config, ctx),
                         **w.contexto(d, pw.config, ctx)})
     return bloques, nivel_paso(niveles, hay)
 
@@ -155,6 +156,8 @@ def _boton(b):
     total, minimo = b.get('total'), b.get('minimo')
     es_foto = b['pw'].widget_slug in ('camera_widget', 'camera_libro_widget', 'imgs_desc_widget')
     conteo = '' if total is None or not es_foto or not b.get('contador', True) else (f'{total}/{minimo}' if minimo else str(total) if total else '')
+    if not es_foto and b.get('cantidad'):   # listas, hallazgos…: cuántos elementos tiene
+        conteo = str(b['cantidad'])
     # Texto fijo en la esquina (p. ej. «Libro de Obras»): por configuración del botón o por tipo de widget.
     texto = b['pw'].config.get('insignia') or getattr(b['widget'], 'insignia_texto', '')
     slug = b['pw'].widget_slug
@@ -167,7 +170,9 @@ def _boton(b):
     return {'slug': slug, 'galeria': b.get('etapa', '') if slug in FOTOS_SLUGS else '', 'icono': icono, 'estado': estado,
             'icono_clase': 'size-10' if icono in ('desfase', 'drone') else 'size-8',   # el desfase (dos marcadores y regla) necesita más tamaño para leerse
             'etiqueta': b.get('etiqueta') or b['widget'].nombre, 'insignia': texto or conteo,
-            'insignia_texto': bool(texto), 'conteo': conteo}
+            'insignia_texto': bool(texto), 'conteo': conteo,
+            # Con texto fijo en la esquina (Libro de Obras) el número de fotos va en su propia esquina derecha.
+            'cantidad_aparte': str(total) if texto and es_foto and total else ''}
 
 
 @transaction.atomic

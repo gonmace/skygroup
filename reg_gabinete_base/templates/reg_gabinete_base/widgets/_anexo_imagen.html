@@ -1,0 +1,8 @@
+<li class="w-32 space-y-1" data-gb-anexo-id="{% if f %}{{ f.pk }}{% else %}__id__{% endif %}">
+  <div class="gb-foto gb-foto-ancha">
+    <a href="{% if f %}{% url 'reg_fotos:imagen' f.pk %}{% else %}__imagen__{% endif %}" class="block h-full" title="Ver ampliada"><img src="{% if f %}{% url 'reg_fotos:miniatura' f.pk %}{% else %}__miniatura__{% endif %}" alt="{% if f %}{{ f.descripcion|default:'Imagen del anexo' }}{% else %}Imagen del anexo{% endif %}" loading="lazy"></a>
+    {% if puede_escribir %}<button type="button" class="gb-foto-quitar" data-gb-anexo-quitar title="Quitar del anexo" aria-label="Quitar esta imagen del anexo">{% include "components/icon.html" with name="trash" cls="size-3.5" %}</button>{% endif %}
+  </div>
+  {% if puede_escribir %}<input type="text" class="input input-xs w-full" maxlength="128" name="{{ b.prefijo }}__desc_{% if f %}{{ f.pk }}{% else %}__id__{% endif %}" value="{% if f %}{{ f.descripcion }}{% endif %}" placeholder="Pie (opcional)" aria-label="Pie de la imagen">
+  {% elif f.descripcion %}<p class="text-xs text-base-content/70">{{ f.descripcion }}</p>{% endif %}
+</li>

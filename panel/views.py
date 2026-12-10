@@ -911,6 +911,43 @@ def contratista_editar(request, pk=None):
     return render(request, 'panel/contratista_form.html', {'form': form, 'obj': obj})
 
 
+def _codigo_libre(empresa, nombre):
+    """Código para un contratista creado al paso sin código: iniciales del nombre (o su comienzo), sin repetir."""
+    from django.utils.text import slugify
+    palabras = [p for p in slugify(nombre).upper().split('-') if p]
+    base = (''.join(p[0] for p in palabras) if len(palabras) > 1 else (palabras[0][:8] if palabras else 'CT'))[:12]
+    usados = {c.upper() for c in Contratista.objects.filter(empresa=empresa, is_deleted=False)
+              .values_list('codigo', flat=True)}
+    codigo, n = base, 2
+    while codigo in usados:
+        codigo, n = f'{base}-{n}', n + 1
+    return codigo
+
+
+@empresa_requerida
+@requiere_capacidad('empresas.contratistas.manage')
+@require_POST
+def contratista_rapido(request):
+    """Crea un contratista sin salir del formulario en curso (p. ej. Reportes → Habilitar proyecto). JSON."""
+    datos = {'nombre': ' '.join(request.POST.get('nombre', '').split()), 'activo': True,
+             'codigo': request.POST.get('codigo', '').strip()}
+    if not datos['nombre']:
+        return JsonResponse({'ok': False, 'message': 'Escribe el nombre del contratista.'}, status=400)
+    if not datos['codigo']:
+        datos['codigo'] = _codigo_libre(request.empresa, datos['nombre'])
+    if Contratista.objects.filter(empresa=request.empresa, is_deleted=False,
+                                                      nombre__iexact=datos['nombre']).exists():
+        return JsonResponse({'ok': False, 'message': f'Ya existe el contratista «{datos["nombre"]}»: elígelo de la lista.'},
+                            status=400)
+    form = ContratistaForm(datos, empresa=request.empresa)
+    if not form.is_valid():
+        errores = [e for lista in form.errors.values() for e in lista]
+        return JsonResponse({'ok': False, 'message': ' '.join(errores) or 'Revisa los datos del contratista.'}, status=400)
+    obj = form.save()
+    return JsonResponse({'ok': True, 'id': obj.pk, 'nombre': obj.nombre, 'codigo': obj.codigo,
+                         'message': f'Contratista «{obj.nombre}» creado ({obj.codigo}).'})
+
+
 @empresa_requerida
 @requiere_capacidad('empresas.contratistas.manage')
 @require_POST

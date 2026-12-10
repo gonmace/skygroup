@@ -1,14 +1,15 @@
 {% load static %}
 {% if puede_escribir %}
 <div data-hallazgos data-prefijo="{{ b.prefijo }}" class="space-y-3">
+  {% if b.falta_imagen %}<div role="alert" class="alert alert-warning text-sm">{% include "components/icon.html" with name="camera" cls="size-5" %}<span>Hay observaciones: agrega al menos una imagen en <a class="link font-medium" href="{% url 'reg_fotos:galeria' tipo.clave r.pk b.etapa_imagenes %}">Imágenes</a> de este paso.</span></div>{% endif %}
   <ol class="space-y-3" data-hallazgos-filas>
     {% for f in b.filas %}{% include "reg_construccion_base/widgets/_fila_hallazgo.html" %}{% endfor %}
   </ol>
   <div data-hallazgos-eliminados>{% for pk in b.eliminados %}<input type="hidden" name="{{ b.prefijo }}__eliminar" value="{{ pk }}">{% endfor %}</div>
   <template data-hallazgos-plantilla>{% with f=b.fila_nueva %}{% include "reg_construccion_base/widgets/_fila_hallazgo.html" %}{% endwith %}</template>
   <button type="button" class="btn btn-success w-full gap-1 sm:btn-sm sm:w-auto" data-hallazgos-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar</button>
-  <label class="flex items-center gap-2 text-sm" data-hallazgos-sin><input type="checkbox" role="switch" name="{{ b.campo }}" class="toggle toggle-success toggle-sm" {% if b.sin_hallazgos %}checked{% endif %}> Sin hallazgos en esta visita</label>
-  <p class="text-xs text-base-content/60">Describe cada hallazgo de forma objetiva y medible: qué se observó, dónde y en qué magnitud.</p>
+  <label class="flex items-center gap-2 text-sm" data-hallazgos-sin><input type="checkbox" role="switch" name="{{ b.campo }}" class="toggle toggle-success toggle-sm" {% if b.sin_hallazgos %}checked{% endif %}> Sin observaciones en esta visita</label>
+  <p class="text-xs text-base-content/60">Describe cada observación de forma objetiva y medible: qué se observó, dónde y en qué magnitud.</p>
   {% include "reg_construccion_base/_criterios_severidad.html" %}
 </div>
 <script src="{% static 'js/reg-hallazgos.js' %}" defer></script>
@@ -22,7 +23,8 @@
     </a>
     <div class="flex shrink-0 flex-col items-end gap-1">{% include "reg_construccion_base/_severidad.html" %}{% if h.plazo %}<span class="text-xs text-base-content/60">Plazo {{ h.plazo|date:"d/m/Y" }}</span>{% endif %}</div>
   </li>
+
   {% endfor %}
 </ul>
-{% elif b.sin_hallazgos %}<p class="text-sm text-base-content/60">Se declaró «sin hallazgos» en esta visita.</p>
-{% else %}<p class="text-sm text-base-content/60">Todavía no hay hallazgos en esta visita.</p>{% endif %}
+{% elif b.sin_hallazgos %}<p class="text-sm text-base-content/60">Se declaró «sin observaciones» en esta visita.</p>
+{% else %}<p class="text-sm text-base-content/60">Todavía no hay observaciones en esta visita.</p>{% endif %}

@@ -37,6 +37,13 @@ class ProyectoGabinete(models.Model):
     moneda = models.CharField('Moneda', max_length=3, default='Bs')
     contratista = models.ForeignKey('empresas.Contratista', null=True, blank=True, on_delete=models.SET_NULL,
                                     related_name='+', verbose_name='Contratista')
+    # Umbrales de control del cronograma (PMBOK: plan de gestión del cronograma del servicio). Relativos, para cualquier proyecto.
+    spi_tolerado = models.DecimalField('SPI tolerado', max_digits=4, decimal_places=2, default='0.90',
+                                       help_text='Desde este SPI no se reporta atraso (0,90 = ±10 %).')
+    spi_critico = models.DecimalField('SPI crítico', max_digits=4, decimal_places=2, default='0.80',
+                                      help_text='Por debajo, y con atraso fuera de tolerancia, el estado es «Crítico».')
+    atraso_tolerado_pct = models.DecimalField('Atraso tolerado (% del plazo)', max_digits=4, decimal_places=1, default='3.0',
+                                              help_text='Un atraso de hasta este % del plazo del contrato se considera en plazo.')
     habilitado_en = models.DateTimeField('Habilitado el', null=True, blank=True, editable=False)
     habilitado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                        related_name='+', editable=False)
@@ -98,11 +105,17 @@ class ItemContrato(models.Model):
 
 
 class Hito(models.Model):
-    """Un ítem o un grupo de ítems elegidos de la planilla. No tiene fechas ni estado propios: salen de sus ítems."""
+    """Momento clave de la obra. Dos tipos:
+    - **De ítems**: uno o varios ítems de la planilla; su fecha y su avance salen de ellos (`fecha` vacía).
+    - **Con fecha propia**: sin ítems (aprobación de planos, entrega de otro contratista, un permiso…), con `fecha`.
+    `cumplido` es la fecha real en que se cumplió; la marca el supervisor en el reporte semanal y,
+    como en las planillas de pago, cada reporte lo ve cumplido solo si esa fecha no pasa de su corte."""
 
     base = models.ForeignKey(ProyectoGabinete, on_delete=models.CASCADE, related_name='hitos')
     nombre = models.CharField('Nombre del hito', max_length=150)
-    items = models.ManyToManyField(ItemContrato, related_name='hitos', verbose_name='Ítems')
+    items = models.ManyToManyField(ItemContrato, related_name='hitos', verbose_name='Ítems', blank=True)
+    fecha = models.DateField('Fecha programada', null=True, blank=True)
+    cumplido = models.DateField('Cumplido el', null=True, blank=True)
     orden = models.PositiveIntegerField(default=0)
 
     class Meta:
@@ -116,7 +129,7 @@ class Hito(models.Model):
 
 class LineaBase(models.Model):
     """Versión congelada de la línea base (`datos`: presupuesto, plazo, ítems e hitos; ver `servicios.foto_base`).
-    La 0 se crea al habilitar; las siguientes, al revisar la línea base por órdenes de cambio aprobadas."""
+    La 0 se crea al habilitar; las siguientes salen de una `ActualizacionBase` aprobada por el Coordinador."""
 
     base = models.ForeignKey(ProyectoGabinete, on_delete=models.CASCADE, related_name='versiones')
     version = models.PositiveIntegerField('Versión')
@@ -138,33 +151,49 @@ class LineaBase(models.Model):
 
 
 class OrdenCambio(models.Model):
-    """Orden de cambio, trabajo adicional o ampliación de plazo. Sigue viva de un informe a otro."""
+    """Solicitud de cambio o reclamo: una necesidad **identificada** para que se conozca (cantidades, actividades nuevas,
+    suspensión) con su impacto en precio y plazo. No modifica el contrato ni la línea base: la actividad puede ejecutarse
+    antes de la orden de cambio, que es otro proceso. Sigue viva de un informe a otro."""
 
     class Tipo(models.TextChoices):
-        CAMBIO = 'cambio', 'Orden de cambio'
-        ADICIONAL = 'adicional', 'Trabajo adicional'
-        PLAZO = 'plazo', 'Ampliación de plazo'
+        CANTIDADES = 'cantidades', 'Modificar cantidades'
+        NUEVAS = 'nuevas', 'Agregar actividades'
+        SUSPENSION = 'suspension', 'Suspender la obra'
+        # Impactos (dos casillas aparte en el formulario; se guardan junto con los tipos).
+        PRESUPUESTO = 'presupuesto', 'Impacto en el precio'
+        PLAZO = 'plazo', 'Impacto en el plazo'
+
+    IMPACTOS = ('presupuesto', 'plazo')
+    AYUDAS = {'cantidades': 'Más o menos de lo contratado, o dejar de hacer algo', 'nuevas': 'Trabajo que no está en el contrato',
+              'suspension': 'La obra se detiene por un tiempo',
+              'presupuesto': 'Sube o baja el monto del contrato', 'plazo': 'Cambia la fecha de fin'}
+
+    class Accion(models.TextChoices):
+        CANTIDAD = 'cantidad', 'Modificar cantidad (+/−)'
+        NUEVA = 'nueva', 'Agregar actividad'
+        SUPRIMIR = 'suprimir', 'Quitar actividad'
 
     class Estado(models.TextChoices):
-        SOLICITADA = 'solicitada', 'Solicitada'
-        REVISION = 'revision', 'En revisión'
-        APROBADA = 'aprobada', 'Aprobada'
-        RECHAZADA = 'rechazada', 'Rechazada'
+        # Seguimiento de la solicitud (no aprueba nada: el cambio formal del contrato es otro proceso).
+        SOLICITADA = 'solicitada', 'Identificado'
+        APROBADA = 'aprobada', 'Resuelto'
+        RECHAZADA = 'rechazada', 'Descartado'
 
     RESUELTOS = (Estado.APROBADA, Estado.RECHAZADA)
 
     base = models.ForeignKey(ProyectoGabinete, on_delete=models.CASCADE, related_name='cambios')
     numero = models.PositiveIntegerField('N°', default=0, editable=False)
-    tipo = models.CharField('Tipo', max_length=10, choices=Tipo.choices, default=Tipo.CAMBIO)
-    descripcion = models.TextField('Descripción')
+    tipos = models.JSONField('Qué cambia', default=list, blank=True)
+    descripcion = models.TextField('Necesidad identificada')
+    # Tabla opcional de ítems afectados (informativa): [{accion, item, codigo, descripcion, unidad, cantidad, precio_unitario}].
+    items = models.JSONField('Ítems afectados', default=list, blank=True)
     monto = models.DecimalField('Monto (+/−)', max_digits=16, decimal_places=2, default=CERO)
     dias = models.IntegerField('Días de plazo (+/−)', default=0)
-    fecha_solicitud = models.DateField('Fecha de solicitud')
+    fecha_solicitud = models.DateField('Fecha de identificación')
     estado = models.CharField('Estado', max_length=10, choices=Estado.choices, default=Estado.SOLICITADA)
-    fecha_resolucion = models.DateField('Fecha de aprobación o rechazo', null=True, blank=True)
-    # Versión de la línea base que ya recoge el cambio aprobado (vacía = falta revisar la línea base).
-    linea_base = models.ForeignKey(LineaBase, null=True, blank=True, on_delete=models.SET_NULL, related_name='cambios',
-                                   editable=False)
+    fecha_resolucion = models.DateField('Fecha de cierre', null=True, blank=True)
+    # Cada cambio de estado con su comentario: [{fecha 'dd/mm/aaaa', de, a, comentario, por, reporte (N°)}].
+    historial = models.JSONField('Seguimiento', default=list, blank=True)
 
     class Meta:
         verbose_name = 'Cambio o reclamo'
@@ -173,16 +202,53 @@ class OrdenCambio(models.Model):
         constraints = [models.UniqueConstraint(fields=['base', 'numero'], name='gb_cambio_numero_unico')]
 
     def __str__(self):
-        return f'{self.codigo} · {self.get_tipo_display()}'
+        return f'{self.codigo} · {self.tipos_texto}'
 
     @property
     def codigo(self):
-        return f'OC-{self.numero:02d}'
+        return f'CR-{self.numero:02d}'
+
+    @property
+    def tipos_etiquetas(self):
+        etiquetas = dict(self.Tipo.choices)
+        return [etiquetas[t] for t in self.Tipo.values if t in (self.tipos or []) and t in etiquetas]
+
+    @property
+    def que_cambia(self):
+        """Solo los tipos de cambio (sin las casillas de impacto en precio y plazo)."""
+        etiquetas = dict(self.Tipo.choices)
+        return [etiquetas[t] for t in self.Tipo.values if t in (self.tipos or []) and t not in self.IMPACTOS]
+
+    @property
+    def tipos_texto(self):
+        return ' · '.join(self.tipos_etiquetas) or 'Sin tipo'
+
+    @staticmethod
+    def impacto_item(accion, cantidad, precio):
+        """Monto de una fila de ítems: nueva = +cantidad×P.U.; cantidad = variación (±)×P.U.; suprimir = −cantidad contratada×P.U."""
+        c, p = Decimal(str(cantidad or 0)), Decimal(str(precio or 0))
+        valor = abs(c) * p if accion == 'suprimir' else c * p
+        return (-valor if accion == 'suprimir' else valor).quantize(Decimal('0.01'))
+
+    @property
+    def items_filas(self):
+        return [{**f, 'monto': self.impacto_item(f.get('accion'), f.get('cantidad'), f.get('precio_unitario')),
+                 'con_precio': Decimal(str(f.get('precio_unitario') or 0)) > 0,
+                 'accion_texto': dict(self.Accion.choices).get(f.get('accion'), '')} for f in (self.items or [])]
+
+    @property
+    def con_precios(self):
+        """True si algún ítem afectado trae precio unitario (sin precios no hay monto ni total que mostrar)."""
+        return any(Decimal(str(f.get('precio_unitario') or 0)) > 0 for f in (self.items or []))
+
+    @property
+    def items_total(self):
+        return sum((f['monto'] for f in self.items_filas), CERO)
 
     def estado_al(self, fecha):
         """Estado que tenía en `fecha`: una resolución posterior todavía no existía."""
         if self.estado in self.RESUELTOS and self.fecha_resolucion and self.fecha_resolucion > fecha:
-            return self.Estado.REVISION
+            return self.Estado.SOLICITADA   # todavía no estaba resuelto
         return self.Estado(self.estado)
 
     def save(self, *args, **kwargs):
@@ -191,10 +257,130 @@ class OrdenCambio(models.Model):
         super().save(*args, **kwargs)
 
 
+class ActualizacionBase(models.Model):
+    """Trámite para actualizar la línea base de un servicio ya vigente (PMBOK: control integrado de cambios). La base solo
+    cambia con un cambio **aprobado**: el supervisor del servicio la prepara sobre las tablas de trabajo y la envía; el
+    Coordinador la aprueba (nace una `LineaBase` nueva) o la devuelve. Cada una guarda el documento que la respalda
+    (contrato modificatorio, orden de cambio, orden de trabajo…) y los cambios y reclamos que atiende, que al aprobarla
+    quedan Resueltos. Solo hay una abierta por servicio."""
+
+    class Estado(models.TextChoices):
+        PREPARACION = 'preparacion', 'En preparación'
+        ENVIADA = 'enviada', 'Por aprobar'
+        APROBADA = 'aprobada', 'Aprobada'
+        DESCARTADA = 'descartada', 'Descartada'
+
+    ABIERTAS = (Estado.PREPARACION, Estado.ENVIADA)
+
+    class Documento(models.TextChoices):
+        CONTRATO = 'contrato', 'Contrato modificatorio'
+        ORDEN_CAMBIO = 'orden_cambio', 'Orden de cambio'
+        ORDEN_TRABAJO = 'orden_trabajo', 'Orden de trabajo'
+        OTRO = 'otro', 'Otro documento'
+
+    base = models.ForeignKey(ProyectoGabinete, on_delete=models.CASCADE, related_name='actualizaciones')
+    estado = models.CharField('Estado', max_length=12, choices=Estado.choices, default=Estado.PREPARACION)
+    documento_tipo = models.CharField('Documento de respaldo', max_length=14, choices=Documento.choices)
+    documento_otro = models.CharField('Nombre del documento', max_length=100, blank=True,
+                                      help_text='Solo si el documento es «Otro documento».')
+    documento_numero = models.CharField('N° del documento', max_length=60, blank=True)
+    documento_fecha = models.DateField('Fecha del documento')
+    motivo = models.CharField('Motivo', max_length=300)
+    vigente_desde = models.DateField('Rige desde')
+    cambios = models.ManyToManyField(OrdenCambio, blank=True, related_name='actualizaciones', verbose_name='Cambios y reclamos que atiende')
+    preparada_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    creada = models.DateTimeField(auto_now_add=True)
+    enviada_en = models.DateTimeField(null=True, blank=True)
+    revisada_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    revisada_en = models.DateTimeField(null=True, blank=True)
+    # Cada devolución del Coordinador: [{fecha 'dd/mm/aaaa', por, comentario}].
+    devoluciones = models.JSONField(default=list, blank=True)
+    version = models.OneToOneField(LineaBase, null=True, blank=True, on_delete=models.SET_NULL, related_name='actualizacion')
+
+    class Meta:
+        verbose_name = 'Actualización de la línea base'
+        verbose_name_plural = 'Actualizaciones de la línea base'
+        ordering = ['-creada', '-pk']
+        constraints = [models.UniqueConstraint(fields=['base'], condition=Q(estado__in=['preparacion', 'enviada']),
+                                               name='gb_actualizacion_abierta_unica')]
+
+    def __str__(self):
+        return f'{self.base} · {self.documento}'
+
+    @property
+    def documento(self):
+        """«Contrato modificatorio N° 2 del 05/12/2026» (sin «N° …» si no se indicó el número)."""
+        numero = f' N° {self.documento_numero}' if self.documento_numero else ''
+        nombre = self.documento_otro if self.documento_tipo == self.Documento.OTRO and self.documento_otro else self.get_documento_tipo_display()
+        return f'{nombre}{numero} del {self.documento_fecha:%d/%m/%Y}'
+
+    @property
+    def abierta(self):
+        return self.estado in self.ABIERTAS
+
+
+class ComentarioObservacion(models.Model):
+    """Comentario del supervisor sobre una observación de campo que sigue abierta, hecho en el capítulo Calidad de un
+    reporte (uno por observación y reporte). No cierra ni modifica la observación: la complementa; con el comentario, la
+    observación pendiente cuenta como atendida en ese reporte."""
+
+    hallazgo = models.ForeignKey('reg_construccion_base.Hallazgo', on_delete=models.CASCADE, related_name='comentarios_gabinete')
+    informe = models.ForeignKey('RegGabineteBase', on_delete=models.CASCADE, related_name='comentarios_observaciones')
+    texto = models.TextField('Comentario')
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    creado = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Comentario de observación'
+        verbose_name_plural = 'Comentarios de observaciones'
+        constraints = [models.UniqueConstraint(fields=['hallazgo', 'informe'], name='gb_comentario_obs_unico')]
+
+    def __str__(self):
+        return f'Comentario de {self.hallazgo.codigo}'
+
+
+class CierreObservacion(models.Model):
+    """Observación de Supervisión Campo cerrada desde el capítulo Calidad de un reporte de Gabinete, con su argumento y sus
+    imágenes (fotos del reporte, etapa `gb_cierre-<observación>`). Cierra de verdad la observación (fecha = corte); se puede
+    reabrir mientras el reporte donde se cerró no esté emitido."""
+
+    hallazgo = models.OneToOneField('reg_construccion_base.Hallazgo', on_delete=models.CASCADE, related_name='cierre_gabinete')
+    informe = models.ForeignKey('RegGabineteBase', on_delete=models.CASCADE, related_name='cierres')
+    argumento = models.TextField('Argumento del cierre')
+    # Estado que tenía la observación antes de cerrarla (para reabrirla).
+    estado_previo = models.CharField(max_length=10, editable=False)
+    cerrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Cierre de observación'
+        verbose_name_plural = 'Cierres de observaciones'
+
+    def __str__(self):
+        return f'Cierre de {self.hallazgo.codigo}'
+
+    @property
+    def etapa_fotos(self):
+        return f'gb_cierre-{self.hallazgo_id}'
+
+    def fotos(self):
+        from django.contrib.contenttypes.models import ContentType
+        from reg_fotos.models import Foto
+        return Foto.objects.filter(content_type=ContentType.objects.get_for_model(RegGabineteBase),
+                                   object_id=self.informe_id, etapa=self.etapa_fotos).order_by('orden', 'id')
+
+
 class PlanillaPago(models.Model):
-    """Planilla (certificado) de pago. Su estado sale de las fechas, así un informe viejo la muestra como estaba."""
+    """Planilla (certificado) de pago o anticipo. Su estado sale de las fechas, así un informe viejo la muestra como estaba.
+    Un anticipo (adelanto) se paga pero no es avance de obra: no cuenta como certificado ni baja el saldo del presupuesto."""
+
+    class Tipo(models.TextChoices):
+        AVANCE = 'avance', 'Planilla de avance'
+        ANTICIPO = 'anticipo', 'Anticipo'
 
     base = models.ForeignKey(ProyectoGabinete, on_delete=models.CASCADE, related_name='planillas')
+    tipo = models.CharField('Tipo', max_length=10, choices=Tipo.choices, default=Tipo.AVANCE)
     numero = models.CharField('N° de planilla', max_length=30)
     monto = models.DecimalField('Monto', max_digits=16, decimal_places=2, validators=POSITIVO)
     presentada = models.DateField('Presentada')
@@ -207,7 +393,11 @@ class PlanillaPago(models.Model):
         ordering = ['presentada', 'pk']
 
     def __str__(self):
-        return f'Planilla {self.numero}'
+        return f'{"Anticipo" if self.es_anticipo else "Planilla"} {self.numero}'
+
+    @property
+    def es_anticipo(self):
+        return self.tipo == self.Tipo.ANTICIPO
 
     def estado_al(self, fecha):
         """('pagada' | 'aprobada' | 'presentada', texto) a la fecha."""

@@ -1,0 +1,31 @@
+{# Equipo de un servicio: casillas de supervisores (Rol Ejecutor) y especialistas (Rol Especialista) en Reportes, y el PMO (una persona con el cargo «Project Manager»). Usa: clave (sufijo de los nombres: sup_<clave>, esp_<clave>, pmo_<clave>), supervisores, especialistas, pmos, sup_marcados, esp_marcados, pmo_marcado (ids, opcionales). #}
+<div class="grid gap-3 sm:col-span-full sm:grid-cols-2">
+  <fieldset>
+    <legend class="mb-1 text-sm font-medium">Supervisores <span class="font-normal text-base-content/60">(Ejecutor)</span></legend>
+    <div class="grid max-h-36 gap-1 overflow-y-auto rounded-xl border border-base-content/15 p-2">
+      {% for m in supervisores %}
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="sup_{{ clave }}" value="{{ m.pk }}" data-equipo="sup" class="checkbox checkbox-sm"{% if m.pk in sup_marcados %} checked{% endif %}> {{ m.user.get_full_name|default:m.user.email }}</label>
+      {% empty %}
+      <p class="text-xs text-base-content/60">Nadie tiene el Rol Ejecutor en Reportes. Se asigna en Reportes → Roles.</p>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend class="mb-1 text-sm font-medium">Especialistas</legend>
+    <div class="grid max-h-36 gap-1 overflow-y-auto rounded-xl border border-base-content/15 p-2">
+      {% for m in especialistas %}
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="esp_{{ clave }}" value="{{ m.pk }}" data-equipo="esp" class="checkbox checkbox-sm"{% if m.pk in esp_marcados %} checked{% endif %}> {{ m.user.get_full_name|default:m.user.email }}</label>
+      {% empty %}
+      <p class="text-xs text-base-content/60">Nadie tiene el Rol Especialista en Reportes. Se asigna en Reportes → Roles.</p>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div class="sm:col-span-full">
+    <label for="pmo_{{ clave }}" class="mb-1 block text-sm font-medium">PMO responsable <span class="font-normal text-base-content/60">(sale en el Reporte ejecutivo)</span></label>
+    <select id="pmo_{{ clave }}" name="pmo_{{ clave }}" data-equipo-pmo class="select w-full sm:max-w-sm">
+      <option value="">Sin PMO</option>
+      {% for m in pmos %}<option value="{{ m.pk }}"{% if m.pk == pmo_marcado %} selected{% endif %}>{{ m.user.get_full_name|default:m.user.email }}</option>{% endfor %}
+    </select>
+    {% if not pmos %}<p class="mt-1 text-xs text-base-content/60">Nadie tiene el cargo «Project Manager». Se crea en Inicio → Cargos y se asigna en Usuarios.</p>{% endif %}
+  </div>
+</div>

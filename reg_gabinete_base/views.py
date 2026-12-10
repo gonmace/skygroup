@@ -1,11 +1,15 @@
 """Informes semanales: lista, alta, pantalla de escritorio por capítulos, emisión y PDF."""
+from datetime import date
+from urllib.parse import quote
+
 from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -15,27 +19,31 @@ from reg_actividades import servicios as pasos
 from reg_actividades.models import DatoPaso
 from reg_actividades.terminos import terminos
 from reg_actividades.widgets.base import Contexto
-from reg_base import acciones, revisiones
+from reg_base import acciones, habilitacion, revisiones
 from reg_base.acceso import acceso_tipo
 from reg_base.alcance import puede_escribir, registros_visibles
 from reg_base.estado import color_estado
 from reg_base.tipos import tipo
 
+from reg_fotos.models import Foto
+
 from . import servicios
 
 
 def pestanas(activa, puede_gestionar):
-    """Pestañas de Supervisión Gabinete: Informes y, para quien gestiona, Línea base (antes dos entradas del menú)."""
+    """Pestañas de Supervisión Gabinete: Reportes y, para quien gestiona, Línea base (antes dos entradas del menú)."""
     from django.urls import reverse
     if not puede_gestionar:
         return []
-    return [{'nombre': 'Informes', 'url': reverse('reg_gabinete_base:lista'), 'activa': activa == 'informes'},
+    return [{'nombre': 'Reportes', 'url': reverse('reg_gabinete_base:lista'), 'activa': activa == 'informes'},
             {'nombre': 'Línea base', 'url': reverse('reg_gabinete_base:proyectos'), 'activa': activa == 'linea_base'}]
 
 from .forms import NuevoInformeForm
-from .models import CLAVE, ProyectoGabinete, RegGabineteBase
+from proyectos import estados
+from .models import CLAVE, ActualizacionBase, LineaBase, ProyectoGabinete, RegGabineteBase
 
 POR_PAGINA = 25
+ESTADOS_FILTRO = {'rojo': 3, 'amarillo': 1, 'verde': 2}   # situación del reporte → `orden_estado`
 
 
 def _acceso(*caps):
@@ -60,19 +68,174 @@ def lista(request):
         sel = int(request.GET.get('servicio', ''))
     except ValueError:
         sel = next((pg.servicio_id for pg in habilitados if str(pg.proyecto_id) == request.GET.get('proyecto')), None)
-    if sel is not None:
-        qs = qs.filter(servicio_id=sel)
-    pagina = Paginator(qs.with_estado().select_related('proyecto', 'servicio', 'user').order_by('-fecha', '-id'),
+    if sel is None and len(habilitados) == 1:   # con un solo servicio no hay nada que elegir
+        sel = habilitados[0].servicio_id
+    qs = qs.filter(servicio_id=sel) if sel is not None else qs.none()   # los reportes salen al elegir un servicio
+    # Mismos filtros que Supervisión Campo: situación del reporte y rango de fechas de corte.
+    estado = request.GET.get('estado', '')
+    desde, hasta = request.GET.get('desde', ''), request.GET.get('hasta', '')
+    qs = qs.with_estado()
+    if estado in ESTADOS_FILTRO:
+        qs = qs.filter(orden_estado=ESTADOS_FILTRO[estado])
+    for campo, valor in (('fecha__gte', desde), ('fecha__lte', hasta)):
+        try:
+            qs = qs.filter(**{campo: date.fromisoformat(valor)}) if valor else qs
+        except ValueError:
+            pass
+    pagina = Paginator(qs.select_related('proyecto', 'servicio__contratista', 'user').order_by('-fecha', '-id'),
                        POR_PAGINA).get_page(request.GET.get('page'))
     for r in pagina:
         r.color = color_estado(r)
+        r.eliminable = puede_eliminar(user, r)
+        med = servicios.medicion(r) if r.has_widgets or r.concluido else None
+        r.avance_pct = med['ind']['pct_real'] if med else 0
     puede_gestionar = tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa)
+    servicios_gb = _servicios_lista(request, puede_gestionar)
+    actualizar_sel = next((f['actualizar'] for f in servicios_gb if f['s'].pk == sel), None)   # antes de filtrar por la búsqueda
+    nuevo_pk = request.session.pop('gb_nuevo', None)   # el reporte recién creado parpadea una vez
+    q = request.GET.get('q', '').strip()
+    if q:   # la búsqueda filtra la tabla de arriba por código, proyecto o servicio (como en Supervisión Campo)
+        buscado = q.lower()
+        servicios_gb = [f for f in servicios_gb if buscado in ' '.join(
+            (f['s'].proyecto.codigo or '', f['s'].proyecto.nombre, f['s'].nombre)).lower()]
     return render(request, 'reg_gabinete_base/lista.html', {
         'pestanas': pestanas('informes', puede_gestionar), 'pagina': pagina, 'habilitados': habilitados, 'sel': sel,
+        'estado': estado, 'desde': desde, 'hasta': hasta, 'q': q,
+        'servicios_gb': servicios_gb, 'actualizar_sel': actualizar_sel, 'nuevo_pk': nuevo_pk, 'resumen': {
+            'servicios': len(servicios_gb), 'vigentes': sum(1 for f in servicios_gb if f['pg'] and f['pg'].habilitado),
+            'sin_base': sum(1 for f in servicios_gb if not (f['pg'] and f['pg'].habilitado)),
+            'borradores': sum(f['borradores'] for f in servicios_gb)},
         'varios': con_varios_servicios(empresa),
         'sel_proyecto': next((pg.proyecto_id for pg in habilitados if pg.servicio_id == sel), None),
         'puede_nuevo': tiene_capacidad(user, 'reg.cargar_datos', empresa),
         'puede_gestionar': puede_gestionar})
+
+
+def _servicios_lista(request, coordina):
+    """Arriba de la lista: los servicios habilitados para Gabinete (Reportes → Proyectos) que la persona ve, con su
+    línea base. Antes del primer reporte hay que prepararla (Coordinador o supervisor del equipo del servicio)."""
+    from django.db.models import Count
+    from django.urls import reverse
+    empresa, user = request.empresa, request.user
+    qs = habilitacion.servicios_habilitados(empresa, 'gabinete')
+    if not (coordina or user.is_superuser or tiene_capacidad(user, 'reg.alcance.todo', empresa)):
+        qs = qs.filter(pk__in=habilitacion.servicios_del_usuario(user, empresa))
+    supervisa = set(habilitacion.servicios_supervisados(user, empresa, 'gabinete').values_list('pk', flat=True))
+    crea = tiene_capacidad(user, 'reg.cargar_datos', empresa)
+    from django.db.models import Max, Q
+    abiertas = {a.base.servicio_id: a for a in ActualizacionBase.objects.filter(
+        base__empresa=empresa, estado__in=ActualizacionBase.ABIERTAS).select_related('base')}
+    aprueba = tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa)
+    versiones = dict(LineaBase.objects.filter(base__empresa=empresa).values_list('base_id').annotate(v=Max('version')))
+    por_servicio = {x['servicio_id']: x for x in _visibles(request).vigentes().order_by().values('servicio_id')
+                    .annotate(n=Count('pk'), borradores=Count('pk', filter=Q(concluido=False)), ultimo=Max('fecha'))}
+    filas = []
+    for s in (qs.select_related('proyecto', 'proyecto__estado_por', 'contratista', 'gabinete')
+              .order_by('proyecto__codigo', 'proyecto__nombre', 'orden', 'pk')):
+        pg = s.gabinete if hasattr(s, 'gabinete') else None
+        prepara = coordina or s.pk in supervisa
+        supervisores, _ = habilitacion.equipo(s)
+        if pg is None:
+            estado, clase = 'Sin línea base', 'badge-error'
+            accion = (('Agregar línea base', reverse('reg_gabinete_base:habilitar')
+                       + f'?proyecto={s.proyecto_id}&servicio={s.pk}', 'plus') if prepara else None)
+        elif not pg.habilitado:
+            estado, clase = 'En preparación', 'badge-warning'
+            accion = ('Continuar línea base', reverse('reg_gabinete_base:continuar', args=[pg.pk]), 'pencil') if prepara else None
+        else:
+            estado, clase = 'Vigente', 'badge-success'
+            accion = (('Nuevo reporte', reverse('reg_gabinete_base:nuevo') + f'?proyecto={s.proyecto_id}&servicio={s.pk}', 'plus')
+                      if crea else None)
+        # Actualizar la línea base de un servicio vigente: la prepara el supervisor y la aprueba el Coordinador.
+        actualizar = None
+        if pg is not None and pg.habilitado:
+            abierta = abiertas.get(s.pk)
+            if abierta is None:
+                actualizar = ('Actualizar línea base', reverse('reg_gabinete_base:actualizar', args=[pg.pk])) if prepara else None
+            else:
+                estado, clase = ('Por aprobar' if abierta.estado == ActualizacionBase.Estado.ENVIADA else 'En actualización'), 'badge-warning'
+                if abierta.estado == ActualizacionBase.Estado.ENVIADA:
+                    # 3.er valor: espera la aprobación de quien mira (el Coordinador) → icono animado
+                    actualizar = ('Revisar y aprobar la actualización' if aprueba else 'Ver la actualización',
+                                  reverse('reg_gabinete_base:linea_base', args=[pg.pk]), bool(aprueba)) if (prepara or aprueba) else None
+                elif prepara:
+                    actualizar = ('Continuar actualización', reverse('reg_gabinete_base:continuar', args=[pg.pk]))
+        datos = por_servicio.get(s.pk, {})
+        pr = s.proyecto   # fase y estado del proyecto, como en Supervisión Campo (reg_base.lista_sitios.completar_sitios)
+        quien = pr.estado_por.get_full_name() if pr.estado_por_id else ''
+        detalle = ' · '.join(filter(None, (f'Desde el {pr.fecha_estado:%d/%m/%Y}' if pr.fecha_estado else '', quien, pr.estado_motivo or '')))
+        filas.append({'s': s, 'pg': pg, 'estado': estado, 'fase_info': estados.info(empresa, pr.fase, estados.FASES) if pr.fase else None,
+                      'estado_info': estados.info(empresa, pr.estado), 'estado_detalle': detalle, 'n_reportes': datos.get('n', 0),
+                      'borradores': datos.get('borradores', 0), 'ultimo': datos.get('ultimo'), 'clase': clase, 'accion': accion, 'actualizar': actualizar,
+                      'version': servicios.texto_version(versiones[pg.pk]) if pg is not None and pg.pk in versiones else '',
+                      'ver_base': reverse('reg_gabinete_base:linea_base', args=[pg.pk]) if pg else '',
+                      'supervisores': ', '.join(habilitacion.nombre_persona(m) for m in supervisores)})
+    return filas
+
+
+def _crear_reporte(request, form, habilitados):
+    """Crea el reporte con lo que `form` ya validó (proyecto, servicio y fecha de corte). Devuelve el reporte o None, con el
+    motivo en `form`."""
+    empresa, user = request.empresa, request.user
+    d = form.cleaned_data
+    pg = habilitados.get(servicio=d['servicio'])
+    ultimo = (RegGabineteBase.objects.filter(empresa=empresa, servicio=d['servicio'], is_deleted=False)
+              .order_by('-fecha').first())
+    if d['fecha'] < pg.fecha_inicio:
+        form.add_error('fecha', f'El contrato empieza el {pg.fecha_inicio:%d/%m/%Y}.')
+    elif ultimo and d['fecha'] <= ultimo.fecha:
+        form.add_error('fecha', f'El corte debe ser posterior al del reporte {ultimo.numero} ({ultimo.fecha:%d/%m/%Y}).')
+    else:
+        try:
+            return RegGabineteBase.objects.create(
+                empresa=empresa, proyecto=d['proyecto'], servicio=d['servicio'], fecha=d['fecha'],
+                user=habilitacion.responsable_para(d['servicio'], user), periodo_desde=servicios.inicio_de_periodo(pg, d['fecha']))
+        except ValidationError as exc:
+            form.add_error(None, exc.messages[0])
+        except IntegrityError:
+            form.add_error(None, 'Otra persona acaba de crear un reporte de este servicio: vuelve a intentarlo.')
+    return None
+
+
+@require_POST
+@_acceso('reg.cargar_datos')
+def crear(request):
+    """El «+» del servicio en la lista: crea ya el reporte con corte de **hoy** y vuelve a la lista, donde queda arriba y
+    parpadea para abrirlo e ingresar los datos. Sin formulario. El corte debe ser posterior al del último reporte."""
+    empresa = request.empresa
+    habilitados = ProyectoGabinete.objects.filter(empresa=empresa, habilitado_en__isnull=False)
+    try:
+        pg = habilitados.select_related('proyecto', 'servicio').get(servicio_id=int(request.POST.get('servicio', '')))
+    except (ValueError, ProyectoGabinete.DoesNotExist):
+        raise Http404
+    ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    def responder(ok, texto):
+        if ajax:   # la página no se recarga: `data-ajax` muestra el aviso y vuelve a pedir la tabla de reportes
+            return JsonResponse({'ok': ok, 'message': texto, 'mensajes': [{'texto': texto, 'tipo': 'success' if ok else 'error'}]},
+                                status=200 if ok else 400)
+        (messages.success if ok else messages.error)(request, texto)
+        return redirect(reverse('reg_gabinete_base:lista') + f'?servicio={pg.servicio_id}#reportes')
+
+    reportes = RegGabineteBase.objects.filter(empresa=empresa, servicio_id=pg.servicio_id, is_deleted=False)
+    borrador = reportes.filter(concluido=False).order_by('-fecha').first()
+    if borrador:   # uno a la vez: evita acumular reportes vacíos con cada clic
+        return responder(False, f'Ya hay un reporte en borrador (n.º {borrador.numero}, corte del {borrador.fecha:%d/%m/%Y}): '
+                                'ábrelo y emítelo antes de crear otro.')
+    fecha, desde = servicios.corte_de_hoy(empresa, pg)
+    if fecha is None:   # un reporte nunca lleva un corte a futuro
+        ultimo = reportes.order_by('-fecha').first()
+        return responder(False, (f'Hoy ya está cubierto por el reporte {ultimo.numero} (corte del {ultimo.fecha:%d/%m/%Y}): '
+                                 f'el siguiente se puede crear desde el {desde:%d/%m/%Y}.') if ultimo else
+                         f'El contrato empieza el {pg.fecha_inicio:%d/%m/%Y}: todavía no se puede crear un reporte.')
+    form = NuevoInformeForm({'proyecto': pg.proyecto_id, 'servicio': pg.servicio_id, 'fecha': fecha.isoformat()},
+                            empresa=empresa, usuario=request.user)
+    r = _crear_reporte(request, form, habilitados) if form.is_valid() else None
+    if r is None:
+        return responder(False, ' '.join(m for lista in form.errors.values() for m in lista) or 'No se pudo crear el reporte.')
+    request.session['gb_nuevo'] = r.pk
+    return responder(True, f'Reporte {r.numero} de {nombre_con_servicio(r.proyecto, r.servicio)} creado, con corte de hoy '
+                           f'({r.fecha:%d/%m/%Y}).')
 
 
 @_acceso('reg.cargar_datos')
@@ -80,39 +243,21 @@ def nuevo(request):
     empresa, user = request.empresa, request.user
     habilitados = ProyectoGabinete.objects.filter(empresa=empresa, habilitado_en__isnull=False)
     if not habilitados.exists():
-        messages.info(request, 'Primero habilita un proyecto para Supervisión Gabinete: sin su línea base no hay '
-                               'contra qué medir el avance.')
-        return redirect('reg_gabinete_base:proyectos')
+        messages.info(request, 'Primero prepara la línea base del servicio: sin ella no hay contra qué medir el avance.')
+        return redirect('reg_gabinete_base:lista')
     try:
         pg = habilitados.filter(proyecto_id=int(request.GET.get('proyecto', ''))).order_by('servicio__orden', 'pk')
         pg = pg.filter(servicio_id=int(request.GET['servicio'])).first() if request.GET.get('servicio') else pg.first()
     except ValueError:
         pg = None
-    inicial = ({'proyecto': pg.proyecto_id, 'servicio': pg.servicio_id, 'fecha': servicios.proximo_corte(empresa, pg)}
+    inicial = ({'proyecto': pg.proyecto_id, 'servicio': pg.servicio_id, 'fecha': servicios.corte_de_hoy(empresa, pg)[0] or date.today()}
                if pg else {})
-    form = NuevoInformeForm(request.POST or None, initial=inicial, empresa=empresa, usuario=user,
-                            puede_elegir_responsable=tiene_capacidad(user, 'reg.cambiar_responsable', empresa))
+    form = NuevoInformeForm(request.POST or None, initial=inicial, empresa=empresa, usuario=user)
     if request.method == 'POST' and form.is_valid():
-        d = form.cleaned_data
-        pg = habilitados.get(servicio=d['servicio'])
-        ultimo = (RegGabineteBase.objects.filter(empresa=empresa, servicio=d['servicio'], is_deleted=False)
-                  .order_by('-fecha').first())
-        if d['fecha'] < pg.fecha_inicio:
-            form.add_error('fecha', f'El contrato empieza el {pg.fecha_inicio:%d/%m/%Y}.')
-        elif ultimo and d['fecha'] <= ultimo.fecha:
-            form.add_error('fecha', f'El corte debe ser posterior al del informe {ultimo.numero} ({ultimo.fecha:%d/%m/%Y}).')
-        else:
-            try:
-                r = RegGabineteBase.objects.create(
-                    empresa=empresa, proyecto=d['proyecto'], servicio=d['servicio'], fecha=d['fecha'],
-                    user=d.get('user') or user, periodo_desde=servicios.inicio_de_periodo(pg, d['fecha']))
-            except ValidationError as exc:
-                form.add_error(None, exc.messages[0])
-            except IntegrityError:
-                form.add_error(None, 'Otra persona acaba de crear un informe de este servicio: vuelve a intentarlo.')
-            else:
-                messages.success(request, f'Informe semanal {r.numero} de {nombre_con_servicio(r.proyecto, r.servicio)} creado.')
-                return redirect('reg_gabinete_base:detalle', pk=r.pk)
+        r = _crear_reporte(request, form, habilitados)
+        if r:
+            messages.success(request, f'Reporte {r.numero} de {nombre_con_servicio(r.proyecto, r.servicio)} creado.')
+            return redirect('reg_gabinete_base:detalle', pk=r.pk)
     return render(request, 'reg_gabinete_base/nuevo.html', {'form': form})
 
 
@@ -122,7 +267,11 @@ def _estado_capitulo(bloques):
     if obligatorios:
         color = pasos.nivel_paso(obligatorios, False)
         return {'verde': ('ok', 'Completo'), 'amarillo': ('parcial', 'Parcial'), 'rojo': ('vacio', 'Sin datos')}[color]
-    if bloques and all(b['nivel'] >= 3 for b in bloques):
+    # Capítulo solo con opcionales: a medias si alguno lo está; completo si hay algo completo y nada a medias (un opcional
+    # vacío no lo impide).
+    if any(b['nivel'] == 2 for b in bloques):
+        return 'parcial', 'Con pendientes'   # observaciones abiertas, no datos por llenar
+    if any(b['nivel'] >= 3 for b in bloques) and all(b['nivel'] >= 3 or b['nivel'] <= 1 for b in bloques):
         return 'ok', 'Completo'
     return 'opcional', 'Opcional'
 
@@ -137,13 +286,15 @@ def _pantalla(request, r, nombre, errores=None, post=None, status=200):
         bloques, _ = pasos.construir_paso(r, CLAVE, a.paso, datos.get(a.paso.nombre), user, escribe, datos)
         estado, texto = _estado_capitulo(bloques)
         capitulo = {'paso': a.paso, 'bloques': bloques, 'estado': estado, 'estado_texto': texto,
-                    'n': len(capitulos) + 1}
+                    'n': len(capitulos) + 1, 'opcional': not any(not b['opcional'] for b in bloques)}
         capitulos.append(capitulo)
         if a.paso.nombre == nombre:
             actual = capitulo
     if nombre and actual is None:
-        raise Http404('Ese capítulo no pertenece a la plantilla del informe.')
-    actual = actual or (capitulos[0] if capitulos else None)
+        raise Http404('Ese capítulo no pertenece a la plantilla del reporte.')
+    if actual is None and capitulos:   # sin capítulo pedido: el primero con datos pendientes (si está en borrador)
+        pendientes = [c for c in capitulos if c['estado'] in ('vacio', 'parcial')] if escribe and not r.concluido else []
+        actual = (pendientes or capitulos)[0]
     if errores and actual:
         for b in actual['bloques']:
             b['errores'] = errores.get(b['pw'].widget_slug, [])
@@ -157,12 +308,18 @@ def _pantalla(request, r, nombre, errores=None, post=None, status=200):
     puede_emitir = tiene_capacidad(user, 'reg.concluir', empresa) and not r.concluido
     faltan = servicios.faltan_para_emitir(r) if puede_emitir else []
     med = servicios.medicion(r)
+    # Sin el avance físico de la semana cargado, los indicadores darían «Crítico» por falta de datos, no por atraso.
+    cap_avance = next((c for c in capitulos if c['paso'].nombre == 'gb_avance_fisico'), None)
+    avance_pendiente = bool(cap_avance and cap_avance['estado'] == 'vacio' and not r.concluido)
     return render(request, 'reg_gabinete_base/detalle.html', {
+        'titulo_migas': f'Reporte {r.numero} · {r.fecha:%d/%m/%Y}',
+        'cap_avance': cap_avance, 'avance_pendiente': avance_pendiente, 'puede_eliminar': puede_eliminar(user, r),
         'r': r, 'tipo': tipo(CLAVE), 'terminos': terminos(r, CLAVE), 'med': med,
         'capitulos': capitulos, 'capitulo': actual, 'bloques': actual['bloques'] if actual else [],
         'anterior': capitulos[posicion - 1] if posicion > 0 else None,
         'siguiente': capitulos[posicion + 1] if posicion + 1 < len(capitulos) else None,
         'completos': sum(1 for c in capitulos if c['estado'] == 'ok'),
+        'total_capitulos': len(capitulos),
         'puede_escribir': escribe,
         'puede_emitir': puede_emitir,
         'aviso_faltan': f'Faltan datos en: {", ".join(faltan)}.' if faltan else '',
@@ -187,16 +344,73 @@ def guardar(request, pk, nombre):
     acciones.exigir_escritura(request.user, r)
     asignado = next((a for a in pasos.asignados_de(r, CLAVE) if a.paso.nombre == nombre), None)
     if asignado is None:
-        raise Http404('Ese capítulo no pertenece a la plantilla del informe.')
+        raise Http404('Ese capítulo no pertenece a la plantilla del reporte.')
     ok, errores = pasos.guardar_paso(r, asignado.paso, request.POST, request.FILES, user=request.user)
     r.__dict__.pop('_gb_memo', None)
     if ok:
         r.save(update_fields=['updated_at'])
         messages.success(request, f'«{asignado.paso.titulo}» guardado.')
-        return redirect(f'{request.path.rsplit("/capitulo/", 1)[0]}/?capitulo={nombre}')
+        seguir = request.POST.get('seguir', '')   # «Guardar y seguir»: abre el capítulo siguiente
+        if not any(a.paso.nombre == seguir for a in pasos.asignados_de(r, CLAVE)):
+            seguir = nombre
+        return redirect(f'{request.path.rsplit("/capitulo/", 1)[0]}/?capitulo={quote(seguir)}')
     primeros = [e for lista_ in errores.values() for e in lista_]
     messages.error(request, f'No se guardó nada. {" ".join(primeros[:3])}')
     return _pantalla(request, r, nombre, errores=errores, post=request.POST, status=422)
+
+
+def _anexo_json(foto):
+    return {'id': foto.pk, 'miniatura': reverse('reg_fotos:miniatura', args=[foto.pk]),
+            'imagen': reverse('reg_fotos:imagen', args=[foto.pk]), 'nombre': foto.descripcion}
+
+
+@require_POST
+@_acceso('reg.cargar_datos')
+def anexo_subir(request, pk):
+    """Agrega imágenes propias al anexo del reporte (planos, capturas, documentos…): no se exigen fecha ni ubicación, a
+    diferencia de las fotos de campo. Responde JSON para el botón de «Anexos»."""
+    from reg_fotos import servicios as fotos_servicios
+    from .widgets import ETAPA_ANEXO, FotosCampoWidget
+    r = _obtener(request, pk)
+    acciones.exigir_escritura(request.user, r)
+    archivos = request.FILES.getlist('imagenes')
+    if not archivos:
+        return JsonResponse({'ok': False, 'message': 'No se recibieron imágenes.'}, status=400)
+    ct = ContentType.objects.get_for_model(RegGabineteBase)
+    actuales = Foto.objects.filter(content_type=ct, object_id=r.pk, etapa=ETAPA_ANEXO).count()
+    if actuales + len(archivos) > FotosCampoWidget.MAXIMO:
+        return JsonResponse({'ok': False, 'message': f'El anexo admite hasta {FotosCampoWidget.MAXIMO} imágenes propias; '
+                             f'ya hay {actuales}.'}, status=400)
+    subidas, errores = [], []
+    for f in archivos:
+        try:
+            subidas.append(fotos_servicios.guardar_foto(f, autor=request.user, registro=r, etapa=ETAPA_ANEXO,
+                                                        exigir_metadatos=False))
+        except ValidationError as exc:
+            errores.append(f'{f.name}: {exc.messages[0]}')
+        except Exception:
+            errores.append(f'{f.name}: error de almacenamiento.')
+    if not subidas:
+        return JsonResponse({'ok': False, 'message': ' '.join(errores) or 'No se pudo subir ninguna imagen.'}, status=400)
+    mensaje = f'Se agregó {len(subidas)} imagen' if len(subidas) == 1 else f'Se agregaron {len(subidas)} imágenes'
+    if errores:
+        mensaje += '. No se pudieron subir: ' + ' '.join(errores)
+    return JsonResponse({'ok': True, 'message': mensaje + '.', 'fotos': [_anexo_json(x) for x in subidas]})
+
+
+@require_POST
+@_acceso('reg.cargar_datos')
+def anexo_quitar(request, pk, foto_id):
+    """Quita una imagen propia del anexo (las fotos de campo no se tocan: solo se desmarcan)."""
+    from .widgets import ETAPA_ANEXO
+    r = _obtener(request, pk)
+    acciones.exigir_escritura(request.user, r)
+    ct = ContentType.objects.get_for_model(RegGabineteBase)
+    foto = Foto.objects.filter(pk=foto_id, content_type=ct, object_id=r.pk, etapa=ETAPA_ANEXO).first()
+    if foto is None:
+        return JsonResponse({'ok': False, 'message': 'Esa imagen ya no está en el anexo.'}, status=404)
+    foto.delete()
+    return JsonResponse({'ok': True, 'message': 'Imagen quitada del anexo.'})
 
 
 @require_POST
@@ -235,22 +449,72 @@ def reabrir(request, pk):
     return redirect('reg_gabinete_base:detalle', pk=pk)
 
 
+def _sin_datos(r):
+    """El reporte no tiene nada cargado (ningún capítulo con datos)."""
+    ct = ContentType.objects.get_for_model(RegGabineteBase)
+    return not DatoPaso.objects.filter(content_type=ct, object_id=r.pk, tiene_datos=True).exists()
+
+
+def puede_eliminar(user, r):
+    """El superusuario elimina cualquier borrador; quien puede cargar el reporte, solo si está vacío (lo creó por error)."""
+    if r.concluido:
+        return False
+    return user.is_superuser or (puede_escribir(user, r) and _sin_datos(r))
+
+
 @require_POST
 @_acceso()
 def eliminar(request, pk):
-    acciones.exigir_superusuario(request.user)
     r = _obtener(request, pk)
     t = terminos(r, CLAVE)
+    ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    def responder(ok, texto, estado=200, destino=None):
+        if ajax:
+            return JsonResponse({'ok': ok, 'message': texto, 'mensajes': [{'texto': texto, 'tipo': 'success' if ok else 'error'}]},
+                                status=estado)
+        (messages.success if ok else messages.error)(request, texto)
+        return redirect(destino or 'reg_gabinete_base:lista')
+
     if r.concluido:
-        messages.error(request, f'{t.Un} {t.doc} {t.hecho} no se puede eliminar: crea una revisión.')
-        return redirect('reg_gabinete_base:detalle', pk=pk)
+        return responder(False, f'{t.Un} {t.doc} {t.hecho} no se puede eliminar: crea una revisión.', 409,
+                         reverse('reg_gabinete_base:detalle', args=[pk]))
+    if not puede_eliminar(request.user, r):
+        if puede_escribir(request.user, r):
+            return responder(False, f'Este reporte ya tiene datos cargados: solo el superusuario puede eliminarlo.', 403,
+                             reverse('reg_gabinete_base:detalle', args=[pk]))
+        raise PermissionDenied
     r.soft_delete()
     if r.rev_vigente:
         resto = r.revisiones().order_by('-rev_numero').first()
         if resto is not None:
             revisiones.elegir_vigente(resto)
-    messages.success(request, f'{t.Doc} {t.eliminado}.')
-    return redirect('reg_gabinete_base:lista')
+    return responder(True, f'Reporte {r.numero} eliminado.')
+
+
+def _vista_previa(request, pk):
+    """Solo el superusuario: el reporte como se vería en el PDF, sin generarlo."""
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    r = _obtener(request, pk)
+    return r, servicios.medicion(r)
+
+
+@_acceso()
+def vista(request, pk):
+    from .pdf import reporte
+    r, med = _vista_previa(request, pk)
+    if med is None:
+        messages.error(request, 'El servicio ya no está habilitado: no se puede ver el reporte.')
+        return redirect('reg_gabinete_base:detalle', pk=pk)
+    return HttpResponse(reporte.html_vista(r, reverse('reg_gabinete_base:vista_css', args=[pk])))
+
+
+@_acceso()
+def vista_css(request, pk):
+    from .pdf import reporte
+    r, _ = _vista_previa(request, pk)
+    return HttpResponse(reporte.css_vista(r), content_type='text/css; charset=utf-8')
 
 
 @_acceso()
@@ -258,8 +522,61 @@ def pdf(request, pk):
     from .pdf import reporte
     r = _obtener(request, pk)
     if servicios.medicion(r) is None:
-        messages.error(request, 'El servicio ya no está habilitado: no se puede generar el informe.')
+        messages.error(request, 'El servicio ya no está habilitado: no se puede generar el reporte.')
         return redirect('reg_gabinete_base:detalle', pk=pk)
     resp = HttpResponse(reporte.generar(r), content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{reporte.nombre_archivo(r)}"'
     return resp
+
+
+@require_POST
+@_acceso('reg.cargar_datos')
+def observacion_cerrar(request, pk, hallazgo_id):
+    """Cierra una observación de campo desde el capítulo Calidad, con su argumento e imágenes. Responde JSON."""
+    r = _obtener(request, pk)
+    acciones.exigir_escritura(request.user, r)
+    try:
+        cierre = servicios.cerrar_observacion(r, hallazgo_id, request.POST.get('argumento', ''),
+                                              request.FILES.getlist('imagenes'), request.user,
+                                              sin_imagenes=request.POST.get('sin_imagenes') == '1')
+    except ValidationError as exc:
+        return JsonResponse({'ok': False, 'message': ' '.join(exc.messages)}, status=400)
+    return JsonResponse({'ok': True, 'message': f'{cierre.hallazgo.codigo} quedó cerrada el {r.fecha:%d/%m/%Y} con su argumento{"" if cierre.fotos().exists() else " (sin imágenes)"}.'})
+
+
+@require_POST
+@_acceso('reg.cargar_datos')
+def observacion_comentar(request, pk, hallazgo_id):
+    """Deja el comentario del reporte sobre una observación abierta, sin cerrarla. Responde JSON."""
+    r = _obtener(request, pk)
+    acciones.exigir_escritura(request.user, r)
+    try:
+        c = servicios.comentar_observacion(r, hallazgo_id, request.POST.get('texto', ''), request.user)
+    except ValidationError as exc:
+        return JsonResponse({'ok': False, 'message': ' '.join(exc.messages)}, status=400)
+    return JsonResponse({'ok': True, 'message': f'Comentario guardado en {c.hallazgo.codigo}; sigue abierta.'})
+
+
+@require_POST
+@_acceso('reg.cargar_datos')
+def observacion_comentario_quitar(request, pk, hallazgo_id):
+    r = _obtener(request, pk)
+    acciones.exigir_escritura(request.user, r)
+    try:
+        servicios.quitar_comentario_observacion(r, hallazgo_id)
+    except ValidationError as exc:
+        return JsonResponse({'ok': False, 'message': ' '.join(exc.messages)}, status=400)
+    return JsonResponse({'ok': True, 'message': 'Comentario quitado.'})
+
+
+@require_POST
+@_acceso('reg.cargar_datos')
+def observacion_reabrir(request, pk, hallazgo_id):
+    """Deshace el cierre hecho desde este reporte (solo mientras no esté emitido). Responde JSON."""
+    r = _obtener(request, pk)
+    acciones.exigir_escritura(request.user, r)
+    try:
+        h = servicios.reabrir_observacion(r, hallazgo_id)
+    except ValidationError as exc:
+        return JsonResponse({'ok': False, 'message': ' '.join(exc.messages)}, status=400)
+    return JsonResponse({'ok': True, 'message': f'{h.codigo} volvió a quedar abierta.'})

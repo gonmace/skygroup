@@ -43,7 +43,9 @@ def _es_coordinador(rol):
 @empresa_requerida
 def roles(request):
     empresa = _empresa(request)
-    miembros = list(Membresia.objects.filter(empresa=empresa, activa=True, user__is_active=True, user__is_deleted=False)
+    # Sin el cargo interno de los administradores sin cargo: no se lista (`empresa.roles` tampoco lo incluye).
+    miembros = list(Membresia.objects.filter(empresa=empresa, activa=True, user__is_active=True, user__is_deleted=False,
+                                             rol__oculto=False)
                     .select_related('user', 'rol').order_by('user__first_name', 'user__last_name', 'user__email'))
     grupos = []
     for rol in empresa.roles.order_by('orden', 'nombre'):
@@ -59,7 +61,7 @@ def roles(request):
                          else participacion.SOLO_SUPERUSUARIO_ROL_ADMIN)
         grupos.append({'rol': rol, 'coordina': del_cargo, 'personas': personas})
     return render(request, 'panel/roles.html', {
-        'grupos': grupos, 'total': sum(m.coordina for m in miembros),
+        'grupos': grupos, 'total': sum(m.coordina for g in grupos for m in g['personas']),
         'pestanas': pestanas_permisos(request, AMBITO, 'principal')})
 
 

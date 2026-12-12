@@ -284,7 +284,7 @@ def _desempeno(prs, c):
     tarjeta(200, 128, 'Económico', 'economico')
     for x, rot, val, tam in ((60, 'Total contrato', f['total'], 18), (222, 'Saldo por ejecutar', f['saldo'], 15)):
         l.texto(x, 226, 150, 12, rot, tam=9.5, color=GRIS, mayus=True)
-        l.texto(x, 238, 140, 26, val, tam=tam, negrita=True)
+        l.texto(x, 238, 150, 26, val, tam=min(tam, 14) if len(val) > 15 else tam, negrita=True)
     _barra(l, 60, 268, 282, f"Ejecutado · {f['ejecutado']}", f['real'], f['barras']['real'], AZUL)
     _barra(l, 60, 296, 282, f"Desembolsado · {f['desembolsado_monto']}", f['desembolsado'], f['barras']['desembolsado'], TURQUESA)
     tarjeta(338, 128, 'Cronograma', 'cronograma')
@@ -295,7 +295,8 @@ def _desempeno(prs, c):
         x += _chip(l, x, 436, texto, tono) + 6
     tarjeta(476, 102, 'Contratos / OCs / acuerdos', 'contratos')
     for i, x_ in enumerate(f['contratos'][:3]):
-        l.texto(60, 500 + i * 20, 170, 18, recortar(x_['texto'], 24), tam=11)
+        l.texto(60, 500 + i * 20, 96, 18, recortar(x_['etiqueta'], 14), tam=11)
+        l.texto(158, 500 + i * 20, 80, 18, recortar(x_['oc'], 13), tam=10, color=GRIS)
         l.texto(236, 500 + i * 20, 106, 18, x_['monto'], tam=11, negrita=True, alinear=PP_ALIGN.RIGHT)
     if not f['contratos']:
         l.texto(60, 500, 340, 18, 'Sin contratista asignado', tam=11, color='9CA3AF', cursiva=True)
@@ -318,7 +319,7 @@ def _desempeno(prs, c):
         l.caja(x + 12, y + 10, 30 + len(titulo) * 8.5, 24, fill=borde, radio=12)
         l.texto(x + 12, y + 10, 30 + len(titulo) * 8.5, 24, titulo, tam=12, negrita=True, color='FFFFFF', mayus=True,
                 alinear=PP_ALIGN.CENTER, ancla=MSO_ANCHOR.MIDDLE)
-        l.puntos(x + 14, y + 42, w - 28, h - 52, c[clave], tam=13, vacio=vacio, max_items=5, max_car=210)
+        l.puntos(x + 14, y + 42, w - 28, h - 52, c[clave], tam=13, vacio=vacio, max_items=4, max_car=320)
     l.pie()
 
 
@@ -339,7 +340,7 @@ def _estado(prs, c):
     l.puntos(48, 248, 560, 150, fi['resumen'], tam=15, vacio='Sin actividades registradas en Gabinete.', max_items=5, max_car=260)
     if fi.get('estado_justificacion'):
         l.texto(640, 222, 592, 22, f"Estado general: {c['semaforo_texto']}", tam=15, negrita=True, color=l.marca_texto, mayus=True)
-        l.texto(640, 248, 592, 150, recortar(fi['estado_justificacion'], 420), tam=15)
+        l.texto(640, 248, 592, 150, [recortar(x, 260) for x in fi['estado_justificacion'].split('\n')], tam=13)
     l.caja(48, 414, 1184, 220, fill='F9FAFB', radio=12)
     l.caja(48, 414, 8, 220, fill=l.marca)
     l.texto(76, 426, 1100, 22, 'Puntos que requieren decisión o confirmación', tam=15, negrita=True, color=l.marca_texto, mayus=True)
@@ -510,21 +511,21 @@ def _hitos(prs, c):
 
 
 def _cambios(prs, c):
-    """Cambios y reclamos de los servicios (tabla nativa editable), solo si el reporte los incluye."""
+    """Solicitudes de cambio de los servicios (tabla nativa editable), solo si el reporte los incluye."""
     paginas = c['paginas_cambios']
     varios = c['fijos']['varios']
     cols = ([('Código', 80)] + ([('Servicio', 150)] if varios else []) + [('Necesidad identificada', 470 if varios else 620),
-            ('Qué cambia', 170), ('Precio', 120), ('Plazo', 70), ('Estado', 120)])
+            ('Tipo de solicitud', 170), ('Precio', 120), ('Plazo', 70), ('Estado', 120)])
     for n, pagina in enumerate(paginas, start=1):
         l = Lamina(prs, c)
-        l.titulo('Cambios y reclamos', f"{len(c['cambios_incluidos'])}" + (f' · {n} de {len(paginas)}' if len(paginas) > 1 else ''))
+        l.titulo('Solicitudes de cambio', f"{len(c['cambios_incluidos'])}" + (f' · {n} de {len(paginas)}' if len(paginas) > 1 else ''))
         l.texto(48, 78, 1100, 20, 'Solicitudes identificadas para que se conozcan: no modifican el contrato ni la línea base.', tam=12, color='6B7280')
         filas = []
         for x in pagina:
             fila = [x['codigo'] + (' · Nuevo' if x['nuevo'] else '')]
             if varios:
                 fila.append(x['servicio'])
-            fila += [f"{x['necesidad']}\nIdentificado el {x['fecha']}", x['que_cambia'], x['precio'], x['plazo'],
+            fila += [f"{x['necesidad']}\nIdentificada el {x['fecha']}", x['que_cambia'], x['precio'], x['plazo'],
                      x['estado'] + (f" el {x['cierre']}" if x['cierre'] else '') + (f"\n{x['comentario']}" if x['cierre'] and x['comentario'] else '')]
             filas.append(fila)
         alto = 92
@@ -562,7 +563,7 @@ def _bases(prs, c):
             l.texto(66, y + 8, 1150, 26, titulo, tam=15, negrita=True, color='1D4ED8')
             partes = [[('Documento de respaldo', True)], b['documento'], [('Motivo', True)], b['motivo']]
             if b['atiende']:
-                partes += [[('Atiende los cambios y reclamos', True)], f"{b['atiende']} ({'se resuelven al regir' if b['futura'] else 'resueltos'})"]
+                partes += [[('Atiende las solicitudes de cambio', True)], f"{b['atiende']} ({'se resuelven al regir' if b['futura'] else 'resueltos'})"]
             if b['aprobada']:
                 partes += [[('Aprobada el', True)], b['aprobada']]
             l.texto(66, y + 40, 430, 200, partes, tam=12)

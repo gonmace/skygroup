@@ -3,7 +3,7 @@
 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
   <div class="dato-tile"><p class="text-xs text-base-content/60">Reportes emitidos esta semana</p><p class="text-2xl font-semibold tabular-nums">{{ kpis_gb.semana }}</p><p class="text-xs text-base-content/60">{{ kpis_gb.emitidos }} en total</p></div>
   <div class="dato-tile"><p class="text-xs text-base-content/60">Borradores</p><p class="text-2xl font-semibold tabular-nums">{{ kpis_gb.borradores }}</p><p class="text-xs text-base-content/60">sin emitir</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60">Cambios y reclamos abiertos</p><p class="text-2xl font-semibold tabular-nums{% if kpis_gb.cambios %} text-warning{% endif %}">{{ kpis_gb.cambios }}</p><p class="text-xs text-base-content/60">identificados, sin resolver</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Solicitudes de cambio abiertas</p><p class="text-2xl font-semibold tabular-nums{% if kpis_gb.cambios %} text-warning{% endif %}">{{ kpis_gb.cambios }}</p><p class="text-xs text-base-content/60">identificados, sin resolver</p></div>
   <div class="dato-tile"><p class="text-xs text-base-content/60">Plazo en juego</p><p class="text-2xl font-semibold tabular-nums">{% if kpis_gb.dias_cambios > 0 %}+{% endif %}{{ kpis_gb.dias_cambios }}<span class="text-sm font-normal text-base-content/60"> d</span></p><p class="text-xs text-base-content/60">suma de los cambios abiertos</p></div>
 </div>
 
@@ -20,12 +20,12 @@
     {% empty %}<p class="py-4 text-sm text-base-content/50">Aún no hay reportes.</p>{% endfor %}
   </section>
   <section class="superficie p-4">
-    <h3 class="mb-2 text-sm font-semibold">Cambios y reclamos abiertos</h3>
+    <h3 class="mb-2 text-sm font-semibold">Solicitudes de cambio abiertas</h3>
     {% for c in cambios_gb %}
     <a href="{{ c.url }}" class="-mx-1 flex items-center gap-3 rounded-md border-t border-base-content/10 px-1 py-2 first:border-0 hover:bg-base-200/60">
       <span class="min-w-0 flex-1"><span class="block truncate text-sm font-medium"><span class="tabular-nums">{{ c.codigo }}</span> · {{ c.donde }}</span><span class="block truncate text-xs text-base-content/60">{{ c.texto }}</span></span>
       <span class="text-right"><span class="block whitespace-nowrap text-xs tabular-nums text-base-content/60">{{ c.fecha|date:"d/m/Y" }}</span>{% if c.dias %}<span class="badge badge-soft badge-ghost badge-xs">{% if c.dias > 0 %}+{% endif %}{{ c.dias }} d</span>{% endif %}</span>
     </a>
-    {% empty %}<p class="py-4 text-sm text-base-content/50">No hay cambios ni reclamos abiertos.</p>{% endfor %}
+    {% empty %}<p class="py-4 text-sm text-base-content/50">No hay solicitudes de cambio abiertas.</p>{% endfor %}
   </section>
 </div>

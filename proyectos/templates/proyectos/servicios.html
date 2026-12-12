@@ -9,7 +9,7 @@
 <div class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
   <section class="table-card">
     <table class="table">
-      <thead><tr><th>Nombre</th><th>Contratista</th><th class="text-center">Activo</th><th></th></tr></thead>
+      <thead><tr><th>Nombre</th><th>Contratista</th><th>Contrato · OC</th><th class="text-center">Activo</th><th></th></tr></thead>
       <tbody>
       {% for s, en_uso in filas %}
         <tr>
@@ -20,6 +20,11 @@
                 {% for c in contratistas %}<option value="{{ c.pk }}" {% if c.pk == s.contratista_id %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
                 {% if s.contratista and s.contratista not in contratistas %}<option value="{{ s.contratista_id }}" selected>{{ s.contratista.nombre }}</option>{% endif %}
               </select></td>
+          <td><div class="flex items-center gap-2">
+                <input type="checkbox" role="switch" name="s{{ s.pk }}-con_contrato" form="fs{{ s.pk }}" class="toggle toggle-success toggle-sm"{% if s.con_contrato %} checked{% endif %}
+                       title="Cuenta con contrato" aria-label="{{ s.nombre }} cuenta con contrato">
+                <input type="text" name="s{{ s.pk }}-numero_oc" value="{{ s.numero_oc }}" maxlength="60" form="fs{{ s.pk }}" placeholder="N.º de OC"
+                       class="input input-sm w-full" aria-label="Número de orden de compra de {{ s.nombre }}"></div></td>
           <td class="text-center">
             <form method="post" action="{% url 'proyectos:servicio_alternar' p.pk s.pk %}">{% csrf_token %}
               {% if volver %}<input type="hidden" name="next" value="{{ volver }}">{% endif %}
@@ -41,7 +46,7 @@
             {% endif %}
           </td>
         </tr>
-      {% empty %}<tr><td colspan="4" class="text-center text-base-content/60">Sin servicios.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="5" class="text-center text-base-content/60">Sin servicios.</td></tr>{% endfor %}
       </tbody>
     </table>
   </section>

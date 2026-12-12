@@ -133,12 +133,15 @@ class PanelTests(TestCase):
         self.assertContains(self.client.get(url), 'name="usar_solicitante"')
         for fijo in ('Nombre', 'Fase', 'Estado'):
             self.assertContains(self.client.get(url), f'aria-label="El campo {fijo} se usa siempre"')
-        self.client.post(url, {'usar_codigo': 'on', 'usar_solicitante': 'on', 'nombre_solicitante': 'Área'})
+        # Cada cambio llega por separado y conserva lo demás.
+        self.client.post(url, {'clave': 'solicitante', 'usar': '1'})
+        self.client.post(url, {'clave': 'solicitante', 'nombre': 'Área'})
+        self.client.post(url, {'clave': 'region', 'usar': ''})
         empresa.refresh_from_db()
         c = campos_de(empresa)
         self.assertEqual((c['solicitante'], c['region']['usar']), ({'usar': True, 'nombre': 'Área'}, False))
         # Dos columnas con el mismo nombre: no se guarda.
-        self.client.post(url, {'usar_codigo': 'on', 'nombre_codigo': 'Nombre'})
+        self.assertEqual(self.client.post(url, {'clave': 'codigo', 'nombre': 'Nombre'}).status_code, 400)
         empresa.refresh_from_db()
         self.assertEqual(campos_de(empresa)['solicitante']['nombre'], 'Área')
 

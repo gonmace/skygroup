@@ -11,6 +11,12 @@ from cuentas.participacion import ids_con_rol, ids_excluidos
 from cuentas.roles import RolBase
 
 
+def ve_todo(user, empresa):
+    """Alcance sobre toda la empresa (superusuario o `reg.alcance.todo`). Quien no lo tiene queda acotado a sus servicios
+    (equipo y proyectos donde es PMO), aunque tenga capacidades de Coordinador."""
+    return user.is_superuser or tiene_capacidad(user, 'reg.alcance.todo', empresa)
+
+
 def es_coordinador(user, empresa):
     """Coordinador en Reportes: quien tiene el Rol Coordinador en el módulo, y también el superusuario y los administradores
     de la empresa (que lo ven todo). Para lo que se reserva a quien coordina (p. ej. el mapa del Resumen)."""

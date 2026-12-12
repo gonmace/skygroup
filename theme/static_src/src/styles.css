@@ -308,6 +308,10 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
    y, si no cabe, el contenedor la baja entera (`flex-wrap`) o la recorta con puntos suspensivos (`max-w-*` + `truncate`). */
 @layer components { .badge { white-space: nowrap; flex-shrink: 0; } }   /* en la capa de componentes: una utilidad (p. ej. `whitespace-normal`) aún puede decidir otra cosa */
 .badge-violeta { --badge-color: #7c3aed; }
+.texto-violeta { color: #7c3aed; }
+.texto-azul { color: #2563eb; }
+[data-theme="dark"] .texto-violeta { color: #a78bfa; }
+[data-theme="dark"] .texto-azul { color: #60a5fa; }
 .badge-azul { --badge-color: #2563eb; }
 [data-theme="dark"] .badge-violeta { --badge-color: #a78bfa; }
 [data-theme="dark"] .badge-azul { --badge-color: #60a5fa; }
@@ -416,6 +420,11 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mod-line, var(--color-base-content)) 60%, transparent);   /* contorno fino */
 }
 .segmentado::-webkit-scrollbar { display: none; }
+/* Estado general de Gabinete: si se elige otro, el que indica el análisis queda «fantasma», con su check. */
+.segmentado > .gb-sugerido { border: 1px solid transparent; }   /* reservado: al cambiar de opción nada se corre */
+.segmentado > .gb-sugerido > .gb-marca-sugerido { display: none; }
+.segmentado > .gb-sugerido:not(:has(> input:checked)) { border: 1px dashed color-mix(in oklab, var(--color-base-content) 45%, transparent); color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+.segmentado > .gb-sugerido:not(:has(> input:checked)) > .gb-marca-sugerido { display: inline-flex; }
 /* Variante para muchas opciones o textos largos: en el celular pasa a una grilla de 2 columnas (sin cortar ni deslizar). */
 @media (max-width: 639px) {
   .segmentado.segmentado-grilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; border-radius: 1rem; }
@@ -435,7 +444,7 @@ a.mod-card:active { transform: translateY(-1px) scale(.985); }
 }
 .segmentado > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--mod-ink, var(--color-primary)); outline-offset: -2px; }
 /* Pasos con estado (línea base de Gabinete): icono y fondo pastel del color de estado; la activa conserva el del módulo
-   y el icono sigue diciendo su estado. Verde completo, ámbar a medias, rojo sin nada. */
+   y el icono sigue diciendo su estado. Verde completo, ámbar parcial, rojo sin nada. */
 .segmentado > .paso-estado { --e: var(--color-base-content); }
 .segmentado > .paso-estado-ok { --e: var(--color-success); }
 .segmentado > .paso-estado-parcial { --e: var(--color-warning); }
@@ -760,7 +769,7 @@ a.reg-fila:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); out
 .btn-icono:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
 .btn-icono:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); outline-offset: 2px; }
 .btn-icono:disabled, .btn-icono.disabled { opacity: .35; pointer-events: none; }
-.icono-ver { color: var(--ver); } .icono-editar { color: var(--edit); } .icono-ok { color: var(--color-success); } .icono-peligro { color: var(--color-error); }
+.icono-ver { color: var(--ver); } .icono-editar { color: var(--edit); } .icono-ok { color: var(--color-success); } .icono-peligro { color: var(--color-error); } .icono-aviso { color: var(--color-warning); }
 /* Pendiente de tu aprobación: icono ámbar con un aro que late (solo atrae la mirada; con movimiento reducido queda quieto). */
 .btn-icono.icono-por-aprobar { position: relative; color: var(--color-warning); background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-warning) 45%, transparent); }
@@ -914,6 +923,40 @@ a.reg-fila:focus-visible { outline: 2px solid var(--mod-ink, var(--p-text)); out
 /* La misma franja en una tarjeta (celular); el color lo fija `.fila-estado-ok / -parcial / -vacio`. */
 .tarjeta-franja { box-shadow: inset 4px 0 0 var(--e), var(--elev-1); }
 .table tbody tr.fila-estado-sobria > td { background: var(--color-base-100); border-top-color: color-mix(in oklab, var(--color-base-content) 8%, transparent); }
+/* Tabla larga (lista que crece con los datos): se desplaza toda la página y, al llegar arriba, el encabezado se queda fijo.
+   En pantalla ancha el recorte es `clip` (no crea un contenedor de scroll, que impediría fijar el encabezado y conserva las
+   esquinas redondeadas); en pantalla angosta conserva su scroll horizontal. Solo para listas que caben a lo ancho. */
+/* El encabezado se fija contra el borde de la zona de scroll (`#contenido`), que tiene relleno (p-4 / md:p-8): sin compensarlo
+   quedaría una franja con las filas que pasan por encima. Hay que subirlo exactamente ese relleno. */
+.table-card.tabla-larga .table thead th { position: static; }   /* el que se fija es el thead entero; los th heredan el `.tabla-fija thead th` de las tablas con scroll propio */
+.table-card.tabla-larga .table thead { position: sticky; top: calc(-1rem - 1px); z-index: 10; background: var(--color-base-100); }
+@media (min-width: 48rem) { .table-card.tabla-larga .table thead { top: calc(-2rem - 1px); } }
+@media (min-width: 64rem) { .table-card.tabla-larga { overflow: clip !important; } }
+.table-card.tabla-larga > .fijo-centinela { height: 1px; margin-bottom: -1px; pointer-events: none; }
+/* Con el encabezado fijo arriba (`data-fijo`, lo pone shell.js): sombra fuerte hacia las filas, para que se note que está encima. */
+.table-card.tabla-larga .table thead { transition: filter .15s ease; }
+.table-card.tabla-larga[data-fijo] .table thead {   /* drop-shadow sigue la silueta del conjunto: una sola sombra continua bajo todo el encabezado */
+  filter: drop-shadow(0 6px 5px color-mix(in oklab, var(--color-base-content) 30%, transparent)) drop-shadow(0 1px 0 color-mix(in oklab, var(--color-base-content) 22%, transparent));
+}
+@media (prefers-reduced-motion: reduce) { .table-card.tabla-larga .table thead { transition: none; } }
+/* Las que conservan scroll propio (llenan la pantalla bajo sus filtros) también fijan su encabezado dentro de su caja. */
+.table-card:where(.overflow-auto, .overflow-y-auto) .table thead { position: sticky; top: 0; z-index: 10; background: var(--color-base-100); }
+.table-card.tabla-flotante {   /* la tabla del Resumen «flota» sobre el fondo: filete + sombra amplia en dos capas */
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-content) 12%, transparent),
+              0 2px 4px color-mix(in oklab, var(--color-base-content) 8%, transparent),
+              0 12px 28px -6px color-mix(in oklab, var(--color-base-content) 22%, transparent);
+}
+/* Tabla del Resumen de Reportes: la línea entre servicios se ve completa, de lado a lado (también bajo las celdas con borde izquierdo). */
+.table.tabla-resumen tbody tr > td,
+.table.tabla-resumen tbody tr.fila-estado-sobria > td {
+  border-top: 1px solid color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 22%, transparent);   /* si no, gana la de daisyUI (5 %) de la fila de arriba */
+}
+.table.tabla-resumen tbody tr:first-child > td,
+.table.tabla-resumen tbody tr.fila-estado-sobria:first-child > td { border-top-color: transparent; }
+.table.tabla-resumen tbody tr:last-child > td { border-bottom-color: transparent; }
+/* Encabezado de cada proyecto: línea fuerte de lado a lado, sobre todas las columnas. */
+.table.tabla-resumen tbody tr.fila-proyecto > td { border-top: 2px solid color-mix(in oklab, var(--color-base-content) 30%, transparent); }
 .table tbody tr.fila-estado-sobria:hover > td { background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100)); }
 
 /* Progreso de la IA: capa en la capa superior del navegador (popover) para quedar al centro de la pantalla y por encima de cualquier modal.
@@ -1090,3 +1133,6 @@ fieldset:disabled .gb-foto:not(:has(input:checked)) { display: none; }
   .sidebar-colapsado #sidebar .sb-logo { height: 6rem; align-items: flex-start; padding-top: 1rem; }
   .sidebar-colapsado .sb-toggle { top: 3.75rem; right: auto; left: calc(50% - 1rem); }
 }
+
+/* Orden propio de proyectos (reg-orden-resumen.js): el hueco que deja el proyecto mientras se arrastra. */
+.orden-hueco { opacity: .35; }

@@ -222,6 +222,10 @@ class VisitasVistasTests(Base):
         v3 = self.visita_nueva(self.t1)
         self.assertEqual((self.v.numero, v2.numero, v3.numero), (1, 2, 1))
 
+    def supervisores(self):
+        from cuentas.models import Membresia
+        return [Membresia.objects.get(user=self.ito1, empresa=self.a).pk]
+
     def test_crear_visita_desde_la_vista(self):
         from reg_base import habilitacion
         self.client.force_login(self.pmo)
@@ -229,7 +233,9 @@ class VisitasVistasTests(Base):
         r = self.client.get(self.url('nueva/'))
         self.assertNotIn(self.p1, r.context['form'].fields['proyecto'].queryset)
         habilitacion.habilitar(self.p1, [{'servicio': None, 'nombre': 'Construcción', 'contratista': None,
-                                          'campo': True, 'gabinete': False}])
+                                          'campo': True, 'gabinete': False, 'supervisores': self.supervisores()}])
+        from proyectos.models import ServicioProyecto
+        ServicioProyecto.objects.filter(proyecto=self.p1).update(fecha_inicio=date.today())   # sin orden de proceder no se crea
         r = self.client.post(self.url('nueva/'), {'proyecto': self.p1.pk, 'fecha': date.today().isoformat(),
                                                   'user': self.ito1.pk, 'contratista': self.c1.pk})
         nueva = RegConstruccionBase.objects.exclude(pk=self.v.pk).get()
@@ -252,7 +258,7 @@ class VisitasVistasTests(Base):
 
     def test_la_lista_tiene_la_estructura_de_construccion(self):
         from reg_base import habilitacion
-        habilitacion.habilitar(self.v.proyecto, [{'servicio': None, 'nombre': 'Construcción', 'contratista': None, 'campo': True, 'gabinete': False}])
+        habilitacion.habilitar(self.v.proyecto, [{'servicio': None, 'nombre': 'Construcción', 'contratista': None, 'campo': True, 'gabinete': False, 'supervisores': self.supervisores()}])
         from proyectos.models import ServicioProyecto
         ServicioProyecto.objects.filter(proyecto=self.v.proyecto).update(fecha_inicio=date.today() - timedelta(days=3))   # los días cuentan desde la orden de proceder
         Proyecto.objects.filter(pk=self.v.proyecto_id).update(fase='CONSTRUCCION', estado='EN_CURSO')
@@ -263,7 +269,9 @@ class VisitasVistasTests(Base):
                          ('Construcción y montaje', 'En curso'))
         self.assertGreaterEqual(sitio['dias'], 0)
         html = r.content.decode()
-        for esperado in ('>Fase</th>', '>Estado</th>', '>Reportes</th>', '>Días</th>', 'estado-toast-apilado',
+        for titulo in ('Fase', 'Estado', 'Reportes', 'Días'):   # el encabezado ordena por columna: el título va en un enlace
+            self.assertRegex(html, rf'(?s)<th\b(?:(?!</th>).)*?>\s*{titulo}\b')
+        for esperado in ('estado-toast-apilado',
                          'fila-estado-sobria', 'data-autobuscar="3"', f'proyecto/{self.v.proyecto_id}/reporte/'):
             self.assertIn(esperado, html)
         self.assertEqual(r.context['sitio_sel']['servicio_id'], r.context['sel'])   # una fila por servicio
@@ -279,7 +287,7 @@ class VisitasVistasTests(Base):
 
     def test_lista_muestra_solo_la_revision_vigente(self):
         from reg_base import habilitacion
-        habilitacion.habilitar(self.v.proyecto, [{'servicio': None, 'nombre': 'Construcción', 'contratista': None, 'campo': True, 'gabinete': False}])
+        habilitacion.habilitar(self.v.proyecto, [{'servicio': None, 'nombre': 'Construcción', 'contratista': None, 'campo': True, 'gabinete': False, 'supervisores': self.supervisores()}])
         self.client.force_login(self.pmo)
         self.client.get(self.url(), {'proyecto': self.v.proyecto_id})   # elige el servicio del proyecto
         rev = revisiones.crear_revision(self.v, self.pmo, 'Cambia el frente')
@@ -342,7 +350,7 @@ class VisitasVistasTests(Base):
     def test_panel_del_resumen(self):
         self.hallazgo(severidad='critica')
         self.client.force_login(self.pmo)
-        r = self.client.get('/tekon/reportes/')
+        r = self.client.get('/tekon/reportes/', {'panel': CLAVE})   # el panel de Campo tiene su pestaña
         self.assertContains(r, 'Observaciones abiertas')
         self.assertContains(r, 'Observaciones críticas abiertas')
         self.assertIn(CLAVE, [p['tipo'].clave for p in r.context['paneles']])
@@ -538,10 +546,12 @@ class HallazgosTests(Base):
     def test_widget_de_seguimiento_nivel(self):
         w = obtener('seguimiento_widget')
         ctx = mock.Mock(registro=self.v)
-        self.assertEqual(w.nivel({}, {}, ctx), 3)   # nada pendiente: completo solo
+        self.assertEqual(w.nivel({}, {}, ctx), 1)   # nada pendiente: nada que verificar
+        self.assertTrue(w.es_opcional({}, ctx))     # y el paso va opcional (gris)
         self.hallazgo()
         v2 = self.visita_nueva(self.p1, date.today() + timedelta(days=7))
-        self.assertEqual(w.nivel({}, {}, mock.Mock(registro=v2)), 1)
+        self.assertFalse(w.es_opcional({}, mock.Mock(registro=v2)))
+        self.assertEqual(w.nivel({}, {}, mock.Mock(registro=v2)), 2)   # por verificar: amarillo
 
     def test_la_lista_global_filtra_y_respeta_el_alcance(self):
         self.hallazgo(severidad='critica')

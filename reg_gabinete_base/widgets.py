@@ -138,14 +138,14 @@ class SoloLectura(WidgetBase):
 @registrar
 class EstadoGeneralWidget(WidgetBase):
     """Estado general del proyecto en la semana. Lo fija el supervisor, pero parte del análisis de lo ejecutado: el
-    sistema propone el estado (SPI y plazo, `calculo.estado_sugerido`) y la persona lo confirma. Si elige otro,
-    debe justificarlo. Sin el avance físico cargado no hay análisis y no se puede fijar.
+    sistema propone el estado (SPI y plazo, `calculo.estado_sugerido`) y la persona lo confirma. Solo puede
+    cambiarlo por uno PEOR, justificándolo (`calculo.estados_admitidos`). Sin el avance físico cargado no hay análisis y no se puede fijar.
     POST: `__estado` y `__justificacion`. Datos: {estado, sugerido, justificacion}."""
     slug = 'estado_general_widget'
     nombre = 'Estado general'
     plantilla = PLANTILLAS + 'estado_general.html'
     icono = 'chart'
-    OPCIONES = ('En plazo', 'Con atraso', 'Crítico')
+    OPCIONES = calculo.ESTADOS_GENERALES
 
     def _sugerido(self, ctx):
         med = medicion(ctx)
@@ -162,23 +162,33 @@ class EstadoGeneralWidget(WidgetBase):
         justificacion = ' '.join(str(post.get(self.nombre_campo('justificacion')) or '').split())
         if estado not in self.OPCIONES:
             return {}, ['Elige el estado general: En plazo, Con atraso o Crítico.']
+        if estado not in calculo.estados_admitidos(sugerido):
+            return {}, [f'El análisis del avance indica «{sugerido}»: el estado no puede ser mejor que ese. '
+                        'Si los volúmenes no reflejan lo ejecutado, corrígelos en Avance físico.']
         if estado != sugerido and len(justificacion) < 10:
             return {}, [f'El análisis del avance indica «{sugerido}». Para fijar «{estado}», explica por qué (mínimo 10 caracteres).']
         return {'estado': estado, 'sugerido': sugerido, 'justificacion': justificacion if estado != sugerido else ''}, []
 
     def nivel(self, datos, config, ctx):
-        return 3 if (datos or {}).get('estado') else 1
+        estado = (datos or {}).get('estado')
+        if not estado:
+            return 1
+        # Guardado mejor que el análisis de hoy (cambiaron los volúmenes): hay que confirmarlo. Lo emitido ya no se revisa.
+        sugerido = None if ctx is None or ctx.registro.concluido else self._sugerido(ctx)
+        return 2 if sugerido and estado not in calculo.estados_admitidos(sugerido) else 3
 
     def contexto(self, datos, config, ctx):
         datos = datos or {}
         med = medicion(ctx)
         sugerido = self._sugerido(ctx)
         listo = self._analisis_listo(ctx)
-        elegido = datos.get('estado') or (sugerido if listo else '')
-        return {'etiqueta': config.get('label', self.nombre), 'med': med, 'prefijo': self.slug, 'opciones': self.OPCIONES,
+        elegido = calculo.estado_efectivo(datos.get('estado'), sugerido) if listo else datos.get('estado', '')
+        return {'etiqueta': config.get('label', self.nombre), 'med': med, 'prefijo': self.slug,
+                'opciones': calculo.estados_admitidos(sugerido),
                 'sugerido': sugerido, 'listo': listo, 'elegido': elegido, 'justificacion': datos.get('justificacion', ''),
                 'cambio_analisis': bool(datos.get('estado') and datos.get('sugerido') and datos['sugerido'] != sugerido),
-                'guardado_sugerido': datos.get('sugerido', ''), 'capitulo_avance': 'gb_avance_fisico'}
+                'guardado_sugerido': datos.get('sugerido', ''),
+                'mejoraba': bool(listo and datos.get('estado') and datos['estado'] not in calculo.estados_admitidos(sugerido)), 'capitulo_avance': 'gb_avance_fisico'}
 
 
 @registrar
@@ -287,6 +297,7 @@ class FotosCampoWidget(WidgetBase):
     plantilla = PLANTILLAS + 'fotos_campo.html'
     icono = 'camera'
     MAXIMO = 40
+    MINIMO = 3   # imágenes (de campo elegidas + propias) para dar el anexo por completo
 
     def _visitas(self, ctx):
         return cache(ctx, 'visitas', lambda: servicios.fotos_de_campo(ctx.registro))
@@ -301,7 +312,7 @@ class FotosCampoWidget(WidgetBase):
         validas = {str(f.pk) for v in self._visitas(ctx) for f in v['fotos']}
         elegidas = [int(x) for x in _lista(post, self.nombre_campo('foto')) if x in validas]
         propias = self.propias(ctx)
-        errores = [f'Elige como máximo {self.MAXIMO} fotos de campo.'] if len(elegidas) > self.MAXIMO else []
+        errores = [f'Elige como máximo {self.MAXIMO} imágenes de campo.'] if len(elegidas) > self.MAXIMO else []
         pies = {str(f.pk): ' '.join(str(post.get(self.nombre_campo(f'desc_{f.pk}'), f.descripcion) or '').split())[:128]
                 for f in propias}
         datos = {}
@@ -320,7 +331,8 @@ class FotosCampoWidget(WidgetBase):
                 f.save(update_fields=['descripcion'])
 
     def nivel(self, datos, config, ctx):
-        return 3 if (datos or {}).get('fotos') or self.propias(ctx) else 1
+        total = len((datos or {}).get('fotos') or []) + len(self.propias(ctx))
+        return 3 if total >= self.MINIMO else 2 if total else 1
 
     def contexto(self, datos, config, ctx):
         from django.urls import reverse
@@ -328,7 +340,7 @@ class FotosCampoWidget(WidgetBase):
         visitas = [v for v in self._visitas(ctx) if v['fotos']]
         pk = ctx.registro.pk
         return {'etiqueta': config.get('label', self.nombre), 'campo': self.nombre_campo('foto'), 'visitas': visitas,
-                'elegidas': elegidas, 'maximo': self.MAXIMO, 'propias': self.propias(ctx), 'prefijo': self.slug,
+                'elegidas': elegidas, 'maximo': self.MAXIMO, 'minimo': self.MINIMO, 'propias': self.propias(ctx), 'prefijo': self.slug,
                 'url_subir': reverse('reg_gabinete_base:anexo_subir', args=[pk]),
                 'url_quitar': reverse('reg_gabinete_base:anexo_quitar', args=[pk, 0])}
 
@@ -431,8 +443,8 @@ class PlanillasWidget(FilasWidget):
                 errores.append(f'{nombre}: el tipo no es válido.')
             monto = calculo.leer_monto(f['monto'])
             fechas = {c: _fecha(f[c]) for c in ('presentada', 'aprobada', 'pagada')}
-            if not f['numero'] or len(f['numero']) > 30:
-                errores.append(f'{nombre}: indica su número (hasta 30 caracteres).')
+            if len(f['numero']) > 30:   # el número es opcional
+                errores.append(f'{nombre}: el número admite hasta 30 caracteres.')
             if monto is None or monto < 0:
                 errores.append(f'{nombre}: el monto no es válido.')
             if any(f[c] and fechas[c] is None for c in fechas):
@@ -467,7 +479,7 @@ class PlanillasWidget(FilasWidget):
 @registrar
 class CambiosWidget(FilasWidget):
     slug = 'cambios_widget'
-    nombre = 'Cambios y reclamos'
+    nombre = 'Solicitudes de cambio'
     plantilla = PLANTILLAS + 'cambios.html'
     icono = 'user-switch'
     modelo = OrdenCambio
@@ -543,9 +555,9 @@ class CambiosWidget(FilasWidget):
                 continue
             pk = f.pop('id')
             if pk and (pk not in existentes or self.bloqueado(existentes[pk], ctx)):
-                errores.append('Un cambio del formulario ya no se puede editar: vuelve a abrir el capítulo.')
+                errores.append('Una solicitud del formulario ya no se puede editar: vuelve a abrir el capítulo.')
                 continue
-            nombre = existentes[pk].codigo if pk else f'Cambio {len(filas) + 1}'
+            nombre = existentes[pk].codigo if pk else f'Solicitud {len(filas) + 1}'
             f['historial'] = list(existentes[pk].historial or []) if pk else []
             if pk and self.heredado(existentes[pk], ctx):
                 o = existentes[pk]   # de un reporte anterior: se conserva todo y solo se toma el estado (y su fecha de cierre)

@@ -1,0 +1,3 @@
+{# Servicio sin fecha de inicio (orden de proceder): pendiente antes del primer reporte. Contexto: s (fila). #}
+{% if s.inicio_editable %}<button type="button" class="btn btn-warning btn-sm gap-1" data-abrir-modal="inicio-{{ s.clave }}" title="Falta la fecha de la orden de proceder: fíjala para poder crear reportes" aria-label="Fijar la fecha de inicio de {{ s.proyecto__nombre }}">{% include "components/icon.html" with name="calendar" cls="size-4" %} Fijar inicio</button>
+{% else %}<span class="badge badge-soft badge-warning badge-sm gap-1 whitespace-nowrap" title="Falta la fecha de inicio (orden de proceder); la fija el Coordinador o el supervisor del servicio">{% include "components/icon.html" with name="calendar-off" cls="size-3.5" %} Sin inicio</span>{% endif %}

@@ -12,8 +12,11 @@
 <div class="mb-3 flex shrink-0 items-center gap-3">
   <div id="miembros-resumen" data-refrescar="miembros-resumen" class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
     <span><strong class="text-lg">{{ resumen.total }}</strong> usuario{{ resumen.total|pluralize }} · {{ resumen.activos }} activo{{ resumen.activos|pluralize }}</span>
-    <span class="flex flex-wrap items-center gap-1"><span class="text-xs text-base-content/60">Cargo</span>{% for n, c in resumen.por_cargo %}<span class="badge badge-ghost">{{ n }} <strong class="ml-1">{{ c }}</strong></span>{% endfor %}</span>
-    <span class="flex flex-wrap items-center gap-1"><span class="text-xs text-base-content/60">Sede</span>{% for n, c in resumen.por_sede %}<span class="badge badge-ghost">{{ n }} <strong class="ml-1">{{ c }}</strong></span>{% endfor %}</span>
+    {# En el móvil el desglose por cargo y sede queda plegado (un botón); desde md se ve siempre #}
+    <input type="checkbox" id="resumen-desglose" class="peer sr-only md:hidden" aria-label="Mostrar el desglose por cargo y sede">
+    <label for="resumen-desglose" class="btn btn-ghost btn-xs md:hidden" title="Desglose por cargo y sede">Cargo y sede {% include "components/icon.html" with name="arrow-down" cls="size-3.5" %}</label>
+    <span class="flex-wrap items-center gap-1 max-md:hidden max-md:peer-checked:flex md:flex"><span class="text-xs text-base-content/60">Cargo</span>{% for n, c in resumen.por_cargo %}<span class="badge badge-ghost">{{ n }} <strong class="ml-1">{{ c }}</strong></span>{% endfor %}</span>
+    <span class="flex-wrap items-center gap-1 max-md:hidden max-md:peer-checked:flex md:flex"><span class="text-xs text-base-content/60">Sede</span>{% for n, c in resumen.por_sede %}<span class="badge badge-ghost">{{ n }} <strong class="ml-1">{{ c }}</strong></span>{% endfor %}</span>
   </div>
   <div class="flex shrink-0 items-center gap-2">
     <a href="{% url 'panel:miembro_nuevo' %}" class="btn btn-primary btn-md px-3 sm:btn-sm" title="Agregar usuario" aria-label="Agregar usuario">{% include "components/icon.html" with name="plus" cls="size-5 sm:size-4" %}<span class="hidden sm:inline">Agregar usuario</span></a>
@@ -22,8 +25,7 @@
 
 {# Móvil: tarjetas con la edición rápida (rol, contratista, activo); la tabla de 7 columnas obliga a desplazarse de lado #}
 <div class="flex shrink-0 flex-col xl:hidden">
-  <div class="mb-2 flex shrink-0 items-center justify-between text-sm text-base-content/70">
-    <span>{{ lista|length }} usuario{{ lista|length|pluralize }}</span>
+  <div class="mb-1 flex shrink-0 items-center justify-end text-sm text-base-content/70">
     <details class="dropdown dropdown-end">
       <summary class="btn btn-ghost btn-sm">Ordenar</summary>
       <ul class="menu dropdown-content z-10 mt-1 w-48 rounded-2xl border border-base-content/10 bg-base-100 p-2 shadow-xl">
@@ -33,7 +35,7 @@
   </div>
   <ul id="miembros-lista" data-refrescar="miembros-lista" class="space-y-2 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
     {% for m in lista %}
-    <li class="superficie p-3 {% if not m.activa %}opacity-60{% endif %}">
+    <li class="superficie @container p-2.5 {% if not m.activa %}opacity-60{% endif %}">
       <div class="flex items-start justify-between gap-3">
         <div class="flex min-w-0 items-center gap-3">
           <span class="avatar-iniciales {{ m|avatar_rol:'general' }}" aria-hidden="true">{{ m.user.iniciales }}</span>
@@ -52,13 +54,13 @@
                  data-autoenviar="{% if m.activa %}¿Desactivar a {{ m.user.email }}? Perderá el acceso a la empresa.{% endif %}">
         </form>
       </div>
-      <div class="mt-2 space-y-2">
-        {% if m.user.is_superuser %}<div><div class="mb-0.5 text-xs text-base-content/60">Cargo</div><div class="select select-bordered select-md {{ m|color_rol:'general' }} pointer-events-none w-full items-center" title="{% if m.cargo_visible == 'Superusuario' %}Superusuario{% else %}Superusuario que además administra esta empresa{% endif %}"><span>{{ m.cargo_visible }}</span></div><span class="badge badge-outline mt-1 {{ m.clase_cargo_adicional }}" title="Cargo en la empresa">{{ m.cargo_adicional }}</span></div>
+      <div class="mt-1.5 grid grid-cols-1 gap-x-2 gap-y-1.5 @xs:grid-cols-2">
+        {% if m.user.is_superuser %}<div class="@xs:col-span-2"><div class="text-[11px] leading-tight text-base-content/60">Cargo</div><div class="select select-bordered select-sm {{ m|color_rol:'general' }} pointer-events-none w-full items-center" title="{% if m.cargo_visible == 'Superusuario' %}Superusuario{% else %}Superusuario que además administra esta empresa{% endif %}"><span>{{ m.cargo_visible }}</span></div><span class="badge badge-outline mt-1 {{ m.clase_cargo_adicional }}" title="Cargo en la empresa">{{ m.cargo_adicional }}</span></div>
         {% else %}
-        {% if m.es_admin_aqui %}<span class="badge badge-outline badge-sm badge-plat-admin" title="Además administra esta empresa">Administrador</span>{% endif %}
+        {% if m.es_admin_aqui %}<span class="badge badge-outline badge-sm badge-plat-admin @xs:col-span-2 w-fit" title="Además administra esta empresa">Administrador</span>{% endif %}
         <form method="post" data-ajax action="{% url 'panel:miembro_rapido' m.pk %}">{% csrf_token %}
-          <label class="mb-0.5 flex items-center gap-2 text-xs text-base-content/60">Cargo</label>
-          <select name="rol" class="select select-bordered select-md {{ m|color_rol:'general' }} w-full" data-autoenviar-select aria-label="Cargo de {{ m.user.email }}"{% if m.es_admin_aqui and not request.user.is_superuser %} disabled title="Solo el superusuario cambia el cargo de un administrador"{% endif %}>
+          <label class="text-[11px] leading-tight text-base-content/60 flex items-center gap-2">Cargo</label>
+          <select name="rol" class="select select-bordered select-sm {{ m|color_rol:'general' }} w-full" data-autoenviar-select aria-label="Cargo de {{ m.user.email }}"{% if m.es_admin_aqui and not request.user.is_superuser %} disabled title="Solo el superusuario cambia el cargo de un administrador"{% endif %}>
             {% if request.user.is_superuser and m.user_id != request.user.pk %}<option value="" data-confirmar="¿Convertir a {{ m.user.email|escapejs }} en administrador de sistema? Dejará de ser miembro de esta empresa.">— Administrador —</option>{% endif %}
 {% for r in roles %}<option value="{{ r.pk }}" {% if r.pk == m.rol_id %}selected{% endif %}>{{ r.nombre }}</option>{% endfor %}
             {% if not m.rol.activo %}<option value="{{ m.rol_id }}" selected disabled>{{ m.rol.nombre }} (inactivo)</option>{% endif %}
@@ -66,27 +68,32 @@
         </form>
         {% endif %}
         {% if con_puesto %}<form method="post" data-ajax action="{% url 'panel:miembro_rapido' m.pk %}">{% csrf_token %}
-          <label class="mb-0.5 block text-xs text-base-content/60">Puesto</label>
-          <input type="text" name="puesto" list="puestos" maxlength="150" value="{{ m.perfil_jor.cargo }}" class="input input-bordered input-md w-full" data-autoenviar-select aria-label="Puesto de {{ m.user.email }}" placeholder="Ej. Supervisor Civil">
+          <label class="block text-[11px] leading-tight text-base-content/60">Puesto</label>
+          <input type="text" name="puesto" list="puestos" maxlength="150" value="{{ m.perfil_jor.cargo }}" class="input input-bordered input-sm w-full" data-autoenviar-select aria-label="Puesto de {{ m.user.email }}" placeholder="Ej. Supervisor Civil">
         </form>{% endif %}
         <form method="post" data-ajax action="{% url 'panel:miembro_rapido' m.pk %}">{% csrf_token %}
-          <label class="mb-0.5 block text-xs text-base-content/60">Contratista</label>
-          <select name="contratista" class="select select-bordered select-md w-full" data-autoenviar-select aria-label="Contratista de {{ m.user.email }}">
+          <label class="block text-[11px] leading-tight text-base-content/60">Contratista</label>
+          <select name="contratista" class="select select-bordered select-sm w-full" data-autoenviar-select aria-label="Contratista de {{ m.user.email }}">
             <option value=""></option>
             {% for c in contratistas %}<option value="{{ c.pk }}" {% if c.pk == m.contratista_id %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
             {% if m.contratista and not m.contratista.activo %}<option value="{{ m.contratista_id }}" selected disabled>{{ m.contratista.nombre }} (inactivo)</option>{% endif %}
           </select>
         </form>
         {% if sedes %}<form method="post" data-ajax action="{% url 'panel:miembro_rapido' m.pk %}">{% csrf_token %}
-          <label class="mb-0.5 block text-xs text-base-content/60">Sede</label>
-          <select name="sede" class="select select-bordered select-md w-full" data-autoenviar-select aria-label="Sede de {{ m.user.email }}">
+          <label class="block text-[11px] leading-tight text-base-content/60">Sede</label>
+          <select name="sede" class="select select-bordered select-sm w-full" data-autoenviar-select aria-label="Sede de {{ m.user.email }}">
             <option value=""></option>
             {% for x in sedes %}<option value="{{ x.pk }}" {% if x.pk == m.sede_id %}selected{% endif %}>{{ x.nombre }}</option>{% endfor %}
             {% if m.sede and not m.sede.activo %}<option value="{{ m.sede_id }}" selected disabled>{{ m.sede.nombre }} (inactiva)</option>{% endif %}
           </select>
         </form>{% endif %}
       </div>
-      <div class="mt-2 flex justify-end gap-1 border-t border-base-content/10 pt-2">
+      <div class="mt-1.5 flex justify-end gap-0.5 border-t border-base-content/10 pt-1">
+          {% if puede_impersonar and m.user_id != request.user.pk and m.user.is_active and not m.user.is_superuser %}{% if request.user.is_superuser or not m.es_admin_aqui %}
+        <form method="post" action="{% url 'cuentas:impersonar' m.user.pk %}" class="inline">{% csrf_token %}
+          <button type="submit" class="btn-icono icono-ver" title="Ver como {{ m.user.email }}" aria-label="Ver la aplicación como {{ m.user.email }}">{% include "components/icon.html" with name="user-switch" cls="size-5" %}</button>
+        </form>
+        {% endif %}{% endif %}
         {% if not m.user.has_usable_password and m.user.is_active %}
           <form method="post" data-ajax action="{% url 'panel:miembro_reinvitar' m.pk %}" class="inline">{% csrf_token %}
             <button type="submit" class="btn-icono icono-ver" title="Reenviar invitación a {{ m.user.email }}" aria-label="Reenviar invitación a {{ m.user.email }}">{% include "components/icon.html" with name="mail" cls="size-5" %}</button>
@@ -102,17 +109,12 @@
           </form>
           <a class="btn-icono icono-peligro" href="{% url 'panel:miembro_eliminar' m.pk %}" title="Eliminar cuenta" aria-label="Eliminar la cuenta de {{ m.user.email }}">{% include "components/icon.html" with name="trash" cls="size-5" %}</a>
           {% endif %}
-          {% if puede_impersonar and m.user_id != request.user.pk and m.user.is_active and not m.user.is_superuser %}{% if request.user.is_superuser or not m.es_admin_aqui %}
-        <form method="post" action="{% url 'cuentas:impersonar' m.user.pk %}" class="inline">{% csrf_token %}
-          <button type="submit" class="btn-icono icono-ver" title="Ver como {{ m.user.email }}" aria-label="Ver la aplicación como {{ m.user.email }}">{% include "components/icon.html" with name="user-switch" cls="size-5" %}</button>
-        </form>
-        {% endif %}{% endif %}
         <a class="btn-icono icono-editar" href="{% url 'panel:miembro_editar' m.pk %}" title="Editar" aria-label="Editar a {{ m.user.email }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
       </div>
     </li>
     {% endfor %}
     {% for u in administradores %}
-    <li class="superficie p-3">
+    <li class="superficie p-2.5">
       <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-3">
           <span class="avatar-iniciales {% if u.admin_aqui %}badge-plat-admin{% else %}badge-plat-super{% endif %} tono-1" aria-hidden="true">{{ u.iniciales }}</span>
@@ -127,7 +129,7 @@
 </div>
 
 {% if con_puesto %}<datalist id="puestos">{% for p in puestos %}<option value="{{ p }}">{% endfor %}</datalist>{% endif %}
-<div id="miembros-tabla" data-refrescar="miembros-tabla" class="table-card hidden w-full shrink-0 overflow-x-auto xl:block">
+<div id="miembros-tabla" data-refrescar="miembros-tabla" data-menu-auto class="table-card hidden w-full shrink-0 overflow-x-auto xl:block">
   <table class="table tabla-fija [&_td]:px-2 [&_th]:px-2 min-[1850px]:[&_td]:px-4 min-[1850px]:[&_th]:px-4">
     <thead><tr>
       {% for c in columnas %}
@@ -190,6 +192,11 @@
         </td>
         <td class="whitespace-nowrap text-center text-sm text-base-content/70">{% if m.user.last_login %}{{ m.user.last_login|date:"d/m/Y" }}<div class="text-xs">{{ m.user.last_login|date:"H:i" }}</div>{% else %}Nunca{% endif %}</td>
         <td class="text-right whitespace-nowrap">
+          {% if puede_impersonar and m.user_id != request.user.pk and m.user.is_active and not m.user.is_superuser %}{% if request.user.is_superuser or not m.es_admin_aqui %}
+          <form method="post" action="{% url 'cuentas:impersonar' m.user.pk %}" class="inline">{% csrf_token %}
+            <button type="submit" class="btn-icono icono-ver" title="Ver como {{ m.user.email }}" aria-label="Ver la aplicación como {{ m.user.email }}">{% include "components/icon.html" with name="user-switch" cls="size-5" %}</button>
+          </form>
+          {% endif %}{% endif %}
           {% if not m.user.has_usable_password and m.user.is_active %}
           <form method="post" data-ajax action="{% url 'panel:miembro_reinvitar' m.pk %}" class="inline">{% csrf_token %}
             <button type="submit" class="btn-icono icono-ver" title="Reenviar invitación a {{ m.user.email }}" aria-label="Reenviar invitación a {{ m.user.email }}">{% include "components/icon.html" with name="mail" cls="size-5" %}</button>
@@ -205,11 +212,6 @@
           </form>
           <a class="btn-icono icono-peligro" href="{% url 'panel:miembro_eliminar' m.pk %}" title="Eliminar cuenta" aria-label="Eliminar la cuenta de {{ m.user.email }}">{% include "components/icon.html" with name="trash" cls="size-5" %}</a>
           {% endif %}
-          {% if puede_impersonar and m.user_id != request.user.pk and m.user.is_active and not m.user.is_superuser %}{% if request.user.is_superuser or not m.es_admin_aqui %}
-          <form method="post" action="{% url 'cuentas:impersonar' m.user.pk %}" class="inline">{% csrf_token %}
-            <button type="submit" class="btn-icono icono-ver" title="Ver como {{ m.user.email }}" aria-label="Ver la aplicación como {{ m.user.email }}">{% include "components/icon.html" with name="user-switch" cls="size-5" %}</button>
-          </form>
-          {% endif %}{% endif %}
           <a class="btn-icono icono-editar" href="{% url 'panel:miembro_editar' m.pk %}" title="Editar" aria-label="Editar a {{ m.user.email }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
         </td>
       </tr>
@@ -231,7 +233,7 @@
 {% if ver_elim %}
 <section class="mt-4 shrink-0 pb-4" aria-labelledby="papelera">
   <h2 id="papelera" class="mb-2 text-sm font-semibold text-base-content/70">Eliminados <span class="font-normal">(solo visible para el superusuario)</span></h2>
-  <div class="table-card overflow-x-auto">
+  <div class="table-card tabla-larga overflow-x-auto">
     <table class="table">
       <thead><tr><th>Usuario</th><th>Cargo</th><th class="text-center">Eliminado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
       <tbody>

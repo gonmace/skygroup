@@ -93,6 +93,24 @@ def mosaico_jpeg(foto_bytes, relleno='#e5e7eb', lado=1100):
     return salida.getvalue()
 
 
+def logo_pie(uri, alto=60):
+    """El logo reducido para el pie de las láminas (se ve a 20 px de alto, a ~3× para que imprima nítido). El original
+    (cientos de KB) se repetía en el HTML de cada lámina. Sin imagen legible, se devuelve tal cual."""
+    if not uri or ',' not in uri:
+        return uri
+    try:
+        im = Image.open(io.BytesIO(base64.b64decode(uri.split(',', 1)[1])))
+        im.load()
+    except (ValueError, OSError):
+        return uri
+    if im.height <= alto:
+        return uri
+    im = im.convert('RGBA').resize((max(1, round(im.width * alto / im.height)), alto), Image.LANCZOS)
+    salida = io.BytesIO()
+    im.save(salida, 'PNG', optimize=True)
+    return data_uri(salida.getvalue(), 'image/png')
+
+
 def logo_recompuesto(uri):
     """El logo de la empresa (isotipo + «Embol S.A.» chico + «RedLine» grande) con los tamaños cambiados: «Embol S.A.» mayor y
     «RedLine» menor. Solo si es la imagen de 549 × 251 px conocida (se corta por zonas); con otra, se devuelve tal cual."""

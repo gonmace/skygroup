@@ -175,15 +175,15 @@ class OrdenCambio(models.Model):
 
     class Estado(models.TextChoices):
         # Seguimiento de la solicitud (no aprueba nada: el cambio formal del contrato es otro proceso).
-        SOLICITADA = 'solicitada', 'Identificado'
-        APROBADA = 'aprobada', 'Resuelto'
-        RECHAZADA = 'rechazada', 'Descartado'
+        SOLICITADA = 'solicitada', 'Identificada'
+        APROBADA = 'aprobada', 'Resuelta'
+        RECHAZADA = 'rechazada', 'Descartada'
 
     RESUELTOS = (Estado.APROBADA, Estado.RECHAZADA)
 
     base = models.ForeignKey(ProyectoGabinete, on_delete=models.CASCADE, related_name='cambios')
     numero = models.PositiveIntegerField('N°', default=0, editable=False)
-    tipos = models.JSONField('Qué cambia', default=list, blank=True)
+    tipos = models.JSONField('Tipo de solicitud', default=list, blank=True)
     descripcion = models.TextField('Necesidad identificada')
     # Tabla opcional de ítems afectados (informativa): [{accion, item, codigo, descripcion, unidad, cantidad, precio_unitario}].
     items = models.JSONField('Ítems afectados', default=list, blank=True)
@@ -196,8 +196,8 @@ class OrdenCambio(models.Model):
     historial = models.JSONField('Seguimiento', default=list, blank=True)
 
     class Meta:
-        verbose_name = 'Cambio o reclamo'
-        verbose_name_plural = 'Cambios y reclamos'
+        verbose_name = 'Solicitud de cambio'
+        verbose_name_plural = 'Solicitudes de cambio'
         ordering = ['numero']
         constraints = [models.UniqueConstraint(fields=['base', 'numero'], name='gb_cambio_numero_unico')]
 
@@ -261,7 +261,7 @@ class ActualizacionBase(models.Model):
     """Trámite para actualizar la línea base de un servicio ya vigente (PMBOK: control integrado de cambios). La base solo
     cambia con un cambio **aprobado**: el supervisor del servicio la prepara sobre las tablas de trabajo y la envía; el
     Coordinador la aprueba (nace una `LineaBase` nueva) o la devuelve. Cada una guarda el documento que la respalda
-    (contrato modificatorio, orden de cambio, orden de trabajo…) y los cambios y reclamos que atiende, que al aprobarla
+    (contrato modificatorio, orden de cambio, orden de trabajo…) y las solicitudes de cambio que atiende, que al aprobarla
     quedan Resueltos. Solo hay una abierta por servicio."""
 
     class Estado(models.TextChoices):
@@ -287,7 +287,7 @@ class ActualizacionBase(models.Model):
     documento_fecha = models.DateField('Fecha del documento')
     motivo = models.CharField('Motivo', max_length=300)
     vigente_desde = models.DateField('Rige desde')
-    cambios = models.ManyToManyField(OrdenCambio, blank=True, related_name='actualizaciones', verbose_name='Cambios y reclamos que atiende')
+    cambios = models.ManyToManyField(OrdenCambio, blank=True, related_name='actualizaciones', verbose_name='Solicitudes de cambio que atiende')
     preparada_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     creada = models.DateTimeField(auto_now_add=True)
     enviada_en = models.DateTimeField(null=True, blank=True)
@@ -381,7 +381,7 @@ class PlanillaPago(models.Model):
 
     base = models.ForeignKey(ProyectoGabinete, on_delete=models.CASCADE, related_name='planillas')
     tipo = models.CharField('Tipo', max_length=10, choices=Tipo.choices, default=Tipo.AVANCE)
-    numero = models.CharField('N° de planilla', max_length=30)
+    numero = models.CharField('N° de planilla', max_length=30, blank=True)
     monto = models.DecimalField('Monto', max_digits=16, decimal_places=2, validators=POSITIVO)
     presentada = models.DateField('Presentada')
     aprobada = models.DateField('Aprobada', null=True, blank=True)

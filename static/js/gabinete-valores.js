@@ -16,4 +16,18 @@
   }
   [inicio, plazo].forEach(c => c && c.addEventListener('input', actualizar));
   actualizar();
+
+  // Orden de proceder ya fijada: se puede corregir, pero con reserva (confirmación al guardar).
+  const original = inicio && inicio.dataset.original;
+  if (original) {
+    form.addEventListener('submit', async function (e) {
+      if (!inicio.value || inicio.value === original || form.dataset.inicioConfirmado) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const f = v => v.split('-').reverse().join('/');
+      const ok = await window.confirmarUI('La orden de proceder pasará de ' + f(original) + ' a ' + f(inicio.value) +
+        '. Cambia también el inicio del servicio en Supervisión Campo y en esta línea base. ¿Guardar el cambio?',
+        { titulo: 'Cambiar la orden de proceder', aceptar: 'Cambiar', tipo: 'peligro' });
+      if (ok) { form.dataset.inicioConfirmado = '1'; form.requestSubmit(e.submitter || undefined); }
+    }, true);
+  }
 })();

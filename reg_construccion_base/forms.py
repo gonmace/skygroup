@@ -27,13 +27,10 @@ class NuevaVisitaForm(EstiloMixin, forms.Form):
     # Ni el supervisor ni el contratista se eligen aquí: salen del servicio (Reportes → Proyectos): el equipo
     # (`habilitacion.responsable_para`) y el contratista de su contrato.
 
-    def __init__(self, *args, empresa, usuario, puede_gestionar_servicios=False, solo_equipo=False, **kwargs):
+    def __init__(self, *args, empresa, usuario, puede_gestionar_servicios=False, libres, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['proyecto'].label = empresa.termino_proyecto_singular or 'Proyecto'
-        # Solo los proyectos con algún servicio habilitado para Supervisión Campo (Reportes → Proyectos); el
-        # supervisor sin `reg.activar` (`solo_equipo`), solo los servicios en cuyo equipo es supervisor.
-        libres = (habilitacion.servicios_supervisados(usuario, empresa, 'campo') if solo_equipo
-                  else habilitacion.servicios_habilitados(empresa, 'campo'))
+        # `libres`: los servicios de Campo donde la persona puede crear reportes (`views._creables`).
         self.fields['proyecto'].queryset = (Proyecto.objects.filter(pk__in=libres.values('proyecto_id'))
                                             .select_related('tipo').order_by('codigo', 'nombre'))
         self.fields['fecha'].input_formats = ['%Y-%m-%d']

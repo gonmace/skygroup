@@ -192,9 +192,24 @@ def detalle(request, pk):
     })
 
 
-@requiere_capacidad('proyectos.manage')
+def crea_desde_reportes(request, empresa):
+    """Sin `proyectos.manage`, quien habilita proyectos en Reportes (Coordinador de Reportes) puede crear uno nuevo
+    (no editar) para habilitarlo; al guardar vuelve a Reportes → Habilitar. Con el mismo acceso que
+    `reg_base.views_proyectos` (módulo, participación y jornada)."""
+    from empresas.acceso import _puede_entrar
+    clave = 'reg.proyectos.habilitar'
+    return (empresa is not None and empresa.tiene_modulo('reg')
+            and _puede_entrar(request.user, empresa, (clave,), 'reg') and tiene_capacidad(request.user, clave, empresa))
+
+
 def editar(request, pk=None):
+    if not request.user.is_authenticated:
+        from django.contrib.auth.views import redirect_to_login
+        return redirect_to_login(request.get_full_path())
     empresa = _empresa(request)
+    gestiona = tiene_capacidad(request.user, 'proyectos.manage', empresa)
+    if not gestiona and (pk is not None or not crea_desde_reportes(request, empresa)):
+        raise PermissionDenied
     proyecto = get_object_or_404(Proyecto.objects.de_empresa(empresa).activos(), pk=pk) if pk else None
     form = ProyectoForm(request.POST or None, instance=proyecto, empresa=empresa,
                         es_superusuario=request.user.is_superuser)
@@ -203,16 +218,20 @@ def editar(request, pk=None):
         if 'estado' in form.changed_data:
             form.instance.estado_por, form.instance.estado_motivo = request.user, ''
         proyecto = form.save()
+        if pk is not None and 'estado' in form.changed_data:
+            proyecto.heredar_estado_en_servicios()
         formset.instance = proyecto
         formset.save()
         messages.success(request, f'{request.empresa.termino_proyecto_singular} «{proyecto.nombre}» guardado.')
-        volver = _volver(request)
+        volver = _volver(request) or ('' if gestiona else reverse('reg_base:proyecto_habilitar'))
         if volver and pk is None:
             # Creado desde otro formulario (p. ej. Reportes → Habilitar proyecto): de vuelta allí, ya elegido.
             return redirect(f'{volver}{"&" if "?" in volver else "?"}proyecto={proyecto.pk}')
+        if volver:   # editado desde otra pantalla (p. ej. la lista de Reportes → Proyectos): de vuelta allí
+            return redirect(volver)
         return redirect('proyectos:detalle', pk=proyecto.pk)
     return render(request, 'proyectos/form.html', {'form': form, 'formset': formset, 'obj': proyecto,
-                                                   'volver': _volver(request) if pk is None else ''})
+                                                   'volver': _volver(request) or ('' if gestiona or pk else reverse('reg_base:proyecto_habilitar'))})
 
 
 @requiere_capacidad('proyectos.manage')

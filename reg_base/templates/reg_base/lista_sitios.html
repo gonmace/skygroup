@@ -1,12 +1,14 @@
 {% extends "shell.html" %}
-{% load interfaz %}
+{% load interfaz static %}
 {% comment %}
 Lista «sitios arriba, reportes del sitio elegido abajo»: la usan Construcción y Supervisión Campo. Lo que cambia entre
 ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantilla por pantalla.
 {% endcomment %}
 {% block page_title %}{{ cfg.titulo }}{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-recordar-orden.js' %}"></script><script src="{% static 'js/vendor/sortable.min.js' %}" defer></script><script src="{% static 'js/reg-orden-resumen.js' %}?v=4" defer></script>{% endblock %}
 {% block content_main %}
 {% migas titulo=cfg.titulo %}
+<div class="group" data-orden-resumen data-url="{% url 'reg_base:orden_resumen' %}"{% if cab.activo %} data-quitar="{{ cab.quitar }}"{% endif %}>
 <div class="mb-3 flex items-center gap-2 sm:mb-4">
   <form method="get" class="flex min-w-0 flex-1 items-center gap-2">
     <input type="search" name="q" value="{{ q }}" placeholder="Nombre o código…" aria-label="Buscar {{ termino_proyecto|lower }} por nombre o código" enterkeyhint="search" data-autobuscar="3" autocomplete="off" class="input input-bordered input-sm min-w-0 flex-1 sm:max-w-xs">
@@ -15,27 +17,31 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
   {% if puede_activar and cfg.boton_arriba %}{% url cfg.ruta_activar as url_activar %}<a href="{{ url_activar }}" class="btn btn-primary btn-sm btn-compacto max-sm:px-2" title="{% firstof cfg.texto_activar 'Activar' %}" aria-label="{% if cfg.texto_activar %}{{ cfg.texto_activar }}{% else %}Activar {{ termino_proyecto|lower }}{% endif %}">{% include "components/icon.html" with name="plus" cls="size-4" %}<span class="max-sm:hidden">{% if cfg.texto_activar %}{{ cfg.texto_activar }}{% else %}Activar {{ termino_proyecto|lower }}{% endif %}</span></a>{% endif %}
 </div>
 
-<div class="table-card mb-6 hidden max-h-72 overflow-y-auto sm:block">
+<div data-refrescar="sitios">
+<div class="table-card mb-6 hidden max-h-96 overflow-y-auto min-[1100px]:block" data-menu-auto>
   <table class="table table-pin-rows [&_:is(th,td)]:px-3">
-    <thead><tr><th class="w-full {% if varios_servicios %}py-1 leading-none{% endif %}"><span class="font-bold">{{ termino_proyecto }}</span>{% if varios_servicios %}<span class="mt-0.5 block text-[0.7rem] font-normal normal-case">Servicio</span>{% endif %}</th><th class="w-0 text-center">Fase</th><th class="w-0 text-center">Estado</th><th class="w-0 text-center">Reportes</th>{% if cfg.dias %}<th class="w-0 text-center">Días</th>{% endif %}{% if cfg.avance %}<th class="w-0 text-right">Avance</th>{% endif %}{% if cfg.hallazgos %}<th class="w-0 text-center" title="Observaciones">Obs.</th>{% endif %}<th class="w-0"><span class="sr-only">Acciones</span></th></tr></thead>
-    <tbody>
+    <thead><tr><th class="w-0 pl-2 pr-0"><span class="sr-only">Mover</span></th><th class="w-full {% if varios_servicios %}py-1 leading-none{% endif %}"><span class="font-bold">{% include "reg_base/_orden_th.html" with c=cab.proyecto texto=termino_proyecto %}</span>{% if varios_servicios %}<span class="mt-0.5 block text-[0.7rem] font-normal normal-case">Servicio</span>{% endif %}</th><th class="w-0 text-center">{% include "reg_base/_orden_th.html" with c=cab.fase texto="Fase" %}</th><th class="w-0 text-center">{% include "reg_base/_orden_th.html" with c=cab.estado texto="Estado" %}</th><th class="w-0 text-center">{% include "reg_base/_orden_th.html" with c=cab.reportes texto="Reportes" %}</th>{% if cfg.dias %}<th class="w-0 text-center">{% include "reg_base/_orden_th.html" with c=cab.dias texto="Días" %}</th>{% endif %}{% if cfg.avance %}<th class="w-0 text-right">{% include "reg_base/_orden_th.html" with c=cab.avance texto="Avance" %}</th>{% endif %}{% if cfg.hallazgos %}<th class="w-0 text-center" title="Observaciones">{% include "reg_base/_orden_th.html" with c=cab.obs texto="Obs." %}</th>{% endif %}<th class="w-0"><span class="sr-only">Acciones</span></th></tr></thead>
+    <tbody data-orden-lista>
     {% for s in sitios %}
-      <tr data-href="?{% if q %}q={{ q|urlencode }}&{% endif %}{{ cfg.param }}={{ s.clave }}" class="hover cursor-pointer {% if s.clave == sel %}bg-primary/10 font-semibold{% endif %}">
+      <tr data-proyecto="{{ s.proyecto_id }}" data-href="?{% if q %}q={{ q|urlencode }}&{% endif %}{{ cfg.param }}={{ s.clave }}" class="hover cursor-pointer{% if s.franja %} fila-estado fila-estado-{{ s.franja }}{% endif %} {% if s.clave == sel %}bg-primary/10 font-semibold{% if s.franja %} outline outline-2 -outline-offset-2 outline-primary/60{% endif %}{% elif s.sin_inicio and not s.franja %}bg-warning/10{% endif %}"{% if s.clave == sel %} aria-current="true"{% endif %}>
+        <td class="w-0 pl-2 pr-0">{% include "reg_base/_asa.html" with nombre=s.proyecto__nombre %}</td>
         <td class="{% if s.servicios_txt %}py-1.5 {% endif %}leading-tight"><a class="link font-medium" href="?{% if q %}q={{ q|urlencode }}&{% endif %}{{ cfg.param }}={{ s.clave }}">{{ s.proyecto__codigo|default:s.proyecto__nombre }}</a>{% if s.proyecto__codigo %} <span class="text-sm text-base-content/60">{{ s.proyecto__nombre }}</span>{% endif %}{% if s.servicios_txt %}<span class="block text-xs font-normal leading-none text-info" title="Servicios">{{ s.servicios_txt }}</span>{% endif %}</td>
         <td class="whitespace-nowrap text-center text-sm">{{ s.fase_obra_info.nombre|default:"—" }}</td>
-        <td class="whitespace-nowrap text-center"{% if s.estado_detalle %} title="{{ s.estado_detalle }}"{% endif %}><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm"><span class="size-2 shrink-0 rounded-full {{ s.estado_obra_info.barra }}" aria-hidden="true"></span>{{ s.estado_obra_info.nombre }}</span></td>
+        <td class="whitespace-nowrap text-center"{% if s.estado_detalle %} title="{{ s.estado_detalle }}"{% endif %}>{% if s.clave in puede_estado %}<button type="button" class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-1.5 text-sm hover:bg-base-200" data-abrir-modal="estado-{{ s.clave }}" aria-label="Cambiar el estado de {{ s.proyecto__nombre }}">{% else %}<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm">{% endif %}<span class="size-2 shrink-0 rounded-full {{ s.estado_obra_info.barra }}" aria-hidden="true"></span>{{ s.estado_obra_info.nombre }}{% if s.clave in puede_estado %}</button>{% else %}</span>{% endif %}</td>
         <td class="text-center tabular-nums">{{ s.visitas }}</td>
         {% if cfg.dias %}<td class="text-center tabular-nums" title="{% if s.inicio %}Desde {{ cfg.dias_desde }}: {{ s.inicio|date:"d/m/Y" }}{% else %}Sin fecha de {{ cfg.dias_desde|cut:"la " }}{% endif %}">{{ s.dias|default_if_none:"—" }}</td>{% endif %}
         {% if cfg.avance %}<td class="text-right"><div class="ml-auto flex items-center justify-end gap-2"><progress class="progress progress-primary w-24" value="{{ s.avance|floatformat:"0u" }}" max="100" aria-hidden="true"></progress><span class="w-10 tabular-nums">{{ s.avance|floatformat:0 }}%</span></div></td>{% endif %}
         {% if cfg.hallazgos %}<td class="text-center tabular-nums"{% if s.n_obs %} title="{{ s.n_obs }} en total · {{ s.n_abiertos }} abierta{{ s.n_abiertos|pluralize }}"{% endif %}>{% if s.n_obs %}{{ s.n_obs }}{% else %}<span class="text-base-content/40">0</span>{% endif %}</td>{% endif %}
         <td class="whitespace-nowrap text-right">
-          {% if puede_editar_sitio %}
+          {% if s.falta %}<span class="badge badge-soft badge-error badge-sm gap-1 whitespace-nowrap" title="Falta para reportar en Supervisión Campo; se define en Reportes → {{ termino_proyectos }}">{% include "components/icon.html" with name="alert-triangle" cls="size-3.5" %} {{ s.falta }}</span>{% endif %}
+          {% if s.servicio_id and puede_editar_servicio %}
+          <button type="button" class="btn-icono icono-editar" data-abrir-modal="editar-servicio-{{ s.servicio_id }}" title="Editar servicio" aria-label="Editar el servicio de {{ s.proyecto__nombre }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</button>
+          {% elif puede_editar_sitio %}
           <a href="{% url 'proyectos:editar' s.proyecto_id %}" class="btn-icono icono-editar" title="Editar {{ termino_proyecto|lower }}" aria-label="Editar {{ termino_proyecto|lower }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
-          {% elif s.proyecto_id in puede_estado %}
-          <button type="button" class="btn-icono icono-editar" data-abrir-modal="estado-{{ s.clave }}" title="Cambiar estado" aria-label="Cambiar el estado de {{ s.proyecto__nombre }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</button>
           {% endif %}
-          {% if s.nuevo|length == 1 %}
-          <form method="post" action="{% url 'reg_construccion_base:crear_reporte' s.proyecto_id %}" class="inline" data-confirmar="¿Crear un reporte para {{ s.proyecto__codigo|default:s.proyecto__nombre }}{% if s.servicios_txt %} · {{ s.servicios_txt }}{% endif %} con fecha de hoy?">{% csrf_token %}<input type="hidden" name="servicio" value="{{ s.nuevo.0.pk }}"><button class="btn-icono icono-ok" title="{{ cfg.texto_nuevo }}" aria-label="{{ cfg.texto_nuevo }} en {{ s.proyecto__codigo|default:s.proyecto__nombre }}">{% include "components/icon.html" with name="plus" cls="size-5" %}</button></form>
+          {% if s.sin_inicio %}{% include "reg_base/_sin_inicio.html" %}
+          {% elif s.nuevo|length == 1 %}
+          <form method="post" data-ajax action="{% url 'reg_construccion_base:crear_reporte' s.proyecto_id %}" class="inline" data-confirmar="¿Crear un reporte para {{ s.proyecto__codigo|default:s.proyecto__nombre }}{% if s.servicios_txt %} · {{ s.servicios_txt }}{% endif %} con fecha de hoy?">{% csrf_token %}<input type="hidden" name="servicio" value="{{ s.nuevo.0.pk }}"><button class="btn-icono icono-ok" title="{{ cfg.texto_nuevo }}" aria-label="{{ cfg.texto_nuevo }} en {{ s.proyecto__codigo|default:s.proyecto__nombre }}">{% include "components/icon.html" with name="plus" cls="size-5" %}</button></form>
           {% elif s.nuevo %}
           <button type="button" class="btn-icono icono-ok" data-abrir-modal="nuevo-{{ s.clave }}" title="{{ cfg.texto_nuevo }}" aria-label="{{ cfg.texto_nuevo }} en {{ s.proyecto__codigo|default:s.proyecto__nombre }}">{% include "components/icon.html" with name="plus" cls="size-5" %}</button>
           {% endif %}
@@ -46,9 +52,27 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
   </table>
 </div>
 
+{% for s in sitios %}{% if s.inicio_editable %}
+<dialog id="inicio-{{ s.clave }}" class="modal">
+  <form method="post" action="{% url 'reg_construccion_base:fijar_inicio' s.proyecto_id %}" class="modal-box grid max-w-md gap-4">{% csrf_token %}<input type="hidden" name="servicio" value="{{ s.clave }}">
+    <h3 class="text-lg font-semibold">Fijar inicio · {{ s.proyecto__codigo|default:s.proyecto__nombre }}{% if s.servicios_txt %} · {{ s.servicios_txt }}{% endif %}</h3>
+    <p class="text-sm text-base-content/70">La fecha de la orden de proceder del contrato. Hace falta antes de crear el primer reporte; Supervisión Gabinete usa la misma.</p>
+    <div>
+      <label for="inicio-fecha-{{ s.clave }}" class="mb-1 block text-sm font-medium">Inicio (orden de proceder)</label>
+      <input id="inicio-fecha-{{ s.clave }}" type="date" name="inicio_{{ s.servicio_id }}" required class="input w-full">
+    </div>
+    <div class="modal-action mt-0">
+      <button type="submit" formmethod="dialog" formnovalidate class="btn btn-ghost">Cancelar</button>
+      <button type="submit" class="btn btn-success gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+    </div>
+  </form>
+  <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
+</dialog>
+{% endif %}{% endfor %}
+
 {% for s in sitios %}{% if s.nuevo|length > 1 %}
 <dialog id="nuevo-{{ s.clave }}" class="modal">
-  <form method="post" action="{% url 'reg_construccion_base:crear_reporte' s.proyecto_id %}" class="modal-box grid max-w-sm gap-3">{% csrf_token %}
+  <form method="post" data-ajax action="{% url 'reg_construccion_base:crear_reporte' s.proyecto_id %}" class="modal-box grid max-w-sm gap-3">{% csrf_token %}
     <h3 class="text-lg font-semibold">{{ cfg.texto_nuevo }} · {{ s.proyecto__codigo|default:s.proyecto__nombre }}</h3>
     <p class="text-sm text-base-content/70">¿De qué servicio? Se crea con fecha de hoy.</p>
     {% for sv in s.nuevo %}<button type="submit" name="servicio" value="{{ sv.pk }}" class="btn btn-block justify-start gap-2">{% include "components/icon.html" with name="plus" cls="size-4" %} {{ sv.nombre }}</button>{% endfor %}
@@ -58,28 +82,31 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
 </dialog>
 {% endif %}{% endfor %}
 
-<ul class="mb-4 space-y-2 sm:hidden">
+<ul class="mb-4 grid grid-cols-1 gap-2 min-[700px]:grid-cols-2 min-[1100px]:hidden" data-orden-lista>
   {% for s in sitios %}
   {% with enlace_q=q|urlencode %}
-  <li class="superficie px-3 py-2 {% if s.clave == sel %}sitio-elegido{% endif %}">
+  <li data-proyecto="{{ s.proyecto_id }}" class="relative superficie px-3 py-2{% if s.franja %} tarjeta-franja fila-estado-{{ s.franja }}{% endif %} {% if s.clave == sel %}sitio-elegido{% endif %}">
+    <span class="absolute right-1.5 top-1.5">{% include "reg_base/_asa.html" with nombre=s.proyecto__nombre %}</span>
     <a class="block" href="?{% if q %}q={{ enlace_q }}&{% endif %}{{ cfg.param }}={{ s.clave }}"{% if s.clave == sel %} aria-current="true"{% endif %}>
-      <div class="flex items-center gap-1.5 truncate">{% if s.clave == sel %}<span class="sitio-elegido-marca" title="Elegido">{% include "components/icon.html" with name="check" cls="size-3.5" %}<span class="sr-only">Elegido:</span></span>{% endif %}<span class="truncate"><span class="font-medium">{{ s.proyecto__codigo|default:s.proyecto__nombre }}</span>{% if s.proyecto__codigo %} <span class="text-sm text-base-content/60">{{ s.proyecto__nombre }}</span>{% endif %}</span></div>
+      {# El nombre ocupa todo el ancho (sin recortar) y, con varios servicios, se nombra el servicio debajo #}
+      <div class="flex items-start gap-1.5">{% if s.clave == sel %}<span class="sitio-elegido-marca mt-0.5" title="Elegido">{% include "components/icon.html" with name="check" cls="size-3.5" %}<span class="sr-only">Elegido:</span></span>{% endif %}<span class="min-w-0 break-words leading-tight"><span class="font-medium">{{ s.proyecto__codigo|default:s.proyecto__nombre }}</span>{% if s.proyecto__codigo %} <span class="text-sm text-base-content/60">{{ s.proyecto__nombre }}</span>{% endif %}{% if s.servicios_txt %}<span class="block text-xs text-base-content/70">{{ s.servicios_txt }}</span>{% endif %}</span></div>
       <div class="mt-1 flex items-center gap-2 text-xs">
         {% if s.fase_obra_info %}<span class="truncate">{{ s.fase_obra_info.nombre }}</span>{% endif %}
-        <span class="inline-flex shrink-0 items-center gap-1.5"><span class="size-2 shrink-0 rounded-full {{ s.estado_obra_info.barra }}" aria-hidden="true"></span>{{ s.estado_obra_info.nombre }}</span>
+        {% if s.clave in puede_estado %}<button type="button" class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-1.5 hover:bg-base-200" data-abrir-modal="estado-{{ s.clave }}" aria-label="Cambiar el estado de {{ s.proyecto__nombre }}">{% else %}<span class="inline-flex shrink-0 items-center gap-1.5">{% endif %}<span class="size-2 shrink-0 rounded-full {{ s.estado_obra_info.barra }}" aria-hidden="true"></span>{{ s.estado_obra_info.nombre }}{% if s.clave in puede_estado %}</button>{% else %}</span>{% endif %}
         <span class="ml-auto shrink-0 tabular-nums text-base-content/60" title="{{ s.visitas }} reporte{{ s.visitas|pluralize }}{% if cfg.dias %}{% if s.inicio %} · desde {{ cfg.dias_desde }}: {{ s.inicio|date:"d/m/Y" }}{% else %} · sin fecha de {{ cfg.dias_desde|cut:"la " }}{% endif %}{% endif %}">{{ s.visitas }} rep.{% if cfg.dias and s.dias is not None %} · {{ s.dias }} d{% endif %}</span>
       </div>
     </a>
     <div class="flex items-center gap-2">
       {% if cfg.avance %}<a class="flex min-w-0 flex-1 items-center gap-2 py-1.5" href="?{% if q %}q={{ enlace_q }}&{% endif %}{{ cfg.param }}={{ s.clave }}" tabindex="-1" aria-hidden="true"><progress class="progress progress-primary min-w-0 flex-1" value="{{ s.avance|floatformat:"0u" }}" max="100"></progress><span class="w-10 text-right text-sm tabular-nums">{{ s.avance|floatformat:0 }}%</span></a>
       {% else %}<span class="min-w-0 flex-1 truncate text-xs tabular-nums text-base-content/70">{% if s.n_obs %}{{ s.n_obs }} observaci{{ s.n_obs|pluralize:"ón,ones" }}{% if s.n_abiertos %} · {{ s.n_abiertos }} abierta{{ s.n_abiertos|pluralize }}{% endif %}{% else %}Sin observaciones{% endif %}</span>{% endif %}
-      {% if not puede_editar_sitio and s.proyecto_id in puede_estado %}
-      <button type="button" class="btn-icono icono-editar -mr-1" data-abrir-modal="estado-{{ s.clave }}" title="Cambiar estado" aria-label="Cambiar el estado de {{ s.proyecto__nombre }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</button>
-      {% endif %}
-      {% if puede_editar_sitio %}
+      {% if s.falta %}<span class="badge badge-soft badge-error badge-sm gap-1 whitespace-nowrap" title="Falta para reportar en Supervisión Campo; se define en Reportes → {{ termino_proyectos }}">{% include "components/icon.html" with name="alert-triangle" cls="size-3.5" %} {{ s.falta }}</span>{% endif %}
+      {% if s.servicio_id and puede_editar_servicio %}
+      <button type="button" class="btn-icono icono-editar -mr-1" data-abrir-modal="editar-servicio-{{ s.servicio_id }}" title="Editar servicio" aria-label="Editar el servicio de {{ s.proyecto__nombre }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</button>
+      {% elif puede_editar_sitio %}
       <a href="{% url 'proyectos:editar' s.proyecto_id %}" class="btn-icono icono-editar -mr-1" title="Editar {{ termino_proyecto|lower }}" aria-label="Editar {{ termino_proyecto|lower }}">{% include "components/icon.html" with name="pencil" cls="size-5" %}</a>
       {% endif %}
-      {% if s.nuevo|length == 1 %}<form method="post" action="{% url 'reg_construccion_base:crear_reporte' s.proyecto_id %}" class="flex" data-confirmar="¿Crear un reporte para {{ s.proyecto__codigo|default:s.proyecto__nombre }}{% if s.servicios_txt %} · {{ s.servicios_txt }}{% endif %} con fecha de hoy?">{% csrf_token %}<input type="hidden" name="servicio" value="{{ s.nuevo.0.pk }}"><button class="btn-icono icono-ok" title="{{ cfg.texto_nuevo }}" aria-label="{{ cfg.texto_nuevo }} en {{ s.proyecto__codigo|default:s.proyecto__nombre }}">{% include "components/icon.html" with name="plus" cls="size-5" %}</button></form>
+      {% if s.sin_inicio %}{% include "reg_base/_sin_inicio.html" %}
+      {% elif s.nuevo|length == 1 %}<form method="post" data-ajax action="{% url 'reg_construccion_base:crear_reporte' s.proyecto_id %}" class="flex" data-confirmar="¿Crear un reporte para {{ s.proyecto__codigo|default:s.proyecto__nombre }}{% if s.servicios_txt %} · {{ s.servicios_txt }}{% endif %} con fecha de hoy?">{% csrf_token %}<input type="hidden" name="servicio" value="{{ s.nuevo.0.pk }}"><button class="btn-icono icono-ok" title="{{ cfg.texto_nuevo }}" aria-label="{{ cfg.texto_nuevo }} en {{ s.proyecto__codigo|default:s.proyecto__nombre }}">{% include "components/icon.html" with name="plus" cls="size-5" %}</button></form>
       {% elif s.nuevo %}<button type="button" class="btn-icono icono-ok" data-abrir-modal="nuevo-{{ s.clave }}" title="{{ cfg.texto_nuevo }}" aria-label="{{ cfg.texto_nuevo }} en {{ s.proyecto__codigo|default:s.proyecto__nombre }}">{% include "components/icon.html" with name="plus" cls="size-5" %}</button>{% endif %}
     </div>
   </li>
@@ -87,16 +114,16 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
   {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-base-content/60">No hay reportes{% if q %} con esa búsqueda{% endif %}.</li>{% endfor %}
 </ul>
 
-{% if puede_estado and not puede_editar_sitio %}{% for s in sitios %}{% if s.proyecto_id in puede_estado %}
+{% if puede_estado %}{% for s in sitios %}{% if s.clave in puede_estado %}
 <dialog id="estado-{{ s.clave }}" class="modal">
   <form method="post" action="{% url 'reg_construccion_base:cambiar_estado' s.proyecto_id %}" class="modal-box grid max-w-md gap-4">{% csrf_token %}{% if cfg.param == 'servicio' %}<input type="hidden" name="servicio" value="{{ s.clave }}">{% endif %}
-    <h3 class="text-lg font-semibold">Estado de {{ s.proyecto__codigo|default:s.proyecto__nombre }}</h3>
+    <h3 class="text-lg font-semibold">Estado de {{ s.proyecto__codigo|default:s.proyecto__nombre }}{% if s.servicios_txt %} · {{ s.servicios_txt }}{% endif %}</h3>
     <div>
       <label for="estado-sel-{{ s.clave }}" class="mb-1 block text-sm font-medium">Estado</label>
       <select id="estado-sel-{{ s.clave }}" name="estado" class="select w-full" data-motivo-si-cambia="estado-motivo-{{ s.clave }}">
         {% for clave, nombre in opciones_estado %}<option value="{{ clave }}"{% if clave == s.proyecto__estado %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
       </select>
-      <p class="mt-1 text-xs text-base-content/70">Lo que ves en obra. La fase y los demás datos los cambia el Coordinador.{% if s.estado_detalle %} Último cambio: {{ s.estado_detalle }}.{% endif %}</p>
+      <p class="mt-1 text-xs text-base-content/70">Cómo marcha {% if cfg.param == 'servicio' %}este servicio{% else %}la obra{% endif %}. La fase y los demás datos los cambia el Coordinador.{% if s.estado_detalle %} Último cambio: {{ s.estado_detalle }}.{% endif %}</p>
     </div>
     <div id="estado-motivo-{{ s.clave }}" hidden>
       <label for="estado-motivo-txt-{{ s.clave }}" class="mb-1 block text-sm font-medium">Motivo del cambio<span class="text-error" aria-hidden="true"> *</span></label>
@@ -110,7 +137,9 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
   <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
 </dialog>
 {% endif %}{% endfor %}{% endif %}
+</div>
 
+<div data-refrescar="reportes">
 <div class="mb-2 flex min-h-8 items-center justify-between gap-2">
   <h2 class="min-w-0 text-sm font-semibold leading-tight text-base-content/70 {% if not sitio_sel.servicios_txt %}sm:truncate{% endif %}"{% if sitio_sel %} title="{{ sitio_sel.proyecto__codigo|default:'' }} {{ sitio_sel.proyecto__nombre }}"{% endif %}>Reportes{% if sitio_sel %} · {% if sitio_sel.proyecto__codigo %}{{ sitio_sel.proyecto__codigo }} <span class="font-normal max-sm:block max-sm:truncate">{{ sitio_sel.proyecto__nombre }}</span>{% else %}{{ sitio_sel.proyecto__nombre }}{% endif %}{% if sitio_sel.servicios_txt %}<span class="mt-0.5 block text-xs font-normal text-info">{{ sitio_sel.servicios_txt }}</span>{% endif %}{% endif %}</h2>
 </div>
@@ -166,8 +195,9 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
   <button class="btn btn-sm btn-compacto shrink-0">Filtrar</button>
 </form>
   {# Supervisión Campo: crea el reporte de hoy y abre su página, sin formulario; con varios servicios, uno por servicio. #}
-  {% if servicios_nuevo %}
-  <form method="post" action="{% url 'reg_construccion_base:crear_reporte' sitio_sel.proyecto_id %}" class="ml-auto shrink-0">{% csrf_token %}
+  {% if sitio_sel.sin_inicio %}<div class="ml-auto shrink-0">{% include "reg_base/_sin_inicio.html" with s=sitio_sel %}</div>
+  {% elif servicios_nuevo %}
+  <form method="post" data-ajax action="{% url 'reg_construccion_base:crear_reporte' sitio_sel.proyecto_id %}" class="ml-auto shrink-0">{% csrf_token %}
     {% if servicios_nuevo|length == 1 %}
     <input type="hidden" name="servicio" value="{{ servicios_nuevo.0.pk }}">
     <button type="submit" class="btn btn-primary btn-sm" title="{{ cfg.texto_nuevo }} con fecha de hoy">{% include "components/icon.html" with name="plus" cls="size-4" %} {{ cfg.texto_nuevo }}</button>
@@ -188,13 +218,13 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
   </form>
   {% endif %}
 </div>
-<div class="table-card hidden sm:block">
+<div class="table-card tabla-larga hidden min-[1100px]:block" data-menu-auto>
   <table class="table [&_:is(th,td)]:px-3">
     <thead><tr><th class="w-0">Visita</th><th class="w-0">Fecha</th><th class="w-0 text-center">Reporte</th><th class="w-full py-1 leading-none"><span class="font-bold">{{ cfg.persona }}</span><span class="mt-0.5 block text-[0.7rem] font-normal normal-case">Contratista</span></th>{% if cfg.avance %}<th class="w-0">Avance</th>{% endif %}{% if cfg.hallazgos %}<th class="w-0 text-center leading-tight" title="Observaciones abiertas">Obs.<br>Abiertas</th>{% endif %}{% if cfg.revision %}<th class="w-0 text-center">Revisión</th>{% endif %}<th class="w-0 text-right">Acciones</th></tr></thead>
     <tbody>
     {% for r in pagina %}
       {% url cfg.url_detalle r.pk as url_detalle %}
-      <tr data-href="{{ url_detalle }}" class="hover cursor-pointer fila-estado fila-estado-sobria fila-estado-{% if r.color == 'verde' %}ok{% elif r.color == 'amarillo' %}parcial{% else %}vacio{% endif %}">
+      <tr data-href="{{ url_detalle }}" class="hover cursor-pointer{% if r.pk == nuevo_pk %} fila-parpadeo{% endif %} fila-estado fila-estado-sobria fila-estado-{% if r.color == 'verde' %}ok{% elif r.color == 'amarillo' %}parcial{% else %}vacio{% endif %}">
         <td class="whitespace-nowrap tabular-nums"><a class="link font-semibold" href="{{ url_detalle }}">#{{ r.n_visita }}</a></td>
         <td class="whitespace-nowrap tabular-nums">{{ r.fecha|date:"d/m/Y" }}</td>
         <td class="whitespace-nowrap py-0 text-center">{% include "reg_base/_estado_fila.html" with c=r.color txt_ok=cfg.texto_ok sobrio=True apilado=True %}</td>
@@ -217,9 +247,9 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
     </tbody>
   </table>
 </div>
-<ul class="space-y-2 sm:hidden">
+<ul class="grid grid-cols-1 gap-2 min-[700px]:grid-cols-2 min-[1100px]:hidden">
   {% for r in pagina %}
-  <li class="superficie tarjeta-franja flex items-center gap-1 py-2 pl-4 pr-3 fila-estado-{% if r.color == 'verde' %}ok{% elif r.color == 'amarillo' %}parcial{% else %}vacio{% endif %}">
+  <li class="superficie tarjeta-franja{% if r.pk == nuevo_pk %} fila-parpadeo{% endif %} flex items-center gap-1 py-2 pl-4 pr-3 fila-estado-{% if r.color == 'verde' %}ok{% elif r.color == 'amarillo' %}parcial{% else %}vacio{% endif %}">
     {% url cfg.url_detalle r.pk as url_detalle %}
     <a class="block min-w-0 flex-1" href="{{ url_detalle }}">
       <div class="flex items-center gap-2">
@@ -242,4 +272,8 @@ ellas llega en `cfg` (reg_base.lista_sitios.ListaSitios); no se copia la plantil
 </ul>
 {% include "tar_tickets/parciales/_paginacion.html" %}
 {% endif %}
+</div>
+{% for x in modales %}{% include "reg_base/_editar_servicio_modal.html" with p=x.p %}{% endfor %}
+{% if modales and puede_contratistas %}{% include "components/contratista_rapido.html" %}{% endif %}
+</div>
 {% endblock %}

@@ -21,7 +21,7 @@
 <section class="superficie overflow-hidden">
   <div class="p-4 pb-3"><h3 class="text-sm font-semibold">Mapa de visitas</h3></div>
   {{ puntos|json_script:"proyectos-puntos" }}
-  <div data-proyectos-mapa class="reg-mapa-lienzo h-80 w-full bg-base-200" role="region" aria-label="Mapa con {{ puntos|length }} ubicaciones"></div>
+  <div data-proyectos-mapa class="reg-mapa-lienzo h-56 w-full sm:h-80 bg-base-200" role="region" aria-label="Mapa con {{ puntos|length }} ubicaciones"></div>
 </section>
 {% endif %}
 

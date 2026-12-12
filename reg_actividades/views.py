@@ -67,6 +67,7 @@ def _render_paso(request, t, registro, a, bloques, color, escribe, status=200, s
         'anterior': asignados[i - 1].paso if i > 0 else None,
         'siguiente': asignados[i + 1].paso if i + 1 < len(asignados) else None,
         'url_detalle': t.url_detalle,
+        'sin_libro': any(b.get('sin_libro') for b in bloques),   # servicio sin contrato: no hay libro de obras
         'aviso_bloqueo': _bloqueo_de_paso(registro, t.clave, a.paso) if escribe else None,
         'hay_mapa': any(b['widget'].slug in ('mapa_1p', 'mapa_2_puntos') for b in bloques),   # carga Leaflet solo si hace falta
     }, status=status)

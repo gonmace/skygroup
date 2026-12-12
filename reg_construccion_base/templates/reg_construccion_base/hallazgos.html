@@ -30,7 +30,7 @@
   <label class="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" name="vencidos" value="1" class="checkbox checkbox-sm" {% if vencidos %}checked{% endif %}> Solo vencidos</label>
   <button class="btn btn-sm col-span-2 sm:col-auto">Filtrar</button>
 </form>
-<div class="table-card hidden sm:block">
+<div class="table-card tabla-larga hidden sm:block">
   <table class="table">
     <thead><tr><th>Código</th><th>{{ termino_proyecto }}</th><th>Descripción</th><th>Tipo</th><th>Severidad</th><th>Estado</th><th>Plazo</th><th class="w-0"><span class="sr-only">Acciones</span></th></tr></thead>
     <tbody>

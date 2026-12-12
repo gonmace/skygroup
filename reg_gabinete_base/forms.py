@@ -1,7 +1,7 @@
 from datetime import date
 
 from django import forms
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 
 from panel.forms import EstiloMixin, _estilizar
 from panel.widgets import MontoField
@@ -30,10 +30,12 @@ class ValoresForm(forms.ModelForm):
         widgets = {'fecha_inicio': FECHA}
         field_classes = {'presupuesto': MontoField}
 
-    def __init__(self, *args, empresa, puede_gestionar_servicios=False, libres=None, servicio=None, **kwargs):
+    def __init__(self, *args, empresa, puede_gestionar_servicios=False, libres=None, servicio=None, inicio_bloqueado=False,
+                 **kwargs):
         """`servicio`: se entró desde ese servicio (lista de Supervisión Gabinete): proyecto y servicio quedan fijos."""
         super().__init__(*args, **kwargs)
         self.servicio_fijo = servicio
+        self.inicio_bloqueado = inicio_bloqueado   # quien no coordina no cambia una orden de proceder ya fijada
         self.fields['fecha_inicio'].input_formats = ['%Y-%m-%d']
         self.fields['fecha_inicio'].label = 'Inicio (orden de proceder)'
         self.fields['presupuesto'].label = 'Monto del contrato'
@@ -44,12 +46,15 @@ class ValoresForm(forms.ModelForm):
             del self.fields['proyecto']
             if self.instance.habilitado:
                 self.fields['fecha_inicio'].disabled = True
+            else:
+                self._reservar_inicio(self.instance.servicio)
         elif servicio is not None:
             del self.fields['proyecto']
             self.instance.empresa, self.instance.proyecto, self.instance.servicio = empresa, servicio.proyecto, servicio
-            if not self.is_bound:
-                if servicio.fecha_inicio:
+            if servicio.fecha_inicio:
+                if not self.is_bound:
                     self.initial['fecha_inicio'] = servicio.fecha_inicio
+                self._reservar_inicio(servicio)
         else:
             self.instance.empresa = empresa
             self.fields['proyecto'].label = empresa.termino_proyecto_singular or 'Proyecto'
@@ -66,7 +71,22 @@ class ValoresForm(forms.ModelForm):
                 servicio = libres.filter(pk=sid).first()
                 if servicio and servicio.fecha_inicio:
                     self.initial['fecha_inicio'] = servicio.fecha_inicio
+                    self._reservar_inicio(servicio)
         _estilizar(self)
+
+    def _reservar_inicio(self, servicio):
+        """La orden de proceder ya fijada solo la corrige el Coordinador, y con reserva: se avisa y se pide confirmar al
+        guardar (`static/js/gabinete-valores.js`, que lee `data-original`). Los demás la ven bloqueada."""
+        if servicio is None or not servicio.fecha_inicio:
+            return
+        campo = self.fields['fecha_inicio']
+        if self.inicio_bloqueado:
+            campo.disabled = True
+            campo.help_text = 'Ya está fijada: solo el Coordinador puede cambiarla.'
+            self.initial['fecha_inicio'] = servicio.fecha_inicio
+            return
+        campo.widget.attrs['data-original'] = servicio.fecha_inicio.isoformat()
+        self.inicio_fijado = servicio.fecha_inicio   # la plantilla lo resalta en una nota
 
     def clean(self):
         datos = super().clean()
@@ -74,6 +94,11 @@ class ValoresForm(forms.ModelForm):
             eleccion_servicio.resolver(self)
             if datos.get('proyecto') and not datos.get('servicio') and not self.errors:
                 self.add_error('proyecto', 'No tiene servicios habilitados para Supervisión Gabinete sin línea base.')
+        # Sin servicio de entrada el campo no llega bloqueado: se comprueba con el servicio elegido.
+        elegido, fecha = datos.get('servicio'), datos.get('fecha_inicio')
+        if self.inicio_bloqueado and elegido and elegido.fecha_inicio and fecha and fecha != elegido.fecha_inicio:
+            self.add_error('fecha_inicio', f'La orden de proceder ya está fijada ({elegido.fecha_inicio:%d/%m/%Y}): '
+                                           'solo el Coordinador puede cambiarla.')
         tolerado, critico, atraso = (datos.get(k) for k in ('spi_tolerado', 'spi_critico', 'atraso_tolerado_pct'))
         if tolerado is not None and critico is not None and not (0 < critico < tolerado <= 1):
             self.add_error('spi_critico', 'El SPI crítico debe ser menor que el tolerado, y el tolerado no puede pasar de 1,00.')
@@ -116,6 +141,9 @@ class NuevoInformeForm(EstiloMixin, forms.Form):
         if not (usuario.is_superuser or tiene_capacidad(usuario, 'reg.alcance.todo', empresa)):
             # Quien no ve toda la empresa solo crea reportes de los servicios en cuyo equipo está.
             habilitados = habilitados.filter(pk__in=habilitacion.servicios_del_usuario(usuario, empresa))
+        if habilitacion.pmo_acotado(usuario, empresa):   # estar de especialista en otro proyecto no basta
+            supervisados = habilitacion.servicios_supervisados(usuario, empresa, 'gabinete').values('pk')
+            habilitados = habilitados.filter(Q(pk__in=habilitacion.servicios_pmo(usuario, empresa)) | Q(pk__in=supervisados))
         self.fields['proyecto'].queryset = (Proyecto.objects.de_empresa(empresa).activos()
                                             .filter(Exists(habilitados.filter(proyecto=OuterRef('pk'))))
                                             .order_by('codigo', 'nombre'))
@@ -137,7 +165,7 @@ class NuevoInformeForm(EstiloMixin, forms.Form):
 
 class ActualizacionForm(forms.ModelForm):
     """Abrir la actualización de la línea base de un servicio vigente: el documento que respalda el cambio, el motivo, desde
-    cuándo rige y los cambios y reclamos que atiende. No se guarda con `save()`: la vista usa `servicios.abrir_actualizacion`."""
+    cuándo rige y las solicitudes de cambio que atiende. No se guarda con `save()`: la vista usa `servicios.abrir_actualizacion`."""
 
     class Meta:
         model = ActualizacionBase

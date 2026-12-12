@@ -10,12 +10,13 @@
 nombra ninguno (como en el resto de Reportes); con dos o más, cada punto lleva el servicio al que pertenece.
 """
 import base64
+import functools
 import re
 from pathlib import Path
 from datetime import date
 from decimal import Decimal
 
-from reg_gabinete_base import grafico
+from reg_gabinete_base import calculo, grafico
 from reg_gabinete_base.pdf import reporte as gb
 from reg_gabinete_base.templatetags.gabinete import dinero
 
@@ -24,21 +25,22 @@ SEMAFORO_TEXTO = {'verde': 'En plazo', 'amarillo': 'Con atraso', 'rojo': 'Críti
 GRAVEDAD = {'verde': 0, 'amarillo': 1, 'rojo': 2}
 
 # (clave, etiqueta, tipo, ayuda). Tipos: linea (un texto corto), texto (párrafo), lista (un punto por línea), check (sí / no).
-# El estado de salud (semáforo) no se ajusta: sale siempre del peor estado calculado entre los servicios.
+# El estado de salud (semáforo) no se ajusta: sale del peor estado entre los servicios (el calculado o, si el supervisor
+# lo empeoró en su reporte de Gabinete, el suyo).
 # Es el formulario de «Completar» y define qué se puede ajustar.
 CAMPOS = [
     ('objetivo', 'Objetivo general', 'texto', 'Por defecto, la descripción del proyecto.'),
     ('patrocinador', 'Patrocinador (sponsor)', 'linea', 'Suele ser un especialista: elige uno o escribe el nombre. Se recuerda para los próximos reportes del proyecto.'),
     ('propietario', 'Propietario del producto', 'linea', 'Se recuerda para los próximos reportes del proyecto.'),
     ('supervisor', 'Supervisor', 'linea', 'Por defecto, los responsables de los reportes de Gabinete de los servicios.'),
-    ('pmo', 'PMO responsable', 'linea', 'Sale del equipo de los servicios (Reportes → Proyectos); aquí puedes cambiarlo solo para este reporte.'),
+    ('pmo', 'PMO responsable', 'linea', 'Sale del PMO del proyecto (Reportes → Proyectos); aquí puedes cambiarlo solo para este reporte.'),
     ('hitos_periodo', 'Hitos del período', 'lista', 'Por defecto, los hitos cumplidos en el período de cada servicio.'),
     ('bloqueo', 'Bloqueos', 'lista', 'Lo que impide avanzar hoy. Un punto por línea.'),
     ('riesgos', 'Riesgos', 'lista', 'Por defecto, «Problemas y riesgos identificados» de los reportes de Gabinete.'),
     ('mitigacion', 'Acciones de mitigación', 'lista', 'Por defecto, las recomendaciones de los reportes de Gabinete.'),
     ('lookahead', 'Próximas actividades (lookahead)', 'lista', 'Por defecto, los próximos hitos pendientes de los servicios.'),
     ('decisiones', 'Puntos que requieren decisión o confirmación', 'lista', 'Por defecto, las «Acciones pendientes» de los reportes de Gabinete.'),
-    ('incluir_cambios', 'Detalle de cambios y reclamos', 'check', 'Agrega una lámina con las solicitudes de cambio o reclamo de los servicios. Por defecto se incluye si aún no se mostraron en un reporte ejecutivo anterior.'),
+    ('incluir_cambios', 'Detalle de solicitudes de cambio', 'check', 'Agrega una lámina con las solicitudes de cambio de los servicios. Por defecto se incluye si aún no se mostraron en un reporte ejecutivo anterior.'),
     ('incluir_base', 'Nueva línea base', 'check', 'Agrega una lámina que explica la versión nueva de la línea base de un servicio (documento de respaldo, motivo y qué cambió). Por defecto se incluye si aún no se explicó en un reporte ejecutivo anterior.'),
 ]
 POR_HOJA_FOTOS = 6
@@ -132,18 +134,32 @@ def _curva_del_proyecto(servicios):
     return {'programado': [(f, promedio(series_p, f)) for f in fechas_p], 'real': [(f, promedio(series_r, f)) for f in fechas_r]}
 
 
-def _pmo(informe):
-    """El PMO que se fijó en el equipo del servicio (Reportes → Proyectos), o ''."""
+def _pmo(proyecto):
+    """El PMO del proyecto (Reportes → Proyectos; uno para todos sus servicios), o ''. Una consulta por reporte, no una por servicio."""
     from reg_base import habilitacion
-    m = habilitacion.pmo(informe.servicio) if informe.servicio_id else None
+    m = habilitacion.pmo_proyecto(proyecto)
     return habilitacion.nombre_persona(m) if m else ''
+
+
+def _oc(servicio):
+    """«OC 4500…» del servicio (sin repetir «OC» si ya se escribió así) o «Sin OC»."""
+    numero = (servicio.numero_oc or '').strip() if servicio else ''
+    if not numero:
+        return 'Sin OC'
+    return numero if numero.upper().startswith('OC') else f'OC {numero}'
 
 
 def _servicio(informe, ctx, varios):
     """Lo que aporta un servicio (su reporte de Gabinete `informe`) al reporte ejecutivo."""
     med, ind, periodo, cierre = ctx['med'], ctx['ind'], ctx['periodo'], ctx['conclusiones']
-    estado = med['estado_sugerido'][1]   # manda el cálculo (SPI, atraso, plazo), no el estado que escribió el supervisor
+    # El cálculo (SPI, atraso, plazo) es el piso: el supervisor solo puede empeorarlo, y eso aquí también se ve con su motivo.
+    calculado = med['estado_sugerido'][1]
     confirmado = periodo.get('estado_general')
+    estado = calculo.estado_efectivo(confirmado, calculado)
+    motivo = periodo.get('estado_justificacion', '') if confirmado in (None, '', estado) else ''
+    if estado != calculado:
+        motivo = f'{motivo.strip().rstrip(".")}. (El análisis del avance indicaba «{calculado}».)' if motivo.strip() else \
+            f'El análisis del avance indicaba «{calculado}».'
     hitos = med['hitos']
     cumplidos = [h['nombre'] for h in hitos if h['cumplido_el'] and informe.periodo_desde <= h['cumplido_el'] <= informe.fecha]
     pendientes = sorted((h for h in hitos if not h['cumplido_el']), key=lambda h: (h['fecha'] is None, h['fecha'] or date.max))
@@ -151,12 +167,13 @@ def _servicio(informe, ctx, varios):
     return {
         'nombre': (ctx['servicio'].nombre if ctx['servicio'] else '') if varios else '',
         'contratista': pg.contratista.nombre if pg.contratista_id else '',
+        'oc': _oc(informe.servicio),
         'moneda': med['moneda'], 'bac': _dec(ind['bac']), 'ev': _dec(ind['ev']), 'pv': _dec(ind['pv']),
         'real': ind['pct_real'], 'plan': ind['pct_programado'], 'brecha': ind['desviacion'], 'spi': ind['spi'],
         'fecha_fin': ind['fecha_fin'], 'fin_proyectado': ind['fin_proyectado'], 'atraso_dias': ind['atraso_dias'],
         'dias_restantes': ind['dias_restantes'],
         'saldo': _dec(med['saldo_ejecutar']), 'desembolsado': _dec(med['desembolsado']),
-        'estado': estado, 'semaforo': SEMAFORO.get(estado, 'amarillo'), 'justificacion': periodo.get('estado_justificacion', '') if confirmado in (None, '', estado) else '',
+        'estado': estado, 'semaforo': SEMAFORO.get(estado, 'amarillo'), 'justificacion': motivo, 'agravado': estado != calculado,
         'numero': informe.numero, 'corte': informe.fecha, 'desde': informe.periodo_desde, 'borrador': not informe.concluido,
         'hitos_total': len(hitos), 'hitos_cumplidos': sum(1 for h in hitos if h['cumplido_el']),
         'hitos_atrasados': sum(1 for h in hitos if h['estado'] == 'atrasado'), 'hitos_periodo': cumplidos,
@@ -164,7 +181,7 @@ def _servicio(informe, ctx, varios):
                          'texto': h['estado_texto']} for h in sorted(hitos, key=lambda h: (h['fecha'] is None, h['fecha'] or date.max))],
         'lookahead': [(h['fecha'], f"{h['nombre']} · {_dd_mm(h['fecha'])}"
                        + (f" ({h['estado_texto']})" if h['estado'] in ('atrasado', 'riesgo') else '')) for h in pendientes[:6]],
-        'supervisor': ctx['supervisor'] or '', 'pmo': _pmo(informe),
+        'supervisor': ctx['supervisor'] or '',
         'resumen': lineas(periodo.get('resumen')), 'riesgos': lineas(periodo.get('preocupaciones')),
         'mitigacion': lineas(cierre.get('recomendaciones')), 'decisiones': lineas(periodo.get('requerimientos')),
         'curva': med['curva'],
@@ -180,7 +197,7 @@ def _cambio(x, informe, ctx, varios, moneda):
     comentarios = [h.get('comentario') for h in x.get('historial') or [] if h.get('comentario')]
     return {'id': o.pk, 'codigo': o.codigo, 'servicio': (ctx['servicio'].nombre if ctx['servicio'] else '') if varios else '',
             'necesidad': o.descripcion.strip(), 'que_cambia': ' · '.join(o.que_cambia),
-            'monto': o.monto if 'presupuesto' in (o.tipos or []) else None, 'dias': o.dias if 'plazo' in (o.tipos or []) else None,
+            'monto': o.monto if 'presupuesto' in (o.tipos or []) and o.con_precios else None, 'dias': o.dias if 'plazo' in (o.tipos or []) else None,
             'moneda': moneda, 'estado': x['estado'], 'resuelto': resuelto, 'fecha': o.fecha_solicitud,
             'cierre': o.fecha_resolucion if resuelto else None, 'comentario': comentarios[-1] if resuelto and comentarios else ''}
 
@@ -287,7 +304,7 @@ def automatico(reporte, informes=None):
         # —— ajustables
         'objetivo': (proyecto.descripcion or '').strip(),
         'patrocinador': '', 'propietario': '', 'supervisor': ', '.join(_unicos(s['supervisor'] for s in servicios)),
-        'pmo': ', '.join(_unicos(s['pmo'] for s in servicios)), **recordados(reporte),
+        'pmo': _pmo(proyecto), **recordados(reporte),
         'semaforo': peor['semaforo'] if peor else 'verde',
         'hitos_periodo': [marca(s, h) for s in servicios for h in s['hitos_periodo']],
         'bloqueo': [],
@@ -304,7 +321,9 @@ def automatico(reporte, informes=None):
             'borrador': any(s['borrador'] for s in servicios), 'codigo': proyecto.codigo or '', 'proyecto': proyecto.nombre,
             'servicio': '', 'varios': varios, 'moneda': monedas[0] if unica else '', 'moneda_mixta': len(monedas) > 1,
             'estado_texto': peor['estado'] if peor else '',
-            'estado_justificacion': peor['justificacion'] if peor and not varios else '',
+            # Con varios servicios se nombran los que el supervisor empeoró.
+            'estado_justificacion': ('\n'.join(f"{s['nombre']}: {s['justificacion']}" for s in servicios if s['agravado']) if varios
+                                     else peor['justificacion'] if peor else ''),
             'total': bac if unica else None, 'ejecutado': ev if unica else None,
             'saldo': saldo if unica else None, 'desembolsado': desembolsado if unica else None,
             'pct_desembolsado': desembolsado / bac * 100 if bac else None,
@@ -316,7 +335,7 @@ def automatico(reporte, informes=None):
             'hitos_atrasados': sum(s['hitos_atrasados'] for s in servicios),
             'hitos_lista': sorted(({**h, 'servicio': s['nombre']} for s in servicios for h in s['hitos_lista']),
                                   key=lambda h: (h['fecha'] is None, h['fecha'] or date.max)),
-            'contratos': [{'servicio': s['nombre'], 'contratista': s['contratista'], 'bac': s['bac'], 'moneda': s['moneda'],
+            'contratos': [{'servicio': s['nombre'], 'contratista': s['contratista'], 'oc': s['oc'], 'bac': s['bac'], 'moneda': s['moneda'],
                            'real': s['real']} for s in servicios if s['contratista']],
             'resumen': [marca(s, x) for s in servicios for x in s['resumen']],
             'servicios': servicios, 'cambios': cambios, 'bases': bases,
@@ -450,19 +469,39 @@ def formatos(fijos):
                      'precio': (('+' if x['monto'] > 0 else '') + _dinero(x['monto'], x['moneda'])) if x['monto'] is not None else '—',
                      'plazo': (f"{x['dias']:+d} d" if x['dias'] else '0 d') if x['dias'] is not None else '—',
                      'estado': x['estado'], 'cierre': _dd_mm(x['cierre']) if x['cierre'] else '', 'comentario': recortar(x['comentario'], 160),
-                     'tono': 'verde' if x['estado'] == 'Resuelto' else 'gris' if x['resuelto'] else 'amarillo'}
+                     'tono': 'verde' if x['estado'] == 'Resuelta' else 'gris' if x['resuelto'] else 'amarillo'}
                     for x in fijos['cambios']],
         'hitos_filas': [{'n': i, 'nombre': (f"{h['servicio']} · " if h['servicio'] else '') + h['nombre'], 'fecha': _dd_mm(h['fecha']),
                          'cumplido': _dd_mm(h['cumplido_el']) if h['cumplido_el'] else '—', 'texto': h['texto'],
                          'tono': _tono_hito(h)}
                         for i, h in enumerate(fijos['hitos_lista'], start=1)],
         'contratos': [{'texto': (f"{c['servicio']} · " if c['servicio'] else '') + c['contratista'],
+                       # En la tarjeta «Contratos / OCs»: el servicio (con uno solo, el contratista) y aparte su OC, que no se corta.
+                       'etiqueta': c['servicio'] or c['contratista'], 'oc': c['oc'],
                        'monto': _dinero(c['bac'], c['moneda']), 'real': pct(c['real'])} for c in fijos['contratos']],
         # Para las barras de las tarjetas (0–100)
         'barras': {'real': float(fijos['real'] or 0), 'plan': float(fijos['plan'] or 0),
                    'desembolsado': float(fijos['pct_desembolsado'] or 0),
                    'hitos': (fijos['hitos_cumplidos'] / fijos['hitos_total'] * 100) if fijos['hitos_total'] else 0.0},
     }
+
+
+CUADROS = ('bloqueo', 'riesgos', 'mitigacion', 'lookahead')
+
+
+def cuadros(c):
+    """Los cuatro cuadrantes de «Desempeño»: hasta 4 textos cada uno; con pocos se ven enteros y con mucho texto baja la letra."""
+    salida = {}
+    for clave in CUADROS:
+        items = list(c.get(clave) or [])[:4]
+        # El cuadrante admite unos 500 caracteres: lo que no usa un texto corto queda para los largos.
+        libre, topes = 500, {}
+        for n, i in enumerate(sorted(range(len(items)), key=lambda i: len(str(items[i])))):
+            topes[i] = min(len(str(items[i])), libre // (len(items) - n))
+            libre -= topes[i]
+        items = [recortar(x, max(topes[i], 100)) for i, x in enumerate(items)]
+        salida[clave] = {'items': items, 'chico': sum(len(x) for x in items) > 400}
+    return salida
 
 
 def recortar(texto, n):
@@ -515,6 +554,13 @@ def numerar(fotos):
     return salida
 
 
+@functools.lru_cache(maxsize=1)
+def _iconos():
+    """Los iconos de la lámina Desempeño como data URI (archivos fijos: se leen una sola vez por proceso)."""
+    carpeta = Path(__file__).with_name('pdf') / 'iconos'
+    return {n: 'data:image/png;base64,' + base64.b64encode((carpeta / f'{n}.png').read_bytes()).decode() for n in ICONOS}
+
+
 def contenido(reporte, datos=None, informes=None):
     """El automático con los ajustes encima. `datos` = `ReporteEjecutivo.datos` ({} si todavía no hay ajustes)."""
     auto = automatico(reporte, informes)
@@ -526,8 +572,8 @@ def contenido(reporte, datos=None, informes=None):
                                  (datos or {}).get('fotos_orden'))[:FOTOS_MAXIMO])
     c['paginas_fotos'] = [c['fotos'][i:i + POR_HOJA_FOTOS] for i in range(0, len(c['fotos']), POR_HOJA_FOTOS)]
     c['f'] = formatos(c['fijos'])
-    carpeta = Path(__file__).with_name('pdf') / 'iconos'
-    c['iconos'] = {n: 'data:image/png;base64,' + base64.b64encode((carpeta / f'{n}.png').read_bytes()).decode() for n in ICONOS}
+    c['cuadros'] = cuadros(c)
+    c['iconos'] = _iconos()
     c['paginas_hitos'] = [c['f']['hitos_filas'][i:i + POR_HOJA_HITOS] for i in range(0, len(c['f']['hitos_filas']), POR_HOJA_HITOS)]
     c['cambios_incluidos'] = c['f']['cambios'] if c['incluir_cambios'] else []
     c['paginas_cambios'] = [c['cambios_incluidos'][i:i + POR_HOJA_CAMBIOS] for i in range(0, len(c['cambios_incluidos']), POR_HOJA_CAMBIOS)]
@@ -545,11 +591,14 @@ def contenido(reporte, datos=None, informes=None):
     c['curva_svg'] = ''
     if len(c['curva']['programado']) >= 2:
         valores = {'programado': f['plan'], 'real': f['real']} if f['plan'] is not None else None
-        svg = grafico.svg_curva(c['curva'], f['corte'], c['colores'] or None, valores)
+        # Los mismos colores que las tarjetas y barras «Avance real» (azul) y «Avance plan» (naranja), igual que en el PowerPoint.
+        svg = grafico.svg_curva(c['curva'], f['corte'], {'real': '#2563eb', 'programado': '#f97316'}, valores,
+                                fechar_corte=True)
         if svg:
             c['curva_svg'] = 'data:image/svg+xml;base64,' + base64.b64encode(svg.encode()).decode()
     from .pdf import portada, semaforo
     c['portada'] = portada.datos(c)
+    c['logo_pie'] = portada.logo_pie(c.get('logo'))   # el del pie de cada lámina del PDF, a su tamaño real
     c['semaforo_uri'] = semaforo.data_uri(c['semaforo'])
     return c
 

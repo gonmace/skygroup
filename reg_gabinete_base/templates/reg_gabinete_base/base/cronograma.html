@@ -57,14 +57,18 @@
 <div class="table-card"><table class="table table-sm">
   <thead><tr><th>Código</th><th>Descripción</th><th class="text-right">Monto</th><th>Inicio</th><th>Fin</th></tr></thead>
   <tbody>
+  {# Primer nivel: el servicio. Segundo: el grupo (si hay). Tercero: los ítems. #}
+  <tr data-gb-cabeza-servicio class="bg-base-200/60"><th colspan="3" class="text-left"><span class="inline-flex items-center gap-1.5">{% include "components/icon.html" with name="layers" cls="size-4" %} {{ pg.servicio.nombre }}</span></th>
+    <th>{% if editable %}<input type="date" class="input input-sm" value="{{ pg.fecha_inicio|date:'Y-m-d' }}" data-gb-servicio-inicio aria-label="Inicio para todo el servicio">{% endif %}</th>
+    <th><div class="flex items-center gap-1">{% if editable %}<input type="date" class="input input-sm" value="{{ pg.fecha_fin|date:'Y-m-d' }}" data-gb-servicio-fin aria-label="Fin para todo el servicio"><button type="button" class="btn-icono icono-ok" data-gb-servicio-aplicar title="Aplicar estas fechas a todo el servicio" aria-label="Aplicar a todo el servicio">{% include "components/icon.html" with name="check" cls="size-5" %}</button>{% endif %}</div></th></tr>
   {% for i in items %}
-    {% ifchanged i.agrupador %}
-    <tr data-gb-cabeza="{{ i.agrupador }}"><th colspan="3" class="text-left">{{ i.agrupador|default:"Sin grupo" }}</th>
+    {% ifchanged i.agrupador %}{% if i.agrupador %}
+    <tr data-gb-cabeza="{{ i.agrupador }}"><th colspan="3" class="pl-6 text-left">{{ i.agrupador }}</th>
       <th>{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-inicio aria-label="Inicio para todo el grupo {{ i.agrupador }}">{% endif %}</th>
       <th><div class="flex items-center gap-1">{% if editable %}<input type="date" class="input input-sm" data-gb-grupo-fin aria-label="Fin para todo el grupo {{ i.agrupador }}"><button type="button" class="btn-icono icono-ok" data-gb-grupo-aplicar title="Aplicar estas fechas a todo el grupo" aria-label="Aplicar a todo el grupo">{% include "components/icon.html" with name="check" cls="size-4" %}</button>{% endif %}</div></th></tr>
-    {% endifchanged %}
+    {% endif %}{% endifchanged %}
     <tr data-gb-grupo="{{ i.agrupador }}"{% if i.marca == 'nuevo' %} class="fila-estado fila-estado-nuevo"{% elif i.marca == 'modificado' %} class="fila-estado fila-estado-modificado"{% endif %}>
-      <td class="whitespace-nowrap">{{ i.codigo|default:"—" }}</td><td>{{ i.descripcion }}{% if i.marca == 'nuevo' %} <span class="badge badge-info badge-soft badge-sm gap-1" title="Ítem nuevo: todavía no está en la línea base vigente">{% include "components/icon.html" with name="plus" cls="size-3" %} Nuevo</span>{% elif i.marca == 'modificado' %} <span class="badge badge-warning badge-soft badge-sm gap-1" title="Fechas distintas de la versión vigente: {{ i.marca_detalle }}">{% include "components/icon.html" with name="pencil" cls="size-3" %} Modificado</span>{% endif %}</td>
+      <td class="whitespace-nowrap {% if i.agrupador %}pl-10{% else %}pl-6{% endif %}">{{ i.codigo|default:"—" }}</td><td>{{ i.descripcion }}{% if i.marca == 'nuevo' %} <span class="badge badge-info badge-soft badge-sm gap-1" title="Ítem nuevo: todavía no está en la línea base vigente">{% include "components/icon.html" with name="plus" cls="size-3" %} Nuevo</span>{% elif i.marca == 'modificado' %} <span class="badge badge-warning badge-soft badge-sm gap-1" title="Fechas distintas de la versión vigente: {{ i.marca_detalle }}">{% include "components/icon.html" with name="pencil" cls="size-3" %} Modificado</span>{% endif %}</td>
       <td class="whitespace-nowrap text-right tabular-nums">{{ i.monto|dinero }}</td>
       <td><input type="date" class="input input-sm" name="inicio_{{ i.pk }}" value="{{ i.inicio|date:'Y-m-d' }}" data-gb-inicio aria-label="Inicio de {{ i.descripcion }}"></td>
       <td><input type="date" class="input input-sm" name="fin_{{ i.pk }}" value="{{ i.fin|date:'Y-m-d' }}" data-gb-fin aria-label="Fin de {{ i.descripcion }}"></td>
@@ -77,4 +81,4 @@
 </form>
 {% endif %}
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/reg-gabinete.js' %}?v=3" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-gabinete.js' %}?v=4" defer></script>{% endblock %}

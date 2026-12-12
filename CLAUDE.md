@@ -123,6 +123,12 @@ pasar `nivel=` con `_nivel_item(...)`.
 - **Menú lateral contraíble** (escritorio): la flecha dentro de la barra, en la fila del logo (contraída, bajo el icono de inicio; `.sb-toggle`, `data-accion="colapsar-menu"`) deja solo los iconos (4,5 rem) y
   el estado se recuerda en `localStorage` (`menu-colapsado`, clase `sidebar-colapsado` en `<html>`, puesta por `theme-init.js`). Todo texto
   del menú que deba ocultarse al contraer lleva la clase `sb-texto`; cada entrada lleva `title` con su nombre.
+  **Se contrae solo** en una pantalla con tabla ancha: el contenedor lleva `data-menu-auto` (hoy Usuarios y la tabla del Resumen de Reportes) y, si su contenido no entra a lo
+  ancho con el menú abierto, `shell.js` lo contrae sin guardarlo (otra pantalla vuelve a lo que la persona eligió); si ella lo abre a mano, no se
+  vuelve a contraer en esa pantalla. Solo en escritorio.
+  **Tabla → tarjetas:** cuando una tabla ancha ya no entra ni con el menú contraído, se muestra como tarjetas (Usuarios bajo `xl`, 1280 px; la
+  tabla del Resumen de Reportes bajo 1100 px: un bloque por proyecto y una tarjeta por servicio, con la misma franja de color). Se hace con
+  dos marcados (`max-…:hidden` / `min-…:hidden`), no con una tabla que se reacomoda.
 
 ### Cabecera
 Bajo el nombre del usuario (arriba a la derecha) se muestra su **cargo** en la empresa activa (neutro; con el color de su Rol dentro de un módulo); si no
@@ -175,6 +181,29 @@ insignias, segmentado), 12 px (campos, fichas, iconos), 16 px (tarjetas, tablas)
 - **Tarjetas y tablas** (`.card`, `.superficie`, `.table-card`): 16 px, filete 1 px del módulo (`--elev-1/-2`) y sombra corta; las que son
   enlace (`.card-enlace`) suben 2 px al pasar el cursor. Recuadros de dato `.dato-tile` (el principal `.dato-tile-fuerte`).
   Tabla: cabecera propia, títulos en gris pequeño, línea tenue entre filas, acciones en la última columna solo con iconos.
+- **Arrastrar para ordenar = autoscroll siempre** (regla para todo lo que se arrastre, hoy y en adelante). Se usa `window.autoscrollArrastre`
+  de `static/js/shell.js`: `iniciar(lista, item, {extremos})` al empezar (Sortable `onStart` o `dragstart`) y `detener()` al terminar
+  (`onEnd` o `dragend`), con `scroll: false` en Sortable (su autoscroll propio no sirve: el encabezado fijo tapa el borde y no pasa del
+  primero). Mientras se arrastra, cerca del borde de la caja con scroll (o de la ventana) esta se desplaza sola, más rápido cuanto más cerca,
+  aunque el cursor se quede quieto; con `extremos: '<selector de filas>'`, en el tope y con el cursor sobre el encabezado el elemento pasa a ser
+  el primero (igual abajo con el último). Lo usan los órdenes de proyectos/servicios (`reg-orden-resumen.js`), el tablero de Tareas
+  (`tareas-kanban.js`), la galería de fotos (`reg-fotos.js`) y las fotos del Reporte ejecutivo (`reg-ejecutivo.js`). Un arrastre nuevo debe
+  llamarlo, y al cambiar un script estático se sube su `?v=` en la plantilla (el navegador guarda en caché estos archivos).
+- **Tablas largas** (listas que crecen con los datos: Resumen de Reportes, Reporte ejecutivo, observaciones, ítems/insumos de APU,
+  empresas, administradores): llevan **`.table-card.tabla-larga`**. Se desplaza **toda la página** (nada de scroll interno ni
+  `max-h` en la tarjeta) y, al llegar arriba, el **encabezado se queda fijo** (`thead` sticky). En pantalla ancha el recorte es
+  `overflow: clip` (conserva las esquinas redondeadas y no crea un contenedor de scroll); en angosta conserva su scroll
+  horizontal. Solo para tablas que caben a lo ancho: no usarla en una con más columnas que el ancho (se recortaría), ni en las
+  de un asistente o widget de paso. Una tabla **por bloque** (p. ej. una por proyecto) no la lleva. La del Resumen de Reportes
+  suma `.tabla-flotante` (filete + sombra amplia: «flota» sobre el fondo); no extender la sombra a otras sin que se pida.
+  Las pantallas que llenan la altura bajo sus filtros (Proyectos, Equipo de Asistencia) y la mini-tabla superior de Campo/Gabinete
+  conservan su scroll propio (`overflow-auto`/`overflow-y-auto`), pero también fijan su encabezado dentro de su caja.
+- **El orden de las listas se recuerda.** Hay dos: el **orden manual** de proyectos (botón de reordenar y arrastrar en Resumen,
+  Proyectos, Supervisión Campo y Supervisión Gabinete; `reg_base.OrdenResumen`, se guarda **en el servidor por persona y empresa**, así que la
+  acompaña en cualquier navegador) y el **orden por columna** (clic en el encabezado: `?ord=<col>&dir=asc|desc`, tercer clic = `?ord=&dir=`, ver
+  `reg_base/lista_sitios.py::ordenar_columnas`), que se guarda **en el navegador** (`localStorage`, `orden-columna:<ruta>`, por pantalla y empresa) con
+  `static/js/reg-recordar-orden.js`: entrar sin `ord` aplica el último orden; un `ord` vacío lo borra. Una lista nueva con orden por columna carga ese
+  script antes que nada (`extra_scripts`) y deja que el tercer clic mande `ord=` vacío, no ausente.
 - **Estado en filas**: franja izquierda de 4 px + fondo al 6 % + línea teñida + **insignia con icono y texto** (nunca solo color).
   Concluido/completo = verde, parcial = ámbar, vacío/sin precio = rojo, sin estado = neutro. Variante sobria (listas largas): solo franja.
 - **Insignias y píldoras**: **nunca en dos líneas** (`.badge` lleva `white-space: nowrap` y no se encoge: al achicar el ancho el
@@ -249,29 +278,48 @@ plantilla** del paso, que queda guardada al guardar el paso.
 Un proyecto puede tener varios **servicios** (construcción, suministro e importación, montaje…), **cada uno con su
 contrato**: contratista, monto, plazo y línea base propios. El nombre es el del contrato (no el del proyecto) y se cambia
 cuando se quiera. Un servicio con línea base o reportes no se elimina, se desactiva.
+  **Respaldo del servicio**: interruptor «Cuenta con contrato» (`ServicioProyecto.con_contrato`, encendido por defecto) y
+  **N.º de OC** (`numero_oc`, orden de compra). Con o sin contrato el número de OC **no es obligatorio, pero siempre debería
+  registrarse** (los textos lo piden y `ServicioProyecto.respaldo` muestra «sin OC» cuando falta); sin contrato el servicio
+  se respalda solo con su OC.
   **Fecha de inicio (orden de proceder)** = `ServicioProyecto.fecha_inicio`, por servicio. **No** va en Reportes →
   Proyectos: se fija en **Supervisión Campo** (lista, servicio elegido; Coordinador y supervisor del servicio) o en
   **Supervisión Gabinete** (Valores del contrato), que la toma del servicio y se la devuelve
   (`reg_base.habilitacion.fijar_inicio`); con la línea base de Gabinete vigente queda fija.
+  Una fecha ya fijada solo la cambia el Coordinador (en Campo y en Gabinete); el supervisor la pone si está vacía.
 - **Habilitar en Reportes** (Reportes → Proyectos, `reg_base/views_proyectos.py`, capacidad `reg.proyectos.habilitar`):
   antes de supervisar se habilita el proyecto con sus servicios y, por servicio, **qué supervisión** se hace (Campo,
   Gabinete): `reg_base.models.ServicioReportes`, leído con `reg_base.habilitacion` (`servicios_habilitados(empresa,
   'campo'|'gabinete')`, `proyectos_habilitados`). El formulario pide siempre el nombre del servicio y tiene el
-  interruptor «Más de un servicio» (no se guarda: sale de cuántos servicios hay). Supervisión Campo y Gabinete
-  **solo ofrecen lo habilitado** y no crean «Servicio 1»; apagar una supervisión no borra nada, solo deja de ofrecerla.
+  interruptor «Más de un servicio» (no se guarda: sale de cuántos servicios hay).
+  Al elegir el proyecto se ve su **Fase** actual y se puede cambiar ahí mismo (queda en `Proyecto.fase`).
+  **Quien habilita (Coordinador de Reportes) crea ahí proyecto y contratista** aunque no tenga `proyectos.manage` ni
+  `empresas.contratistas.manage` (Rol de Inicio): «＋ Agregar proyecto…» (`proyectos:nuevo`, solo crear, vuelve a Habilitar) y
+  «＋ Nuevo contratista…» (`panel:contratista_rapido`). Editar o eliminar proyectos sigue siendo de `proyectos.manage`. Supervisión Campo y Gabinete
+  **solo ofrecen lo habilitado y con supervisor** (mientras un servicio no tiene supervisor en su equipo no aparece en
+  ninguna de las dos; si ya tiene reportes de Campo o línea base de Gabinete se sigue mostrando: `habilitacion.servicios_habilitados`)
+  y no crean «Servicio 1»; apagar una supervisión no borra nada, solo deja de ofrecerla.
   Cada servicio tiene su **equipo** (`reg_base.EquipoServicio`): supervisores (Rol Ejecutor en Reportes) y
-  especialistas (Rol Especialista), varios de cada uno. Se fija ahí y **no** en Supervisión Campo ni Gabinete: el
+  especialistas (Rol Especialista), varios de cada uno. Se fija ahí, **en cada servicio** (pantalla del proyecto en Reportes → Proyectos; al habilitar
+  se elige el PMO, que es del proyecto, y luego se va a esa pantalla), y **no** en Supervisión Campo ni Gabinete: el
   responsable de un reporte nuevo sale de `habilitacion.responsable_para` (quien lo crea si es supervisor del servicio;
   si no, el primer supervisor) y todo el equipo ve los reportes de su servicio (`reg_base.alcance.registros_visibles`).
-  En Supervisión Campo el supervisor del equipo cambia **solo el Estado** del proyecto (`cambiar_estado`, queda
-  `Proyecto.estado_por` y `fecha_estado`); la **Fase** y el resto los edita el Coordinador (`proyectos.manage`).
+  En Supervisión Campo el supervisor del equipo cambia **solo el Estado** de su servicio (`cambiar_estado`, queda
+  `estado_por` y `fecha_estado`; sin estado propio el servicio hereda el del proyecto, `ServicioProyecto.estado_efectivo`);
+  la **Fase** y el resto del proyecto los edita el Coordinador (`proyectos.manage`).
+  **Proyectos manda:** al cambiar ahí el Estado (editar o importar), los servicios pierden el suyo y vuelven a heredarlo
+  (`Proyecto.heredar_estado_en_servicios`).
   Si la empresa usa alguna de las dos, Proyectos → Servicios redirige ahí.
 - **La lista de Supervisión Campo tiene una fila por servicio**, como la de Gabinete (`reg_construccion_base/views.py::_filas_servicios`; plantilla
   compartida `reg_base/lista_sitios.html`, que con `ListaSitios.param='servicio'` elige por `?servicio=<id>`; Construcción sigue eligiendo por `?proyecto=`).
   Cada fila lleva sus visitas, observaciones y su inicio (orden de proceder) y, con varios servicios en el proyecto, el nombre del servicio bajo el
   proyecto; los reportes de abajo son solo los del servicio elegido, y su «+» y «Nuevo reporte» crean la visita de **ese** servicio. `?proyecto=` (enlaces
-  de antes) abre el primer servicio del proyecto. Una visita sin servicio (anterior a los servicios) cuenta en el primero de su proyecto. La Fase y el
-  Estado son del proyecto: se repiten en cada fila de sus servicios y se cambian desde cualquiera de ellas.
+  de antes) abre el primer servicio del proyecto. Una visita sin servicio (anterior a los servicios) cuenta en el primero de su proyecto. La Fase es del
+  proyecto (se repite en cada fila de sus servicios); el **Estado es de cada servicio** y se cambia en su fila. En el mapa
+  del Resumen (un punto por proyecto), si sus servicios difieren la ficha los lista y el color es el del servicio de la
+  última visita.
+  **Franja de la fila** (como en Gabinete, `_listo_para_reportar`): verde = tiene todo para reportar (Campo encendido, supervisor y fecha de inicio);
+  ámbar = falta la fecha de inicio; rojo = sin supervisor o Campo apagado (con insignia que lo dice). No depende de quien mira.
 - **Construcción** (y TX/TSS, que no usa servicios) no pasa por la habilitación: sin servicios crea **«Servicio 1»**
   (`servicio_por_defecto`).
 - **Con uno solo no se muestra ni se menciona** en Reportes (formularios, listas, detalle ni PDF); solo con dos o más
@@ -281,6 +329,19 @@ cuando se quiera. Un servicio con línea base o reportes no se elimina, se desac
 - Distinguen por servicio: **Supervisión Gabinete** y los **reportes de campo** (`RegConstruccion.servicio`,
   `RegConstruccionBase.servicio`). TX/TSS y APU no. Gabinete toma de campo las visitas de su servicio y las que no
   tienen servicio.
+
+## PMO con Rol Ejecutor: Coordinador acotado a sus proyectos (Reportes)
+Quien es **PMO** de un proyecto (`ServicioReportes.pmo`, cargo «Project Manager») y tiene el Rol **Ejecutor** en Reportes recibe las
+capacidades `reg.*` de Coordinador **salvo las de ámbito empresa** (`reg.alcance.todo`; `cuentas.capacidades.capacidades_de`, `_es_pmo`),
+y su **alcance** se limita a los servicios de los proyectos donde es PMO (más los de su equipo): `habilitacion.servicios_del_usuario` ya los suma
+(`servicios_pmo`, `es_pmo`). Lo ve todo ahí (Resumen, Campo, Gabinete, Reporte ejecutivo, línea base y su aprobación: `views_base.coordina_en`) y nada
+de los demás proyectos; en Reportes → Proyectos solo lista y abre los suyos (`ve_todo` en `views_proyectos`) y **sí habilita proyectos nuevos** (`puede_habilitar_nuevos`): el proyecto que habilita queda con él como PMO (no elige otro), para que quede a su alcance.
+**Solo en sus proyectos** (`habilitacion.pmo_acotado` / `servicios_a_cargo`): estar en el equipo de otro no lo vuelve
+Coordinador ahí (en Campo y Gabinete no crea reportes ni prepara líneas base en él salvo que sea supervisor, y el
+Reporte ejecutivo es solo de sus proyectos). Sobre un reporte **ya creado** de un servicio de otro proyecto en cuyo
+equipo está, **sí** valen sus capacidades de Coordinador (editar, emitir, reabrir, eliminar): así se decidió, no es un hueco.
+No cambia ni quita el PMO ni el día de corte semanal (es de toda la empresa): eso es de quien ve todo (`alcance.ve_todo`).
+Quien no es PMO, o tiene otro Rol, no cambia. Un Coordinador normal conserva el alcance de toda la empresa (`reg.alcance.todo`, `alcance.ve_todo`).
 
 ## Reporte ejecutivo (`reg_ejecutivo`)
 Reportes → **Reporte ejecutivo** (Gestión, justo antes de Imágenes; `/<empresa>/reportes/ejecutivo/`). **Es del proyecto, no de un servicio**:
@@ -295,6 +356,7 @@ compartida por PDF y PowerPoint; Calibri), Desempeño del proyecto (equipo, obje
 cuatro tarjetas Económico · Cronograma · Contratos/OCs · Hitos con barras y chips, y cuadrantes Bloqueo · Riesgo · Mitigación · Lookahead), Estado del
 reporte, **Avance por servicio** (solo con dos o más servicios), Avance (4 KPI + curva S) y Próximas actividades y Registro fotográfico (6 por hoja).
 **Solo el Rol Coordinador** (`reg.ejecutivo.generar`).
+- **Desempeño**: la tarjeta «Contratos / OCs» muestra por fila el servicio (con uno solo, el contratista), su N.º de OC («Sin OC» si falta) y el monto. Los cuatro cuadrantes muestran hasta 4 textos y reparten el espacio (`contenido.cuadros`: con mucho texto baja la letra y recién ahí se recorta). El Estado general de la lámina «Estado del reporte» va un párrafo por servicio. Una solicitud de cambio sin precios cargados muestra «—», no 0.
 - **Cómo se suma** (`contenido.automatico`): total = Σ presupuestos de contrato; real y plan = Σ ganado (o planificado) / Σ presupuestos (ponderado
   por monto); SPI = Σ EV / Σ PV; fin = el más tardío; semáforo = el peor entre los servicios; la curva S es el promedio ponderado de las de cada
   servicio. Con monedas distintas no se suman los importes (se muestran «—»). Las listas (riesgos, mitigación, decisiones, resumen, lookahead)
@@ -305,9 +367,10 @@ reporte, **Avance por servicio** (solo con dos o más servicios), Avance (4 KPI 
   tocado sigue actualizándose. «Restablecer» vacía los ajustes. Lo que Gabinete no captura (patrocinador, propietario, bloqueos) se completa ahí.
   **Patrocinador y propietario se recuerdan** (`contenido.recordados`): parten de lo último que se puso en un reporte ejecutivo anterior del mismo
   proyecto. El **patrocinador** (suele ser un especialista) es texto libre con sugerencias: los especialistas de los equipos de los servicios y los
-  demás de Reportes. El **PMO** se elige **en el equipo del servicio** (Reportes → Proyectos, solo con el cargo «Project Manager»,
-  `habilitacion.CARGO_PMO`, `ServicioReportes.pmo`).
-- **Cambios y reclamos** (`incluir_cambios`, interruptor en «Completar»): una lámina con el detalle de los CR de todos los servicios (código, servicio, necesidad,
+  demás de Reportes. El **PMO** es **uno por proyecto** (todos sus servicios): se elige al habilitar y en la pantalla del proyecto
+  (Reportes → Proyectos, solo con el cargo «Project Manager», `habilitacion.CARGO_PMO`). Se guarda igual en el
+  `ServicioReportes.pmo` de cada servicio: escribir con `habilitacion.fijar_pmo_proyecto`, leer con `pmo_proyecto` / `pmo`.
+- **Solicitudes de cambio** (`incluir_cambios`, interruptor en «Completar»): una lámina con el detalle de los CR de todos los servicios (código, servicio, necesidad,
   qué cambia, precio, plazo, estado). **Por defecto se incluye solo si hay alguno que no salió en un reporte ejecutivo anterior** (el primero los muestra
   todos): al guardar, `ReporteEjecutivo.cambios_mostrados` recuerda los ids mostrados y los siguientes reportes parten con el interruptor apagado salvo que
   haya CR nuevos (marcados «Nuevo»). Solo cuentan los reportes ya guardados; se puede encender o apagar a mano. Sin CR no hay lámina.
@@ -329,8 +392,8 @@ Es el **dashboard de toda la cartera** (habrá muchos proyectos): gestión por e
 viven en su reporte). Primero lo **transversal**: **Requieren atención** (`requieren_atencion`, de lo más grave a lo menos: crítico, plazo vencido,
 hitos atrasados, observaciones vencidas, con atraso, sin reporte de la semana, línea base por aprobar), **Para ti** (lo propio: borradores,
 línea base que prepara, Reporte ejecutivo) y la **tabla** con una fila por servicio (Campo y Gabinete juntos, encabezado agrupado, franja del
-estado, **filtros** por texto/fase/estado/situación/«solo los que requieren atención» y agrupación por proyecto cuando tiene varios servicios;
-los filtros solo cambian la tabla), más «Reportes por tipo». Después **dos partes con el mismo formato y un `h2` propio**, separadas por una línea:
+estado, **filtros** por texto y «solo los que requieren atención» y agrupación por proyecto cuando tiene varios servicios;
+los filtros solo cambian la tabla). Sin servicios que mostrar, ofrece los tipos de reporte que la persona puede abrir. El Resumen se divide en **pestañas** (`?panel=`, `reg_base.views.inicio`): **Resumen** (lo anterior: atención, para ti y la tabla), **Supervisión Gabinete** y **Supervisión Campo** (y otro panel por tipo), cada una con su `h2` y solo lo suyo:
 **Supervisión Gabinete** (cifras, `cartera`: reparto de situaciones y, por proyecto, SPI y avance programado contra real, los peores primero,
 hasta 10, con la agregación del Reporte ejecutivo; `lo_que_viene`: hitos a 30 días y atrasados, plazos a 60 días; y el panel
 `reg_gabinete_base/_panel.html`: reportes por semana, últimos reportes, cambios y reclamos abiertos) y **Supervisión Campo**
@@ -346,7 +409,7 @@ Cerrada; menú Reportes → **Observaciones**, que abre en «Pendientes»). Lo i
 
 ## Supervisión Gabinete (`reg_gabinete_base`, clave `gabinete-base`)
 Reporte **semanal** de supervisión hecho en escritorio (PMBOK). En la interfaz es «Reporte», «Nuevo reporte», «Emitir
-Reporte», como en Supervisión Campo (`reg_actividades/terminos.py`); lo interno conserva `informe`. **La tabla de servicios de la lista** muestra, como Supervisión Campo, la **Fase** y el **Estado** del proyecto (solo lectura; el estado lo cambia el supervisor en Campo) antes de la columna Línea base. **El «+» de la fila del servicio (y «Nuevo reporte» con un servicio elegido) crea el reporte al instante, con corte de hoy, sin abrir otra página** (`views.crear`, `data-ajax`: aviso en toast y se vuelve a pedir la tabla); la fila nueva queda arriba y parpadea 3 veces (`.fila-parpadeo`, `session['gb_nuevo']`). El corte es **hoy** (`servicios.corte_de_hoy`): **un reporte nunca lleva un corte a futuro** (tampoco por el formulario). Si hoy ya cae en un período cubierto por el último reporte, no crea nada y dice desde qué día se podrá. **Un solo borrador a la vez**: con un reporte sin emitir en el servicio no crea otro y dice cuál es. Sin servicio elegido (varios habilitados) «Nuevo reporte» abre el formulario de siempre (`nuevo`). **Supervisión Campo no
+Reporte», como en Supervisión Campo (`reg_actividades/terminos.py`); lo interno conserva `informe`. **La tabla de servicios de la lista** muestra, como Supervisión Campo, la **Fase** del proyecto y el **Estado** del servicio (solo lectura; el estado lo cambia el supervisor en Campo) antes de la columna Línea base. **El «+» de la fila del servicio (y «Nuevo reporte» con un servicio elegido) crea el reporte al instante, con corte de hoy, sin abrir otra página** (`views.crear`, `data-ajax`: aviso en toast y se vuelve a pedir la tabla); la fila nueva queda arriba y parpadea 3 veces (`.fila-parpadeo`, `session['gb_nuevo']`). El corte es **hoy** (`servicios.corte_de_hoy`): **un reporte nunca lleva un corte a futuro** (tampoco por el formulario). Si hoy ya cae en un período cubierto por el último reporte, no crea nada y dice desde qué día se podrá. **Un solo borrador a la vez**: con un reporte sin emitir en el servicio no crea otro y dice cuál es. Sin servicio elegido (varios habilitados) «Nuevo reporte» abre el formulario de siempre (`nuevo`). **Supervisión Campo no
 mide avance**: el avance programado y real nace aquí; las visitas de campo son solo respaldo (actividades, recursos en texto libre, fotos y hallazgos) y campo no se modifica.
 - **Primero se habilita el servicio en Reportes → Proyectos** con Gabinete encendido; luego se prepara su línea base
   (`ProyectoGabinete.servicio`, uno por servicio). La lista de Supervisión Gabinete muestra arriba esos servicios con el
@@ -356,6 +419,11 @@ mide avance**: el avance programado y real nace aquí; las visitas de campo son 
   Coordinador. Reportes, numeración y cortes van por servicio. **El contrato no se
   carga**: solo presupuesto del contrato, inicio, plazo, moneda y contratista; luego ítems (Excel o APU), cronograma e hitos.
   Las cifras salen del contrato, nunca de `Proyecto.presupuesto` (inversión).
+- **Pantalla «Línea base»** (pestaña, `views_base.proyectos`): **una sola lista de servicios** con su estado (Sin línea base · En preparación ·
+  Actualización abierta · Vigente; los recuadros de arriba filtran con `?estado=`), contrato, plazo con barra de avance, versión vigente y desde
+  cuándo rige, pasos que faltan y la acción que corresponde. **Día de corte del reporte semanal**: es **único por empresa**
+  (`Empresa.dia_corte_gabinete`), vive en la pestaña **Reportes** (lo cambia el Coordinador; los demás lo ven) y solo decide cuándo el Resumen
+  marca «Sin reporte de esta semana»: el reporte nuevo siempre lleva corte de hoy.
 - **Cronograma**: a mano, **desde Excel** (Código o Descripción, Inicio, Fin; planilla descargable con los ítems,
   `planilla.leer_cronograma_excel`) o **desde MS Project** (XML MSPDI, «Guardar como → XML»; `reg_gabinete_base/project.py`): solo pone
   inicio y fin a los ítems que ya existen, emparejados por código (EDT/WBS o número al comienzo del nombre) o por nombre;
@@ -373,16 +441,22 @@ mide avance**: el avance programado y real nace aquí; las visitas de campo son 
   respecto a la versión vigente en **ámbar** con «Modificado» (`.fila-estado-modificado`; en Ítems cuenta cantidad, código, descripción, unidad o grupo; en Cronograma, solo las fechas; `servicios.marcas_de_actualizacion`). La columna **Total/Parcial** es opcional: el monto siempre es cantidad × P.U., y se avisa (sin
   bloquear) si un total o el total al pie no cuadran. El cronograma se carga en su paso (Excel o MS Project; no se leen Gantt
   dibujados en Excel).
+- **Avance desde Excel** (capítulo Avance físico; `planilla.leer_avance_excel`, `views.avance_excel`): columnas Código, Descripción y
+  «Este período» (planilla descargable con los ítems). Empareja **solo por código**, solo **rellena las casillas** (no guarda), las filas
+  sin cantidad no tocan nada y los códigos que no existen se avisan.
 - **Anexos** (`fotos_campo_widget`): se eligen las fotos de campo del período con el **círculo** de cada miniatura (tocar la foto abre el
   visor con zoom, `static/js/reg-visor.js`) y se agregan **imágenes propias** (planos, capturas…; sin exigir fecha ni GPS, etapa `gb_anexos`
-  de `reg_fotos.Foto`, hasta 40, con pie opcional) que van todas al anexo del PDF. Suben y se quitan por AJAX (`views.anexo_subir` /
+  de `reg_fotos.Foto`, hasta 40, con pie opcional) que van todas al anexo del PDF. **Anexos y el comentario de Recursos son obligatorios**: el anexo está
+  completo con 3 o más imágenes (`FotosCampoWidget.MINIMO`), parcial con 1 o 2 y vacío sin ninguna. Suben y se quitan por AJAX (`views.anexo_subir` /
   `anexo_quitar`); el pie se guarda con el capítulo.
 - **Firma del supervisor**: bajo «Recomendaciones» el PDF lleva la línea con «Supervisor», su nombre y, si el reporte está emitido, la fecha y
   hora de emisión (igual que Supervisión Campo; `.firmas`). No hay firma dibujada: el `firma_widget` sigue en el motor pero ningún capítulo lo usa.
 - **Un cronograma real no bloquea**: un ítem sin fechas (no suma al PV, sí al EV) y un cronograma que pasa del plazo del
   contrato se confirman con aviso; el reporte muestra el fin contractual y el del cronograma, y el fin proyectado parte
-  de la duración más larga de las dos. Lo que sí bloquea: sin ítems, sin precio o cantidad, fechas a medias o ningún
+  de la duración más larga de las dos. Lo que sí bloquea: sin ítems, sin precio o cantidad, fechas incompletas o ningún
   ítem con fechas.
+- **Agregar hitos** usa un solo botón para las dos tarjetas (`views_base._agregar_hitos`): **un hito por ítem marcado** (un grupo completo es uno solo, con su nombre)
+  y, aparte, un hito sin ítems con el nombre y la fecha (los dos o ninguno). Juntar varios ítems en un hito se hace editándolo con el lápiz.
 - **Hito**: o uno o varios ítems de la planilla (fecha y avance se calculan de ellos), o **con fecha propia** y sin ítems
   (aprobación de planos, entrega de otro contratista, permiso…): su cumplimiento lo marca el supervisor en el reporte
   (`Hito.cumplido`, leído contra el corte de cada reporte). No se llaman «de contrato»: pueden depender de otros. **Un hito se edita** (lápiz en la tabla; `?editar=<id>` en Hitos): su nombre y, según el tipo, sus ítems o su fecha propia (el tipo no cambia); también uno ya congelado en la línea base, que sigue sin poder eliminarse, y su `cumplido` se conserva. En una actualización la tabla marca **Nuevo** (azul) y **Modificado** (ámbar: nombre, ítems o fecha, incluida la que resulta del cronograma de sus ítems; `servicios.marcas_hitos`), y el Resumen cuenta ese cambio de fecha.
@@ -401,14 +475,14 @@ mide avance**: el avance programado y real nace aquí; las visitas de campo son 
   («Atendido en la versión N…», fecha de cierre = día de la aprobación). Descartarla restaura las tablas desde la versión vigente
   (`servicios.restaurar_desde`). `views_base.confirmar` ya solo confirma la base **inicial**; una versión nueva nunca sale de ahí. La tabla
   «Versiones» y el PDF muestran el documento de respaldo.
-- **Cambios y reclamos** (`OrdenCambio`): **solo es un requerimiento para que se conozca**: no aprueba nada ni modifica el contrato
+- **Solicitudes de cambio** (`OrdenCambio`; antes «Cambios y reclamos», que no se escribe en textos visibles): **solo es un requerimiento para que se conozca**: no aprueba nada ni modifica el contrato
   ni la línea base (la actividad puede ejecutarse antes de la orden de cambio, que es otro proceso; en la interfaz no se escribe
   «orden de cambio»; código visible `CR-01`). Cada uno es una **solicitud identificada** (la «necesidad identificada» es el texto
   principal) clasificada en uno o **varios tipos** a la vez: Modificar cantidades, Agregar actividades, Suspender la obra (verbos
   cortos y paralelos), más dos casillas de **impacto**: *Impacto en el precio* e *Impacto en el plazo* (esta pide los días +/−; sin
   ella no hay días). **No se escribe el monto**: sale del total de la **tabla opcional de ítems afectados** (informativa: ítem del
   contrato o actividad nueva, cantidad con signo, P.U.; no modifica ítems). Estados de **seguimiento**, no de aprobación:
-  Identificado · Resuelto · Descartado (los dos últimos llevan «Cerrado el»; no hay «En trámite»); los edita quien edita el reporte.
+  Identificada · Resuelta · Descartada (los dos últimos llevan «Cerrado el»; no hay «En trámite»); los edita quien edita el reporte.
   **Todo cambio de estado exige un comentario** (mín. 10 caracteres) que queda en `OrdenCambio.historial` (fecha, de → a, quién, N° de reporte)
   y sale en el formulario y bajo el cambio en el PDF.
   Un cambio identificado en un reporte anterior (antes del período del actual) **no se edita ni se elimina** en los siguientes:
@@ -425,12 +499,20 @@ mide avance**: el avance programado y real nace aquí; las visitas de campo son 
   `observacion_reabrir`, modelo `CierreObservacion`): quien edita el reporte (no emitido) puede cerrar una observación de Campo
   pendiente **con argumento (mín. 20 caracteres) y 1 a 6 imágenes, obligatorios**. Cierra de verdad la observación (estado
   Cerrada, `cerrado_fecha` = corte del reporte, sin visita) y el cierre se ve en Calidad, en el PDF y en el detalle de la
-  observación en Campo. Las imágenes son fotos del reporte (etapa `gb_cierre-<observación>`). Se reabre desde el mismo reporte
+  observación en Campo. Las imágenes son fotos del reporte (etapa `gb_cierre-<observación>`). Mientras no esté emitido se **edita** (lápiz:
+  argumento, quitar o sumar imágenes; `servicios.editar_cierre`) o se reabre desde el mismo reporte
   mientras no esté emitido. En Campo el seguimiento de una visita sigue siendo el otro camino para cerrar.
   **Comentar sin cerrar** (`ComentarioObservacion`, `servicios.comentar_observacion`): una observación abierta puede complementarse con un
   comentario del supervisor (mín. 10 caracteres, uno por observación y reporte, editable y quitable mientras no esté emitido) que **no la cierra**
   ni toca Campo. Con comentario o cierre, la observación cuenta como atendida; una abierta sin ninguno deja Calidad «Con pendientes» (check naranja).
   Sale en pantalla y en el PDF.
+- **Estado general** (Conclusiones): lo propone el análisis (SPI, atraso, plazo) y el supervisor **solo puede cambiarlo por uno peor**, con motivo (`calculo.estados_admitidos`);
+  si luego el análisis empeora, manda el análisis (también en el PDF de un borrador). Lo emitido queda como se emitió.
+  El **Reporte ejecutivo** usa ese estado (semáforo y tabla por servicio) y muestra el motivo, nombrando el servicio si hay varios.
+- **Emitir**: con un capítulo obligatorio sin ningún dato el interruptor queda apagado y `emitir` lo rechaza (`servicios.vacios_para_emitir`); incompleto (parcial) se emite con confirmación.
+- **Al crear un reporte** trae del anterior del servicio solo «Problemas y riesgos identificados» (`servicios.HEREDADOS`); eso no cuenta como cargado hasta guardar el capítulo.
+- **PDF**: el cuadro «Proyecto» lleva siempre el **Servicio y su N.º de OC** (aunque el proyecto tenga uno solo; «Sin OC» si falta).
+  El Estado general va debajo de los indicadores del Resumen ejecutivo, precedido por la explicación de cómo se define.
 - **Pantalla de escritorio** (barra lateral de capítulos, botones del estándar; **sin** `.btn-tactil`): capítulos = pasos del motor
   de `reg_actividades` (`estandar.py`, pasos `gb_*`). El PDF (`pdf/reporte.py`) usa los nombres de paso `gb_*`: un paso propio de la
   empresa se ve en pantalla pero no sale en el PDF.

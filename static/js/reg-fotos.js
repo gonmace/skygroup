@@ -147,6 +147,8 @@ document.addEventListener('DOMContentLoaded', function () {
     forceFallback: true,                // mismo arrastre en todos los navegadores (sin el «fantasma» nativo de la imagen)
     fallbackTolerance: 6,               // un clic sin mover sigue abriendo la foto
     ghostClass: 'foto-hueco',
+    scroll: false,                      // el autoscroll es el compartido de shell.js (autoscrollArrastre)
+    onStart: function (ev) { window.autoscrollArrastre.iniciar(grid, ev.item); },
     chosenClass: 'foto-elegida',
     onChoose: function () {             // en táctil llega al cumplirse la espera
       if (!tactil) return;
@@ -157,6 +159,6 @@ document.addEventListener('DOMContentLoaded', function () {
       if (sostenida) soltada = Date.now();
       sostenida = false;
     },
-    onEnd: function (ev) { if (ev.oldIndex !== ev.newIndex) guardar(ev.item); }
+    onEnd: function (ev) { window.autoscrollArrastre.detener(); if (ev.oldIndex !== ev.newIndex) guardar(ev.item); }
   });
 })();

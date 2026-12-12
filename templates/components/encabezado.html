@@ -3,7 +3,7 @@
   {% include "components/migas.html" %}
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0">
-      {% if volver_url %}<a href="{{ volver_url }}" class="link link-hover mb-1 inline-flex items-center gap-1 text-sm text-base-content/70">{% include "components/icon.html" with name="arrow-left" cls="size-4" %}{{ volver_texto|default:"Volver" }}</a>{% endif %}
+      {% if volver_url %}<a href="{{ volver_url }}" class="btn btn-sm mb-2 gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %}{{ volver_texto|default:"Volver" }}</a>{% endif %}
       <h2 class="text-2xl font-semibold leading-tight">{{ titulo }}</h2>
       {% if descripcion %}<p class="mt-1 max-w-3xl text-sm text-base-content/70">{{ descripcion }}</p>{% endif %}
     </div>

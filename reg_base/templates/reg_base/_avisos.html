@@ -1,0 +1,6 @@
+{# Lista compacta de avisos del Resumen (Requieren atención, Para ti): 4 a la vista y el resto plegado. Usa: items. #}
+{% for a in items|slice:":4" %}{% include "reg_base/_aviso.html" %}{% endfor %}
+{% if items|length > 4 %}<details class="group">
+  <summary class="cursor-pointer text-xs group-open:hidden text-base-content/60 hover:text-base-content">Ver {{ items|length|add:"-4" }} más</summary>
+  <div class="mt-1.5 space-y-1.5">{% for a in items|slice:"4:" %}{% include "reg_base/_aviso.html" %}{% endfor %}</div>
+</details>{% endif %}

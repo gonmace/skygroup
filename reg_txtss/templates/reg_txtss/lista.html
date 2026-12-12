@@ -19,7 +19,7 @@
   </form>
   {% if puede_activar %}<a href="{% url 'reg_txtss:activar' %}" class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Activar reporte</a>{% endif %}
 </div>
-<div class="table-card">
+<div class="table-card tabla-larga">
   <table class="table">
     <thead><tr>
       {% include "components/th_orden.html" with col=orden.proyecto texto=termino_proyecto %}<th>Estado</th>{% include "components/th_orden.html" with col=orden.tipo texto="Tipo de estructura" %}{% include "components/th_orden.html" with col=orden.alt texto="Alt." %}{% include "components/th_orden.html" with col=orden.fecha texto="Fecha" %}{% include "components/th_orden.html" with col=orden.responsable texto="Responsable" %}<th class="text-center">Acciones</th>

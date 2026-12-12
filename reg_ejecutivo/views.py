@@ -14,8 +14,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from proyectos.models import Proyecto
+from reg_base import habilitacion
 from reg_base.acceso import acceso_tipo
-from reg_base.alcance import registros_visibles
+from reg_base.alcance import registros_visibles, ve_todo
 from reg_gabinete_base.models import CLAVE, RegGabineteBase
 
 from . import contenido as ct
@@ -26,8 +27,10 @@ _acceso = acceso_tipo(CLAVE, 'reg.ejecutivo.generar')
 
 def _informes(request):
     """Reportes de Gabinete que la persona ve (vigentes, con servicio), del más nuevo al más antiguo."""
-    return (registros_visibles(request.user, request.empresa, RegGabineteBase.objects.all()).vigentes()
-            .filter(servicio__isnull=False, is_deleted=False).select_related('proyecto', 'servicio').order_by('-fecha', '-id'))
+    qs = registros_visibles(request.user, request.empresa, RegGabineteBase.objects.all()).vigentes()
+    if habilitacion.pmo_acotado(request.user, request.empresa):   # estar en el equipo de otro proyecto no lo habilita aquí
+        qs = qs.filter(servicio_id__in=habilitacion.servicios_pmo(request.user, request.empresa))
+    return qs.filter(servicio__isnull=False, is_deleted=False).select_related('proyecto', 'servicio').order_by('-fecha', '-id')
 
 
 def _etiqueta(r):
@@ -56,9 +59,15 @@ class NoExiste(Exception):
 
 def _reporte(request, pk):
     try:
-        return ReporteEjecutivo.objects.filter(empresa=request.empresa).select_related('proyecto').get(pk=pk)
+        reporte = ReporteEjecutivo.objects.filter(empresa=request.empresa).select_related('proyecto').get(pk=pk)
     except ReporteEjecutivo.DoesNotExist:
         raise NoExiste
+    # Alcance acotado: solo sus proyectos (como PMO o porque ve sus reportes de Gabinete).
+    if not (ve_todo(request.user, request.empresa)
+            or reporte.proyecto.servicios.filter(pk__in=habilitacion.servicios_pmo(request.user, request.empresa)).exists()
+            or _informes(request).filter(proyecto_id=reporte.proyecto_id).exists()):
+        raise Http404
+    return reporte
 
 
 def _tolerante(vista):
@@ -151,9 +160,9 @@ def _resumen_bases(bases):
 
 def _resumen_cambios(cambios):
     if not cambios:
-        return 'Los servicios no tienen cambios ni reclamos registrados: no hay nada que mostrar.'
+        return 'Los servicios no tienen solicitudes de cambio registradas: no hay nada que mostrar.'
     nuevos = sum(1 for x in cambios if x['nuevo'])
-    return (f"{len(cambios)} cambio{'s' if len(cambios) != 1 else ''} o reclamo{'s' if len(cambios) != 1 else ''} en total; "
+    return (f"{len(cambios)} {'solicitudes' if len(cambios) != 1 else 'solicitud'} de cambio en total; "
             + (f"{nuevos} sin mostrar en un reporte ejecutivo anterior." if nuevos else 'todos ya se mostraron en un reporte ejecutivo anterior.'))
 
 
@@ -221,7 +230,8 @@ def editar(request, pk):
     selectores = [{'servicio': s, 'opciones': [(r.pk, _etiqueta(r)) for r in por[s.pk]],
                    'elegido': int(elegidas.get(str(s.pk), 0) or 0)} for s in servicios]
     return render(request, 'reg_ejecutivo/editar.html', {
-        'reporte': reporte, 'guardado': _guardado(reporte), 'formatos': _formatos(reporte), 'campos': campos,
+        'reporte': reporte, 'guardado': _guardado(reporte), 'formatos': _formatos(reporte), 'campos': campos, 'recordados': ct.RECORDADOS,
+        'url_lista': f"{reverse('reg_ejecutivo:lista')}?proyecto={reporte.proyecto_id}",
         'titulo': f'Reporte ejecutivo #{reporte.numero}', 'selectores': selectores, 'varios_servicios': len(selectores) > 1,
         'galeria': _galeria(reporte, auto), 'hoy': timezone.localdate()})
 

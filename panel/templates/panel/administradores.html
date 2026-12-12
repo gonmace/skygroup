@@ -5,7 +5,7 @@
 {% encabezado titulo="Administradores" descripcion="Los superusuarios administran toda la plataforma. Los administradores gestionan miembros, cargos, marca, contratistas y proyectos de las empresas que les asignes, aunque no sean miembros. Esto es independiente de los cargos y niveles de acceso de cada empresa." %}
   <a href="{% url 'panel:administrador_nuevo' %}" class="btn btn-primary btn-sm">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo administrador</a>
 {% endencabezado %}
-<div class="table-card">
+<div class="table-card tabla-larga">
   <table class="table">
     <thead><tr><th>Persona</th><th>Tipo</th><th>Empresas</th><th>Estado</th><th>Última conexión</th><th></th></tr></thead>
     <tbody>

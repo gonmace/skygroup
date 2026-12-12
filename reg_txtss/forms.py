@@ -5,6 +5,7 @@ from django import forms
 from panel.forms import EstiloMixin
 from proyectos.models import Proyecto
 from reg_base.alcance import responsables_posibles
+from reg_base.habilitacion import solo_proyectos_pmo
 
 from .models import ALTERNATIVAS, RegTxtss
 
@@ -26,7 +27,8 @@ class ActivarTxtssForm(EstiloMixin, forms.Form):
         self.empresa, self.usuario = empresa, usuario
         # El widget va primero: al asignar el queryset, Django le copia las opciones (si no, el select sale vacío).
         self.fields['proyectos'].widget = ListaProyectosWidget()
-        self.fields['proyectos'].queryset = Proyecto.objects.de_empresa(empresa).activos().select_related('tipo')
+        self.fields['proyectos'].queryset = solo_proyectos_pmo(
+            usuario, empresa, Proyecto.objects.de_empresa(empresa).activos().select_related('tipo'))
         self.fields['proyectos'].help_text = 'Marca uno o varios.'
         self.fields['fecha'].input_formats = ['%Y-%m-%d']
         if puede_elegir_responsable:

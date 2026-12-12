@@ -23,6 +23,7 @@
   <td class="ficha">
     <h3>Proyecto</h3>
     <table class="datos-2col">
+      <tr><td colspan="2" class="titulo-proyecto">{{ titulo_proyecto }}{% if codigo_proyecto %}<div class="codigo-proyecto">{{ codigo_proyecto }}</div>{% endif %}</td></tr>
       {% for etiqueta, valor in ficha_proyecto %}<tr><th>{{ etiqueta }}</th><td>{{ valor|linebreaksbr }}</td></tr>
       {% endfor %}
       {% if servicio %}<tr><th>Servicio</th><td>{{ servicio.nombre }}</td></tr>{% endif %}
@@ -38,7 +39,7 @@
       <tr><th>Supervisor</th><td>{{ supervisor|default:"—" }}</td></tr>
       <tr><th>Tipo de visita</th><td>{{ motivo|default:"—" }}</td></tr>
       <tr><th>Trabajos</th><td>{{ situacion|default:"—" }}</td></tr>
-      <tr><th>Estado del reporte</th><td>{% if borrador %}Borrador (sin emitir){% else %}Emitido{% if registro.emitido_en %} el {{ registro.emitido_en|date:"d/m/Y" }}{% endif %}{% endif %}</td></tr>
+      <tr><th>Reporte</th><td>{% if borrador %}Borrador (sin emitir){% else %}Emitido{% if registro.emitido_en %} el {{ registro.emitido_en|date:"d/m/Y" }}{% endif %}{% endif %}</td></tr>
       {% if registro.rev_numero and registro.rev_comentario %}<tr><th>Motivo de la revisión</th><td>{{ registro.rev_comentario }}</td></tr>{% endif %}
     </table>
   </td>

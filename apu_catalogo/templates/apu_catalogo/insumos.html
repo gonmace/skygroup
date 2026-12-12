@@ -54,7 +54,7 @@
 {% endif %}
 
 {% for g in grupos %}
-<section class="table-card">
+<section class="table-card tabla-larga">
   <div class="flex items-center justify-between gap-3 border-b border-base-300 px-5 py-3.5">
     <h2 class="flex items-center gap-2.5 text-base font-semibold">
       <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary-text">{% if g.tipo == 'MAT' %}{% include "components/icon.html" with name="ladrillos" cls="size-4" %}{% elif g.tipo == 'MO' %}{% include "components/icon.html" with name="obrero" cls="size-4" %}{% else %}{% include "components/icon.html" with name="excavadora" cls="size-4" %}{% endif %}</span>

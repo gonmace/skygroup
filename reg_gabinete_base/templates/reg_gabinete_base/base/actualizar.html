@@ -5,7 +5,7 @@
 {% encabezado titulo="Actualizar línea base" descripcion="Cuando el contrato cambia (contrato modificatorio, orden de cambio, orden de trabajo…), la línea base se actualiza con una versión nueva. La prepara el supervisor, la aprueba el Coordinador y los reportes miden contra ella desde la fecha en que rige." volver_url=volver volver_texto="Supervisión Gabinete" %}{% endencabezado %}
 
 <p class="mb-4 flex items-center gap-2 text-sm">
-  <span class="ficha">{% include "components/icon.html" with name="layers" cls="size-5" %}</span>
+  <span class="ficha">{% include "components/icon.html" with name="linea-base" cls="size-5" %}</span>
   <span class="font-semibold">{{ pg.proyecto.nombre }}{% if varios %} <span class="font-normal text-base-content/60">· {{ pg.servicio.nombre }}</span>{% endif %}</span>
 </p>
 
@@ -38,11 +38,11 @@
   </fieldset>
 
   <fieldset class="space-y-2">
-    <legend class="mb-1 text-xs font-semibold uppercase tracking-wide text-base-content/60">Cambios y reclamos que atiende</legend>
+    <legend class="mb-1 text-xs font-semibold uppercase tracking-wide text-base-content/60">Solicitudes de cambio que atiende</legend>
     {% if sin_cambios %}
-    <p class="text-sm text-base-content/70">No hay cambios o reclamos identificados en este servicio. Los que se identifican en los reportes aparecerán aquí.</p>
+    <p class="text-sm text-base-content/70">No hay solicitudes de cambio identificadas en este servicio. Las que se identifican en los reportes aparecerán aquí.</p>
     {% else %}
-    <p class="text-xs text-base-content/70">Al aprobar la actualización, los que marques quedan <strong>Resueltos</strong>.</p>
+    <p class="text-xs text-base-content/70">Al aprobar la actualización, las que marques quedan <strong>Resueltas</strong>.</p>
     <ul class="space-y-1.5">
       {% for c in form.cambios %}
       <li><label class="flex cursor-pointer items-start gap-2 text-sm">{{ c.tag }}<span><span class="font-medium">{{ c.choice_label }}</span></span></label></li>
@@ -56,7 +56,7 @@
 
   <div class="card-actions justify-end">
     <a href="{{ volver }}" class="btn">Cancelar</a>
-    <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="layers" cls="size-4" %} Abrir actualización</button>
+    <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="linea-base" cls="size-4" %} Abrir actualización</button>
   </div>
 </div></form>
 <script src="{% static 'js/gabinete-actualizar.js' %}" defer></script>

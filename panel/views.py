@@ -11,8 +11,8 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db import models, transaction
 from django.db.models import ProtectedError
-from django.db.models import Count, F, Q
-from django.db.models.functions import Concat, Lower
+from django.db.models import Count, F, Q, Value
+from django.db.models.functions import Concat, Lower, StrIndex, Substr
 from django.http import Http404, JsonResponse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -83,20 +83,11 @@ def empresa_editar(request, pk=None):
 
 @superusuario_requerido
 def campos_proyecto(request, pk):
-    """Qué campos de proyecto usa la empresa y cómo se llaman."""
+    """Qué campos de proyecto usa la empresa y cómo se llaman. Cada cambio se guarda solo (POST por AJAX)."""
     empresa = get_object_or_404(Empresa, pk=pk)
-    actual = campos.campos_de(empresa)
     if request.method == 'POST':
-        valores = {c.clave: (f'usar_{c.clave}' in request.POST, request.POST.get(f'nombre_{c.clave}', ''))
-                   for c in campos.CAMPOS}
-        repetido = campos.nombre_repetido(valores)
-        if repetido:
-            messages.error(request, f'No se guardó: el nombre «{repetido}» quedaría en dos columnas. Usa nombres distintos.')
-            actual = {k: {'usar': u, 'nombre': n} for k, (u, n) in valores.items()}      # no perder lo escrito
-        else:
-            campos.guardar_campos(empresa, valores)
-            messages.success(request, f'Campos de {empresa.termino_proyecto_plural.lower()} de «{empresa.nombre}» guardados.')
-            return redirect('panel:campos_proyecto', pk=empresa.pk)
+        return _guardar_campo_proyecto(request, empresa)
+    actual = campos.campos_de(empresa)
     activos = empresa.proyectos.filter(is_deleted=False)
     filas = []
     for c in campos.CAMPOS:
@@ -111,6 +102,32 @@ def campos_proyecto(request, pk):
     return render(request, 'panel/campos_proyecto.html', {
         'obj': empresa, 'fijos': _campos_fijos(empresa, activos), 'filas': filas, 'total': activos.count(),
         'largo': campos.LARGO_NOMBRE})
+
+
+def _guardar_campo_proyecto(request, empresa):
+    """Cambia un solo campo: llega `clave` y `usar` ('1' o vacío) o `nombre`; lo demás se conserva."""
+    clave = request.POST.get('clave')
+    actual = campos.campos_de(empresa)
+    if clave not in actual:
+        return JsonResponse({'ok': False, 'message': 'Ese campo no existe.'}, status=400)
+    valores = {k: (v['usar'], v['nombre']) for k, v in actual.items()}
+    usar, nombre = valores[clave]
+    if 'usar' in request.POST:
+        usar = request.POST['usar'] == '1'
+    if 'nombre' in request.POST:
+        nombre = request.POST['nombre']
+    valores[clave] = (usar, nombre)
+    repetido = campos.nombre_repetido(valores)
+    if repetido and 'nombre' in request.POST:
+        return JsonResponse({'ok': False, 'message': f'No se guardó: el nombre «{repetido}» quedaría en dos columnas. '
+                                                     'Usa nombres distintos.'}, status=400)
+    campos.guardar_campos(empresa, valores)
+    final = campos.campos_de(empresa)[clave]
+    if 'usar' in request.POST:
+        mensaje = f'El campo «{final["nombre"]}» {"se usa" if final["usar"] else "ya no se usa"} en «{empresa.nombre}».'
+    else:
+        mensaje = f'Nombre guardado: «{final["nombre"]}».'
+    return JsonResponse({'ok': True, 'message': mensaje, 'nombre': final['nombre']})
 
 
 def _campos_fijos(empresa, activos):
@@ -374,6 +391,9 @@ def marca(request):
     return render(request, 'panel/marca.html', {'form': form})
 
 
+# Dominio del correo (lo que va después de la «@»), en minúsculas.
+DOMINIO_CORREO = Lower(Substr('user__email', StrIndex('user__email', Value('@')) + 1))
+
 # Columnas ordenables de la tabla de usuarios: clave de la URL → (título, expresión de orden).
 COLUMNAS_MIEMBROS = [
     ('usuario', 'Usuario', Lower(Concat('user__first_name', 'user__last_name', 'user__email'))),
@@ -398,7 +418,7 @@ def miembros(request):
     expresion = {k: e for k, _, e in COLUMNAS_MIEMBROS}.get(orden)
     if expresion is None:
         orden = ''
-        lista = lista.order_by('-activa', 'user__email')
+        lista = lista.order_by(DOMINIO_CORREO.asc(), Lower('user__email'))   # por defecto: por dominio del correo
     else:
         lista = lista.order_by(expresion.desc(nulls_last=True) if descendente else expresion.asc(nulls_last=True),
                                'user__email')
@@ -925,10 +945,14 @@ def _codigo_libre(empresa, nombre):
 
 
 @empresa_requerida
-@requiere_capacidad('empresas.contratistas.manage')
 @require_POST
 def contratista_rapido(request):
-    """Crea un contratista sin salir del formulario en curso (p. ej. Reportes → Habilitar proyecto). JSON."""
+    """Crea un contratista sin salir del formulario en curso (p. ej. Reportes → Habilitar proyecto). JSON. Lo puede
+    quien gestiona contratistas y quien habilita proyectos en Reportes (Coordinador de Reportes)."""
+    from proyectos.views import crea_desde_reportes
+    if not (tiene_capacidad(request.user, 'empresas.contratistas.manage', request.empresa)
+            or crea_desde_reportes(request, request.empresa)):
+        raise PermissionDenied
     datos = {'nombre': ' '.join(request.POST.get('nombre', '').split()), 'activo': True,
              'codigo': request.POST.get('codigo', '').strip()}
     if not datos['nombre']:

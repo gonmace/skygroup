@@ -3,11 +3,10 @@
 {% block page_title %}Reporte ejecutivo #{{ reporte.numero }}{% endblock %}
 {% block wrap_max %}max-w-5xl{% endblock %}
 {% block content_main %}
-{% encabezado titulo=titulo descripcion="Todo sale prellenado de los reportes de Gabinete de los servicios. Ajusta o completa lo que haga falta; lo que dejes igual se sigue actualizando solo." %}
+{% encabezado titulo=titulo descripcion="Todo sale prellenado de los reportes de Gabinete de los servicios. Ajusta o completa lo que haga falta; lo que dejes igual se sigue actualizando solo." volver_url=url_lista volver_texto="Reporte ejecutivo" %}
   {% include "reg_ejecutivo/_descargas.html" with chico=True %}
 {% endencabezado %}
 <p class="mb-4 text-sm text-base-content/70">{{ reporte.proyecto.nombre }} · corte {{ reporte.fecha|date:"d/m/Y" }}.
-  <a href="{% url 'reg_ejecutivo:lista' %}?proyecto={{ reporte.proyecto_id }}" class="link">Ver los reportes del proyecto</a>.
   Las cifras de avance salen siempre de Gabinete; las fotos, de sus Anexos (más las que subas aquí).
   <span data-re-estado class="badge badge-sm {% if guardado %}badge-success{% else %}badge-warning{% endif %} badge-soft ml-1">{% if guardado %}Guardado {{ reporte.guardado_en|date:"d/m/Y H:i" }}{% else %}Sin guardar: el PDF y el PowerPoint se habilitan al guardar{% endif %}</span></p>
 
@@ -31,7 +30,8 @@
   <section class="superficie p-4">
     <div class="mb-2 flex flex-wrap items-center gap-2">
       <label for="re-{{ c.clave }}" class="font-semibold">{{ c.etiqueta }}</label>
-      {% if c.ajustado %}<span class="badge badge-info badge-soft badge-sm gap-1" title="Ya no cambia con Gabinete">{% include "components/icon.html" with name="pencil" cls="size-3" %} Ajustado</span>
+      {% if c.clave in recordados %}{# Gabinete no lo captura: ni «Ajustado» ni «Automático» dicen nada #}
+      {% elif c.ajustado %}<span class="badge badge-info badge-soft badge-sm gap-1" title="Ya no cambia con Gabinete">{% include "components/icon.html" with name="pencil" cls="size-3" %} Ajustado</span>
       {% else %}<span class="badge badge-ghost badge-sm" title="Sale del reporte de Gabinete y se actualiza solo">Automático</span>{% endif %}
     </div>
     {% if c.ayuda %}<p class="mb-2 text-xs text-base-content/60">{{ c.ayuda }}</p>{% endif %}
@@ -81,4 +81,4 @@
   </div>
 </form>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/reg-ejecutivo.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-ejecutivo.js' %}?v=3" defer></script>{% endblock %}

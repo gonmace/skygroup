@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 
 from .models import ItemContrato
 
-COLUMNAS = ('Grupo', 'Código', 'Descripción', 'Unidad', 'Cantidad', 'Precio unitario', 'Total')
+COLUMNAS = ('Grupo (opcional)', 'Código', 'Descripción', 'Unidad', 'Cantidad', 'Precio unitario')   # el monto lo calcula el sistema
 MAX_ITEMS = 1000
 MAX_BYTES = 30 * 1024 * 1024   # las planillas de contrato traen fotos y carátulas
 
@@ -23,8 +23,8 @@ def plantilla_excel():
     ws.append(COLUMNAS)
     for celda in ws[1]:
         celda.font = Font(bold=True)
-    ws.append(['Obras preliminares', '1.1', 'Instalación de faenas', 'glb', 1, 15000, '=E2*F2'])
-    for letra, ancho in zip('ABCDEFG', (24, 10, 56, 9, 12, 16, 16)):
+    ws.append(['Obras preliminares', '1.1', 'Instalación de faenas', 'glb', 1, 15000])
+    for letra, ancho in zip('ABCDEF', (24, 10, 56, 9, 12, 16)):
         ws.column_dimensions[letra].width = ancho
     salida = BytesIO()
     wb.save(salida)
@@ -69,7 +69,7 @@ def _fecha(v):
 # Encabezados aceptados por columna (normalizados: sin tildes ni puntuación). Las planillas de contrato reales los
 # escriben de muchas formas («Item», «Item Descripción», «Und.», «P.U.»…).
 SINONIMOS = {
-    'Grupo': ('grupo', 'capitulo', 'modulo', 'rubro', 'titulo'),
+    'Grupo': ('grupo', 'grupo opcional', 'capitulo', 'modulo', 'rubro', 'titulo'),
     'Código': ('codigo', 'item', 'n', 'no', 'nro', 'num', 'numero'),
     'Descripción': ('descripcion', 'item descripcion', 'descripcion del item', 'actividad', 'detalle', 'concepto'),
     'Unidad': ('unidad', 'und', 'unid', 'ud'),
@@ -120,7 +120,7 @@ def _hoja_con_items(wb):
 
 def leer_excel(archivo, avisos=None):
     """[dict de campos de ItemContrato] de la hoja que tenga los encabezados. Lanza ValidationError con todo lo que
-    haya que corregir (no se importa a medias). Si la planilla trae la columna Total, en `avisos` (lista) deja las filas
+    haya que corregir (no se importa parcialmente). Si la planilla trae la columna Total, en `avisos` (lista) deja las filas
     cuyo total no es cantidad × precio unitario y si la suma no cuadra con el total que declara al pie: no bloquean."""
     avisos = [] if avisos is None else avisos
     from openpyxl import load_workbook
@@ -287,7 +287,7 @@ def _columnas_fechas(fila):
 
 def leer_cronograma_excel(archivo):
     """[project.Tarea] de la primera hoja con encabezados Inicio, Fin y Código o Descripción. Lanza ValidationError
-    con las filas que hay que corregir (no se aplica a medias)."""
+    con las filas que hay que corregir (no se aplica parcialmente)."""
     from itertools import islice
     from openpyxl import load_workbook
     from .project import Tarea
@@ -335,3 +335,119 @@ def leer_cronograma_excel(archivo):
     if not tareas:
         raise ValidationError('El archivo no tiene filas con código o descripción.')
     return tareas
+
+
+# ── Avance del período desde Excel ───────────────────────────────────────────
+# Columnas Código, Descripción y «Este período». Se empareja SOLO por código; la descripción es para quien llena la
+# planilla. No guarda nada: rellena las casillas del capítulo para revisarlas.
+
+ESTE_PERIODO = ('este periodo', 'periodo', 'cantidad este periodo', 'avance del periodo', 'avance este periodo')
+
+
+def plantilla_avance(filas):
+    """Excel con los ítems (`servicios.filas_avance`) y la columna «Este período» vacía."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Avance'
+    ws.append(('Código', 'Descripción', 'Este período'))
+    for celda in ws[1]:
+        celda.font = Font(bold=True)
+    for f in filas:
+        ws.append((f['codigo'], f['descripcion'], None))
+        ws.cell(ws.max_row, 1).number_format = '@'   # texto: «1.10» no debe volverse 1.1
+    for letra, ancho in zip('ABC', (12, 60, 16)):
+        ws.column_dimensions[letra].width = ancho
+    ws.freeze_panes = 'A2'
+    salida = BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
+
+
+def _codigo_de_celda(celda):
+    """El código como se ve en Excel: un número con formato «0.00» conserva sus ceros («2.10», no «2.1»)."""
+    v = celda.value
+    decimales = re.match(r'^0\.(0+)$', getattr(celda, 'number_format', '') or '')
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and decimales:
+        return f'{v:.{len(decimales.group(1))}f}'
+    return _codigo(v)
+
+
+def _cantidad_periodo(v):
+    """Como `numero`, admitiendo negativos (correcciones). None si no se entiende."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        texto = str(v)
+        negativo, v = texto.startswith('-'), abs(v)
+    else:
+        texto = _texto(v).replace(' ', '')
+        negativo, v = texto.startswith('-'), texto.lstrip('-')
+    n = numero(v)
+    return None if n is None else -n if negativo else n
+
+
+def leer_avance_excel(archivo, filas_avance):
+    """({id de ítem: cantidad}, avisos) de la primera hoja con las columnas «Código» y «Este período». Las filas sin
+    cantidad no tocan nada. Lanza ValidationError si no se puede leer o si hay cantidades o códigos que corregir."""
+    from itertools import islice
+    from openpyxl import load_workbook
+    if archivo.size > MAX_BYTES:
+        raise ValidationError(f'El archivo supera los {MAX_BYTES // 1024 // 1024} MB.')
+    encontrada = None
+    try:
+        wb = load_workbook(archivo, data_only=True, read_only=True)
+        for hoja in wb.worksheets:
+            filas = hoja.iter_rows()
+            for n, fila in enumerate(islice(filas, 20), start=1):
+                textos = [_normal(c.value) for c in fila]
+                codigo = next((i for i, t in enumerate(textos) if t in SINONIMOS['Código']), None)
+                periodo = next((i for i, t in enumerate(textos) if t in ESTE_PERIODO), None)
+                if codigo is not None and periodo is not None:
+                    encontrada = list(islice(filas, MAX_FILAS)), n + 1, codigo, periodo
+                    break
+            if encontrada:
+                break
+    except Exception as exc:   # openpyxl lanza tipos muy variados con archivos dañados
+        raise ValidationError('No se pudo leer el archivo: debe ser un Excel .xlsx.') from exc
+    if encontrada is None:
+        raise ValidationError('No encontré los encabezados «Código» y «Este período». Descarga la planilla y llénala.')
+    filas, primera, col_codigo, col_periodo = encontrada
+    por_codigo = {clave_codigo(f['codigo']): f['id'] for f in filas_avance if clave_codigo(f['codigo'])}
+    valores, errores, desconocidos, sin_codigo = {}, [], [], 0
+    for n, fila in enumerate(filas, start=primera):
+        crudo = fila[col_periodo].value if col_periodo < len(fila) else None
+        if crudo is None or _texto(crudo) == '':
+            continue
+        celda = fila[col_codigo] if col_codigo < len(fila) else None
+        codigo = _codigo_de_celda(celda) if celda is not None else ''
+        if not codigo:
+            sin_codigo += 1
+            continue
+        item = por_codigo.get(clave_codigo(codigo))
+        # Un código escrito como número pierde los ceros finales: «1.10» llega como 1.1. Si ambos existen, no se adivina.
+        if (celda is not None and isinstance(celda.value, float) and not celda.value.is_integer() and codigo == _codigo(celda.value)
+                and clave_codigo(codigo + '0') in por_codigo):
+            errores.append(f'Fila {n}: el código {codigo} está como número y puede ser {codigo} o {codigo}0; '
+                           'escríbelo como texto (o usa la planilla descargable).')
+            continue
+        if item is None:
+            desconocidos.append(codigo)
+            continue
+        cantidad = _cantidad_periodo(crudo)
+        if cantidad is None:
+            errores.append(f'Fila {n} ({codigo}): «{_texto(crudo)[:20]}» no es un número.')
+        elif item in valores:
+            errores.append(f'Fila {n}: el código {codigo} está repetido en el archivo.')
+        else:
+            valores[item] = cantidad
+    if errores:
+        raise ValidationError(errores[:8] + ([f'…y {len(errores) - 8} más.'] if len(errores) > 8 else []))
+    avisos = []
+    if desconocidos:
+        avisos.append(f'{len(desconocidos)} código(s) no están en los ítems del contrato: {", ".join(desconocidos[:6])}'
+                      f'{"…" if len(desconocidos) > 6 else ""}.')
+    if sin_codigo:
+        avisos.append(f'{sin_codigo} fila(s) con cantidad pero sin código no se cargaron.')
+    if not valores:
+        raise ValidationError(' '.join(['No se cargó nada: ninguna fila con cantidad coincide por código.', *avisos]))
+    return valores, avisos

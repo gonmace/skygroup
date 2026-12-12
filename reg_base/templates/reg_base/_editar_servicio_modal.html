@@ -1,0 +1,21 @@
+{# Ventana «Editar servicio» (nombre, contratista, respaldo y equipo). La usan la pantalla del proyecto y la lista de Reportes → Proyectos (que la abre sin cambiar de ruta). Usa: x (fila del servicio con s, sup_ids, esp_ids), p (proyecto), aqui (a dónde volver), editar (id del servicio a abrir al cargar, opcional), contratistas, supervisores, especialistas. #}
+<dialog id="editar-servicio-{{ x.s.pk }}" class="modal"{% if editar == x.s.pk|stringformat:"s" %} data-abrir-al-cargar{% endif %}>
+  <form method="post" action="{% url 'reg_base:servicio_editar' p.pk x.s.pk %}" class="modal-box flex max-w-3xl flex-col overflow-hidden p-0">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ aqui }}"><input type="hidden" name="equipo" value="1">
+    <header class="flex shrink-0 items-start gap-3 border-b border-base-content/10 px-6 py-4">
+      <span class="ficha shrink-0">{% include "components/icon.html" with name="pencil" cls="size-5" %}</span>
+      <div class="min-w-0 flex-1"><h3 class="text-lg font-semibold">Editar servicio</h3><p class="truncate text-sm text-base-content/60">{{ x.s.nombre }} · {{ p.nombre }}</p></div>
+      <button type="submit" formmethod="dialog" formnovalidate class="btn-icono" title="Cerrar" aria-label="Cerrar">{% include "components/icon.html" with name="x" cls="size-5" %}</button>
+    </header>
+    <div class="grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-4">
+      {% with pk_txt=x.s.pk|stringformat:"s" %}{% with pre="s"|add:pk_txt %}
+      {% include "reg_base/_servicio_campos.html" with v_nombre=x.s.nombre v_contratista=x.s.contratista_id v_contratista_obj=x.s.contratista v_contrato=x.s.con_contrato v_oc=x.s.numero_oc v_inicio=x.s.fecha_inicio clave_equipo=x.s.pk sup_marcados=x.sup_ids esp_marcados=x.esp_ids %}
+      {% endwith %}{% endwith %}
+    </div>
+    <footer class="modal-action mt-0 shrink-0 border-t border-base-content/10 px-6 py-4">
+      <button type="submit" formmethod="dialog" formnovalidate class="btn btn-ghost">Cancelar</button>
+      <button type="submit" class="btn btn-success gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+    </footer>
+  </form>
+  <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
+</dialog>

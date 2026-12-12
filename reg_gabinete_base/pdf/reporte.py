@@ -9,12 +9,13 @@ from django.contrib.contenttypes.models import ContentType
 from django.template.loader import render_to_string
 from django.utils import timezone
 
+from proyectos.campos import campos_de
 from reg_actividades.models import DatoPaso
 from reg_construccion.pdf.reporte import CSS, _data_uri, _logo_data_uri, logo_proveedor
 from reg_construccion_base.pdf.reporte import CSS_CB, _colores_pdf, _descripcion_proyecto, _ficha_proyecto
 from reg_fotos.models import Foto
 
-from .. import grafico, servicios
+from .. import calculo, grafico, servicios
 from ..models import RegGabineteBase
 
 CSS_GB = Path(__file__).with_name('reporte_gb.css')
@@ -72,6 +73,24 @@ def _visible_al_corte(entrada, registro):
         return True
 
 
+TONO_ESTADO = dict(zip(calculo.ESTADOS_GENERALES, ('ok', 'alerta', 'vacio')))
+
+
+def _items_nuevos(med):
+    """{id de ítem: versión de la línea base que lo agregó}; los de la línea base inicial no figuran."""
+    versiones = [v for v in med['pg'].versiones.order_by('version') if v.version <= med['version'].version]
+    if not versiones:
+        return {}
+    vistos = {i['id'] for i in versiones[0].datos['items']}
+    nuevos = {}
+    for v in versiones[1:]:
+        for i in v.datos['items']:
+            if i['id'] not in vistos:
+                vistos.add(i['id'])
+                nuevos[i['id']] = v.version
+    return nuevos
+
+
 def contexto(registro):
     empresa, proyecto = registro.empresa, registro.proyecto
     med = servicios.medicion(registro)
@@ -80,16 +99,19 @@ def contexto(registro):
     svg = grafico.svg_curva(med['curva'], corte=registro.fecha, colores={'real': '#1d4ed8'},
                             valores={'programado': med['ind']['pct_programado'], 'real': med['ind']['pct_real']})
     grupos = {}
+    nuevos = _items_nuevos(med)
     for f in servicios.filas_avance(med):
+        f['nuevo_en'] = nuevos.get(f['id'])
         f['ganado'] = max(min(f['acumulado'], f['cantidad']), 0) * f['precio_unitario']
-        g = grupos.setdefault(f['agrupador'], {'nombre': f['agrupador'] or 'Sin grupo', 'filas': [], 'monto': 0, 'ganado': 0})
+        g = grupos.setdefault(f['agrupador'], {'nombre': f['agrupador'] or registro.servicio.nombre, 'filas': [], 'monto': 0, 'ganado': 0})
         g['filas'].append(f)
         g['monto'] += f['monto']
         g['ganado'] += f['ganado']
     for g in grupos.values():
         g['pct'] = g['ganado'] / g['monto'] * 100 if g['monto'] else 0
         # Un grupo sin ningún avance acumulado se contrae: solo su fila, sin el detalle de sus ítems.
-        g['sin_avance'] = all(not f['acumulado'] for f in g['filas'])
+        # (con un ítem agregado por una actualización se muestra siempre, para que se vea cuál es)
+        g['sin_avance'] = all(not f['acumulado'] and not f['nuevo_en'] for f in g['filas'])
     corte = registro.fecha
     planillas = [{'o': p, 'estado': p.estado_al(corte)[1]} for p in med['pg'].planillas.filter(presentada__lte=corte)]
     cambios = [{'o': c, 'estado': c.estado_al(corte).label,
@@ -97,9 +119,10 @@ def contexto(registro):
                for c in med['pg'].cambios.filter(fecha_solicitud__lte=corte)]
     firma = b.get(('gb_anexos', 'firma_widget'), {})
     png = firma.get('png', '')
-    # El servicio se nombra solo si el proyecto tiene varios (con uno solo no se menciona).
+    # En el título el servicio se nombra solo si el proyecto tiene varios; en el cuadro «Proyecto» va siempre, con su OC.
     varios = bool(proyecto and registro.servicio_id and proyecto.servicios.count() > 1)
-    servicio = [('Servicio', registro.servicio.nombre)] if varios else []
+    servicio = ([('Servicio', registro.servicio.nombre), ('N.º de OC', registro.servicio.numero_oc or 'Sin OC')]
+                if registro.servicio_id else [])
     return {
         'registro': registro, 'empresa': empresa, 'proyecto': proyecto,
         'servicio': registro.servicio if varios else None,
@@ -108,14 +131,19 @@ def contexto(registro):
         'contratista': med['pg'].contratista,
         'logo_empresa': _logo_data_uri(empresa.logo_claro) if getattr(empresa, 'logo_claro', None) else None,
         'logo_proveedor': logo_proveedor(empresa)[0], 'proveedor': logo_proveedor(empresa)[1],
-        'ficha_proyecto': _ficha_proyecto(empresa, proyecto) + servicio,
+        # El cuadro abre con el título y, debajo, el código (ambos sin etiqueta); luego el servicio con su OC.
+        'titulo_proyecto': proyecto.nombre if proyecto else '',
+        'codigo_proyecto': proyecto.codigo if proyecto and campos_de(empresa)['codigo']['usar'] else '',
+        'ficha_proyecto': servicio + [f for f in _ficha_proyecto(empresa, proyecto, registro.servicio if registro.servicio_id else None)
+                                      if f[0] not in ('Nombre', campos_de(empresa)['codigo']['nombre'])],
         'descripcion_proyecto': _descripcion_proyecto(empresa, proyecto),
         'umbrales': servicios.umbrales(med['base']),
         'tolerancia_dias': med['ind']['plazo_dias'] * servicios.umbrales(med['base']).atraso_pct / 100,
         'estado_plazo': _estado_plazo(med, med['ind']['plazo_dias'] * servicios.umbrales(med['base']).atraso_pct / 100),
         'tono': _tonos(med, _estado_plazo(med, med['ind']['plazo_dias'] * servicios.umbrales(med['base']).atraso_pct / 100)['clase'],
                        med['ind']['plazo_dias'] * servicios.umbrales(med['base']).atraso_pct / 100),
-        'periodo': _periodo(b),
+        'periodo': (periodo := _periodo(b, None if registro.concluido else med['estado_sugerido'][1])),
+        'estado_tono': TONO_ESTADO.get(periodo.get('estado_general'), 'parcial'),
         'conclusiones': b.get(('gb_conclusiones', 'form_dinamico_widget'), {}),
         'analisis_plazo': b.get(('gb_plazo_hitos', 'comentario_widget'), {}).get('comentario', ''),
         'comentario_recursos': b.get(('gb_recursos', 'comentario_widget'), {}).get('comentario', ''),
@@ -181,7 +209,7 @@ def _tonos(med, clase_plazo, tolerancia_dias):
     return tonos
 
 
-def _periodo(b):
+def _periodo(b, sugerido=None):
     """Resumen ejecutivo con el estado general: el del widget de estado (propuesto por el análisis y confirmado por el
     supervisor); en los reportes anteriores, el que se escribía a mano en el formulario."""
     periodo = dict(b.get(('gb_periodo', 'form_dinamico_widget'), {}))
@@ -190,6 +218,9 @@ def _periodo(b):
         periodo['estado_general'] = estado['estado']
         periodo['estado_justificacion'] = estado.get('justificacion', '')
         periodo['estado_sugerido'] = estado.get('sugerido', '')
+        # En un borrador (`sugerido`: el análisis de hoy) no sale un estado mejor que el análisis; lo emitido no cambia.
+        if sugerido and calculo.estado_efectivo(estado['estado'], sugerido) != estado['estado']:
+            periodo.update(estado_general=sugerido, estado_justificacion='', estado_sugerido=sugerido)
     return periodo
 
 

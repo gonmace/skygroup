@@ -23,6 +23,7 @@ class HallazgosWidget(WidgetBase):
     plantilla = 'reg_construccion_base/widgets/hallazgos.html'
     icono = 'alert-triangle'
     CAMPO = 'sin_hallazgos'
+    opcional_por_defecto = True   # el paso de observaciones nunca bloquea la emisión: no declarar nada es válido
     MAX_DESCRIPCION = 2000
 
     def leer(self, post, files, config, ctx=None):
@@ -185,13 +186,18 @@ class SeguimientoWidget(WidgetBase):
             elegidos.append(h.pk)
         servicios.quitar_seguimientos_salvo(visita, elegidos)
 
+    def es_opcional(self, config, ctx):
+        """Sin observaciones previas abiertas no hay nada que verificar: el paso es opcional (gris)."""
+        return not servicios.pendientes_de_seguimiento(ctx.registro).exists()
+
     def nivel(self, datos, config, ctx):
         pendientes = list(servicios.pendientes_de_seguimiento(ctx.registro).values_list('pk', flat=True))
         if not pendientes:
-            return 3
+            return 1
         hechos = {i['hallazgo'] for i in (datos or {}).get('items', [])}
         n = len(hechos & set(pendientes))
-        return 1 if n == 0 else (3 if n == len(pendientes) else 2)
+        # Con observaciones previas por verificar el paso va en amarillo hasta verificarlas todas (nunca en rojo).
+        return 2 if n < len(pendientes) else 3
 
     def vacio(self, datos):
         return not (datos or {}).get('items')

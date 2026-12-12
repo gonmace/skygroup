@@ -106,7 +106,8 @@ def construir_paso(registro, clave, paso, dato, user, puede_escribir, datos_por_
         if pw.config.get('opcional_si') and datos_por_paso is None:
             datos_por_paso = _datos_por_paso(registro)
         por_condicion = opcional_por_condicion(pw.config, datos_por_paso or {})
-        opcional = bool(pw.config.get('opcional')) or por_condicion
+        opcional = (bool(pw.config.get('opcional', getattr(w, 'opcional_por_defecto', False))) or por_condicion
+                    or bool(getattr(w, 'es_opcional', None) and w.es_opcional(pw.config, ctx)))
         if not opcional:
             niveles.append(nivel)
         hay = hay or (not w.vacio(d) if w.guarda_datos else nivel > 1)
@@ -159,10 +160,11 @@ def _boton(b):
     if not es_foto and b.get('cantidad'):   # listas, hallazgos…: cuántos elementos tiene
         conteo = str(b['cantidad'])
     # Texto fijo en la esquina (p. ej. «Libro de Obras»): por configuración del botón o por tipo de widget.
-    texto = b['pw'].config.get('insignia') or getattr(b['widget'], 'insignia_texto', '')
+    texto = '' if b.get('sin_libro') else b['pw'].config.get('insignia') or getattr(b['widget'], 'insignia_texto', '')
     slug = b['pw'].widget_slug
     # Icono: el de la configuración del botón (clave `icono`, p. ej. «drone»), si no el de su tipo de widget.
-    icono = b['pw'].config.get('icono') or ICONOS.get(slug) or b['widget'].icono or 'clipboard'
+    icono = ('camera' if b.get('sin_libro') else b['pw'].config.get('icono') or ICONOS.get(slug) or b['widget'].icono
+             or 'clipboard')
     imagen = b.get('imagen')
     if slug == 'mapa_2_puntos' and imagen is not None and imagen.desfase_metros is not None:
         from reg_base.geo import formatear_distancia   # desfase ya guardado: la esquina del botón dice los metros (p. ej. «180 m»)

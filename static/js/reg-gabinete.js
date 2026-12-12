@@ -27,6 +27,11 @@
     var plantilla = caja.querySelector('[data-filas-plantilla]');
     var eliminados = caja.querySelector('[data-filas-eliminados]');
     var agregar = caja.querySelector('[data-fila-agregar]');
+    var guardar = caja.querySelector('[data-fila-guardar]');   // solo con algo que guardar: una fila o una quitada
+    function activarGuardar() {
+      if (guardar) guardar.disabled = !lista.querySelector('[data-fila]') && !(eliminados && eliminados.children.length);
+    }
+    activarGuardar();
     if (agregar && plantilla) {
       agregar.addEventListener('click', function () {
         var t = document.createElement('template');
@@ -36,6 +41,7 @@
         var previa = lista.querySelector('[data-fila]:last-child [name^="agrupador_"]');
         if (previa) { var nuevo = fila.querySelector('[name^="agrupador_"]'); if (nuevo) nuevo.value = previa.value; }
         lista.appendChild(fila);
+        activarGuardar();
         fila.querySelectorAll('[data-gb-resolucion-si]').forEach(fechaResolucion);
         if (window.dictadoMejorar) window.dictadoMejorar(fila);
         var primero = fila.querySelector('input:not([type="hidden"]), select, textarea');
@@ -72,6 +78,7 @@
       }
       var form = fila.closest('form');
       fila.remove();
+      activarGuardar();
       if (form) form.dispatchEvent(new Event('input', { bubbles: true }));
     });
   }
@@ -211,6 +218,7 @@
     };
     var salidaFecha = formHito.querySelector('[data-gb-hito-fecha]');
     var nombreHito = formHito.querySelector('[data-gb-hito-nombre]');
+    var fechaPropia = formHito.querySelector('[data-gb-hito-fecha-propia]');
     var resumenHito = function () {
       var marcados = Array.prototype.filter.call(formHito.querySelectorAll('input[name="item"]'), function (c) { return c.checked; });
       var monto = 0, fin = '', sinFecha = 0, grupos = {};
@@ -229,12 +237,36 @@
         if (fin > salidaFecha.dataset.finContrato) texto += ' · pasa del plazo';
         if (sinFecha) texto += ' · ' + sinFecha + ' sin fechas';
       } else if (marcados.length) { texto = 'Sin cronograma'; }
-      salidaFecha.textContent = texto;
+      if (fechaPropia && fechaPropia.value) {   // la fecha propia manda sobre la de los ítems
+        var q = fechaPropia.value.split('-'); texto = q[2] + '/' + q[1] + '/' + q[0];
+        if (fechaPropia.value > salidaFecha.dataset.finContrato) texto += ' · pasa del plazo';
+      }
+      var editando = !!formHito.querySelector('input[name="editar"]');
+      var deItems = 0;   // al agregar: un hito por ítem marcado; un grupo completo, uno solo
+      formHito.querySelectorAll('[data-gb-hito-grupo]').forEach(function (g) {
+        var cajas = g.querySelectorAll('input[name="item"]'), n = g.querySelectorAll('input[name="item"]:checked').length;
+        deItems += n && n === cajas.length && cajas[0].dataset.grupo ? 1 : n;
+      });
+      salidaFecha.textContent = editando ? texto : deItems;
       var unGrupo = Object.keys(grupos);
-      nombreHito.placeholder = marcados.length === 1 ? marcados[0].dataset.nombre
+      nombreHito.placeholder = !editando ? 'p. ej. Aprobación de planos' : marcados.length === 1 ? marcados[0].dataset.nombre
         : (unGrupo.length === 1 && unGrupo[0] ? unGrupo[0] : 'p. ej. Fundaciones terminadas');
-      formHito.querySelector('[data-gb-hito-agregar]').disabled = !marcados.length;
-      formHito.querySelectorAll('[data-gb-hito-grupo]').forEach(function (g) {   // casilla del grupo: todo, nada o a medias
+      // Lo que falte lo pide el navegador junto al campo, sin perder lo marcado. Al editar, el nombre solo puede quedar
+      // vacío con un único ítem o un solo grupo; al agregar, nombre y fecha van juntos (son un hito aparte).
+      var listo;
+      if (editando) {
+        nombreHito.required = !(marcados.length === 1 || (unGrupo.length === 1 && unGrupo[0]));
+        listo = marcados.length || fechaPropia.value;
+      } else {
+        var conNombre = !!nombreHito.value.trim(), conFecha = !!fechaPropia.value;
+        nombreHito.required = conFecha;
+        fechaPropia.required = conNombre;
+        var total_hitos = deItems + (conNombre || conFecha ? 1 : 0);
+        formHito.querySelector('[data-gb-hito-texto]').textContent = total_hitos > 1 ? 'Agregar ' + total_hitos + ' hitos' : 'Agregar hito';
+        listo = total_hitos;
+      }
+      formHito.querySelector('[data-gb-hito-agregar]').disabled = !listo;
+      formHito.querySelectorAll('[data-gb-hito-grupo]').forEach(function (g) {   // casilla del grupo: todo, nada o parcial
         var cajas = g.querySelectorAll('input[name="item"]'), n = 0;
         cajas.forEach(function (c) { if (c.checked) n++; });
         var todo = g.querySelector('[data-gb-marcar-grupo]');
@@ -243,6 +275,7 @@
     };
     // Después del manejador que marca el grupo entero (va en document, burbujea después).
     formHito.addEventListener('change', function () { setTimeout(resumenHito, 0); });
+    formHito.addEventListener('input', function () { setTimeout(resumenHito, 0); });
     resumenHito();
   }
 
@@ -318,13 +351,31 @@
     window.avisar('Fechas copiadas a ' + n + ' ítem(s). Falta guardar el cronograma.', 'info');
   });
 
+  // Cronograma: las fechas de la fila del servicio se copian a todos los ítems.
+  document.addEventListener('click', function (e) {
+    var boton = e.target.closest('[data-gb-servicio-aplicar]');
+    if (!boton) return;
+    var cabeza = boton.closest('[data-gb-cabeza-servicio]');
+    var inicio = cabeza.querySelector('[data-gb-servicio-inicio]').value;
+    var fin = cabeza.querySelector('[data-gb-servicio-fin]').value;
+    if (!inicio && !fin) { window.avisar('Elige el inicio o el fin del servicio y vuelve a aplicar.', 'info'); return; }
+    var n = 0;
+    document.querySelectorAll('[data-gb-grupo]').forEach(function (f) {
+      if (inicio) f.querySelector('[data-gb-inicio]').value = inicio;
+      if (fin) f.querySelector('[data-gb-fin]').value = fin;
+      n++;
+    });
+    boton.closest('form').dispatchEvent(new Event('input', { bubbles: true }));
+    window.avisar('Fechas copiadas a ' + n + ' ítem(s). Falta guardar el cronograma.', 'info');
+  });
+
   // Aviso del navegador al salir con cambios sin guardar (cambiar de capítulo es cambiar de página).
   // Mientras haya cambios sin guardar, la barra de acciones lo dice.
   var sucio = false;
   document.querySelectorAll('form[data-gb-aviso-cambios]').forEach(function (form) {
     var marca = form.querySelector('[data-gb-sin-guardar]');
     function ensuciar(e) {
-      if (e.target.matches && (e.target.matches('[data-gb-filtrar], [data-gb-buscar], [data-gb-anexo-subir]') || e.target.closest('[data-gb-cierre]'))) return;   // buscar no es editar; subir ya guarda
+      if (e.target.matches && (e.target.matches('[data-gb-filtrar], [data-gb-buscar], [data-gb-anexo-subir], [data-autoenviar], [data-gb-excel-avance]') || e.target.closest('[data-gb-cierre]'))) return;   // buscar no es editar; subir ya guarda
       sucio = true;
       if (marca) marca.hidden = false;
     }
@@ -349,6 +400,15 @@
     if (/\/reportes\/fotos\/\d+\/imagen\/$/.test(url.pathname)) return;   // miniatura de un anexo: abre el visor (modal), no sale de la página
     e.preventDefault();
     descartar().then(function (ok) { if (ok) location.href = a.href; });
+  }, true);
+  // Un interruptor que envía su formulario (Emitir) usa `form.submit()`, que no dispara `submit`: se pregunta antes.
+  document.addEventListener('change', function (e) {
+    var cb = e.target;
+    if (!sucio || !cb.matches || !cb.matches('input[data-autoenviar]')) return;
+    e.stopImmediatePropagation();
+    descartar().then(function (ok) {
+      if (ok) cb.dispatchEvent(new Event('change', { bubbles: true })); else cb.checked = !cb.checked;
+    });
   }, true);
   document.addEventListener('submit', function (e) {
     var f = e.target;
@@ -387,6 +447,20 @@
   }
   function json(r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d.ok !== false, d: d }; }); }
 
+  // Tras subir o quitar una imagen (ya guardado en el servidor) cambian el estado del capítulo y si se puede emitir: se
+  // vuelven a pedir solo esas partes, sin recargar (no se pierde lo marcado o escrito sin guardar).
+  function refrescarEstado() {
+    fetch(location.href, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+      .then(function (html) {
+        var nueva = new DOMParser().parseFromString(html, 'text/html');
+        document.querySelectorAll('[data-gb-parte]').forEach(function (parte) {
+          var otra = nueva.querySelector('[data-gb-parte="' + parte.dataset.gbParte + '"]');
+          if (otra) parte.innerHTML = otra.innerHTML;
+        });
+      })
+      .catch(function () { aviso('La imagen se guardó, pero no se pudo actualizar el estado: recarga la página.', 'warning'); });
+  }
+
   document.addEventListener('change', function (e) {
     var entrada = e.target.closest && e.target.closest('input[data-gb-anexo-subir]');
     if (!entrada || !entrada.files.length) return;
@@ -405,6 +479,7 @@
             .replace(/__miniatura__/g, f.miniatura).replace(/__imagen__/g, f.imagen));
         });
         aviso(res.d.message, 'success');
+        refrescarEstado();
       }).catch(function (err) { aviso(err.message || 'No se pudieron subir las imágenes.', 'error'); })
       .then(function () {
         if (espera) espera.remove();
@@ -427,6 +502,7 @@
         if (!res.ok) throw new Error(res.d.message || 'No se pudo quitar la imagen.');
         item.remove();
         aviso(res.d.message, 'success');
+        refrescarEstado();
       }).catch(function (err) { aviso(err.message || 'No se pudo quitar la imagen.', 'error'); });
   });
   // Cambios y reclamos: tabla opcional de ítems afectados (filas, autocompletar desde la línea base y totales).
@@ -566,15 +642,22 @@
       var archivos = caja.querySelector('[data-gb-cierre-imagenes]').files;
       if (texto.length < 20) { aviso('Escribe el argumento del cierre (mínimo 20 caracteres): qué se verificó y por qué se cierra.', 'warning'); return; }
       var sinImagenes = caja.querySelector('[data-gb-cierre-sin-imagenes]').checked;
-      if (!archivos.length && !sinImagenes) { aviso('Adjunta al menos una imagen que respalde el cierre, o activa «Sin imágenes».', 'warning'); return; }
-      var ok = await window.confirmarUI('Se cierra ' + caja.dataset.codigo + (sinImagenes ? ' solo con este argumento, sin imágenes.' : ' con este argumento y estas imágenes.'), { titulo: '¿Cerrar la observación?', aceptar: 'Cerrar' });
+      // Al editar un cierre cuentan también las imágenes que ya tiene y no se marcan para quitar.
+      var editar = caja.hasAttribute('data-gb-cierre-editar');
+      var quitar = Array.prototype.map.call(caja.querySelectorAll('[data-gb-cierre-quitar]:checked'), function (c) { return c.value; });
+      var quedan = caja.querySelectorAll('[data-gb-cierre-quitar]').length - quitar.length;
+      if (!archivos.length && !quedan && !sinImagenes) { aviso('Adjunta al menos una imagen que respalde el cierre, o activa «Sin imágenes».', 'warning'); return; }
+      var ok = editar
+        ? (!(quitar.length || (sinImagenes && quedan)) || await window.confirmarUI('Las imágenes quitadas del cierre de ' + caja.dataset.codigo + ' se eliminan del sistema.', { titulo: '¿Guardar los cambios?', aceptar: 'Guardar', tipo: 'peligro' }))
+        : await window.confirmarUI('Se cierra ' + caja.dataset.codigo + (sinImagenes ? ' solo con este argumento, sin imágenes.' : ' con este argumento y estas imágenes.'), { titulo: '¿Cerrar la observación?', aceptar: 'Cerrar' });
       if (!ok) return;
       var datos = new FormData();
       datos.append('argumento', texto);
+      quitar.forEach(function (id) { datos.append('quitar', id); });
       if (sinImagenes) datos.append('sin_imagenes', '1');
       else Array.prototype.forEach.call(archivos, function (f) { datos.append('imagenes', f); });
       datos.append('csrfmiddlewaretoken', csrf(enviar));
-      var espera = window.avisar ? window.avisar('Cerrando la observación…', 'info', { fijo: true, titulo: 'Calidad' }) : null;
+      var espera = window.avisar ? window.avisar(editar ? 'Guardando el cierre…' : 'Cerrando la observación…', 'info', { fijo: true, titulo: 'Calidad' }) : null;
       enviar.disabled = true;
       fetch(caja.dataset.url, { method: 'POST', body: datos, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
         .then(json).then(function (res) {
@@ -586,15 +669,54 @@
           aviso(err.message || 'No se pudo cerrar la observación.', 'error');
         });
     } else if (reabrir) {
-      var seguro = await window.confirmarUI(reabrir.dataset.codigo + ' vuelve a quedar abierta y se borran su argumento e imágenes de cierre.', { titulo: '¿Reabrir la observación?', aceptar: 'Reabrir', tipo: 'peligro' });
+      var seguro = await window.confirmarUI(reabrir.dataset.codigo + ' vuelve a quedar abierta y se borran su argumento e imágenes de cierre.', { titulo: '¿Eliminar el cierre?', aceptar: 'Eliminar', tipo: 'peligro' });
       if (!seguro) return;
       var d2 = new FormData();
       d2.append('csrfmiddlewaretoken', csrf(reabrir));
       fetch(reabrir.dataset.url, { method: 'POST', body: d2, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
         .then(json).then(function (res) {
-          if (!res.ok) throw new Error(res.d.message || 'No se pudo reabrir la observación.');
+          if (!res.ok) throw new Error(res.d.message || 'No se pudo eliminar el cierre.');
           avisarTrasRecargar(res.d.message, 'success');
-        }).catch(function (err) { aviso(err.message || 'No se pudo reabrir la observación.', 'error'); });
+        }).catch(function (err) { aviso(err.message || 'No se pudo eliminar el cierre.', 'error'); });
     }
+  });
+})();
+
+// Avance físico desde Excel: el servidor empareja por código y devuelve las cantidades; aquí solo se rellenan las
+// casillas (no se guarda nada: la persona revisa y guarda el capítulo).
+(function () {
+  'use strict';
+  function aviso(texto, tipo) { if (window.avisar) window.avisar(texto, tipo); }
+  document.addEventListener('change', function (e) {
+    var entrada = e.target.closest && e.target.closest('input[data-gb-excel-avance]');
+    if (!entrada || !entrada.files.length) return;
+    var caja = entrada.closest('[data-gb-avance-caja]'), form = entrada.closest('form');
+    var datos = new FormData();
+    datos.append('archivo', entrada.files[0]);
+    datos.append('csrfmiddlewaretoken', form.querySelector('input[name="csrfmiddlewaretoken"]').value);
+    fetch(entrada.getAttribute('data-gb-excel-avance'), { method: 'POST', body: datos, credentials: 'same-origin',
+                                                           headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) {
+        return r.json().then(function (d) { return { ok: r.ok && d.ok, d: d }; },
+                             function () { return { ok: false, d: { message: 'El servidor no pudo leer el Excel (error ' + r.status + ').' } }; });
+      }, function () { return { ok: false, d: { message: 'No se pudo enviar el archivo. Revisa tu conexión.' } }; })
+      .then(function (res) {
+        if (!res.ok) { aviso(res.d.message || 'No se pudo cargar el Excel.', 'error'); return; }
+        var sin = caja.querySelector('[data-gb-sin-avance]');
+        if (sin) sin.checked = false;
+        var puestos = 0;
+        Object.keys(res.d.valores).forEach(function (id) {
+          var casilla = caja.querySelector('input[name$="__q_' + id + '"]');
+          if (!casilla) return;
+          casilla.value = res.d.valores[id];
+          casilla.dispatchEvent(new Event('input', { bubbles: true }));
+          puestos++;
+        });
+        if (puestos) aviso(puestos + ' ítem(s) cargados desde el Excel. Revísalos y guarda el capítulo.', 'success');
+        var faltan = Object.keys(res.d.valores).length - puestos;
+        if (faltan) aviso(faltan + ' ítem(s) del Excel no tienen casilla en esta pantalla: recarga la página.', 'warning');
+        (res.d.avisos || []).forEach(function (t) { aviso(t, 'warning'); });
+      })
+      .then(function () { entrada.value = ''; });
   });
 })();

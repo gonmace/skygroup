@@ -72,6 +72,35 @@ class CameraLibroWidget(_FotosBase):
     def etapa(self, config, ctx):
         return config.get('etapa') or 'obra_libro'
 
+    @staticmethod
+    def _sin_libro(ctx):
+        servicio = getattr(ctx.registro, 'servicio', None)
+        return servicio is not None and not servicio.con_contrato
+
+    @staticmethod
+    def _hay_instrucciones(ctx):
+        """¿El paso ya tiene instrucciones o acuerdos escritos? (la lista de textos del mismo paso)."""
+        from reg_actividades.models import DatoPaso
+        d = DatoPaso.objects.filter(content_type=ContentType.objects.get_for_model(type(ctx.registro)),
+                                    object_id=ctx.registro.pk, paso_nombre=ctx.paso.nombre).first()
+        return bool(((d.datos if d else None) or {}).get('lista_texto_widget', {}).get('entradas'))
+
+    def es_opcional(self, config, ctx):
+        # Sin contrato no hay libro de obras: las imágenes solo se exigen (al menos una) si se escribió algo.
+        return self._sin_libro(ctx) and not self._hay_instrucciones(ctx)
+
+    def nivel(self, datos, config, ctx):
+        if self._sin_libro(ctx):
+            return 1 if not self._fotos(config, ctx).exists() else 3
+        return super().nivel(datos, config, ctx)
+
+    def contexto(self, datos, config, ctx):
+        c = super().contexto(datos, config, ctx)
+        if self._sin_libro(ctx):
+            # Un servicio sin contrato no tiene libro de obras: es un paso de imágenes, sin su nombre ni su insignia.
+            c.update(etiqueta='Imágenes', sin_libro=True, minimo=1 if self._hay_instrucciones(ctx) else 0)
+        return c
+
 
 @registrar
 class ImgsDescWidget(_FotosBase):

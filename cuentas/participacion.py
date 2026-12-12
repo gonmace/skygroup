@@ -111,7 +111,9 @@ def ids_con_rol(empresa, ambito, roles, participantes=False, **filtros):
     """Ids de las membresías de la empresa cuyo Rol efectivo en el ámbito está entre `roles` (el Rol vive en JSON,
     así que se resuelve en Python). Con `participantes=True` salen solo quienes participan en ese módulo."""
     roles = {str(r) for r in roles}
-    qs = Membresia.objects.filter(empresa=empresa, **filtros).select_related('rol')
+    # `rol_en` lee `es_admin_aqui` (usuario y sus empresas administradas): se traen de una vez, no una consulta por persona.
+    qs = (Membresia.objects.filter(empresa=empresa, **filtros).select_related('rol', 'user', 'empresa')
+          .prefetch_related('user__empresas_administradas'))
     if participantes:
         qs = qs.prefetch_related('accesos')
     return [m.pk for m in qs if rol_en(m, ambito) in roles and (not participantes or participa(m, ambito))]

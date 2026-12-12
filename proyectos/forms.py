@@ -107,7 +107,7 @@ class TipoProyectoForm(EstiloMixin, forms.ModelForm):
 class ServicioForm(EstiloMixin, forms.ModelForm):
     class Meta:
         model = ServicioProyecto
-        fields = ('nombre', 'contratista')
+        fields = ('nombre', 'contratista', 'con_contrato', 'numero_oc')
 
     def __init__(self, *args, proyecto, **kwargs):
         super().__init__(*args, **kwargs)
@@ -118,6 +118,9 @@ class ServicioForm(EstiloMixin, forms.ModelForm):
         campo.label_from_instance = lambda c: c.nombre
         if not self.instance.pk:
             self.initial.setdefault('nombre', ServicioProyecto.nombre_libre(proyecto))
+
+    def clean_numero_oc(self):
+        return ' '.join((self.cleaned_data.get('numero_oc') or '').split())
 
     def clean_nombre(self):
         nombre = ' '.join(self.cleaned_data['nombre'].split())

@@ -7,7 +7,7 @@
 <header class="flex flex-wrap items-start justify-between gap-4">
   <div>
     <h2 class="text-2xl font-semibold">Pendientes</h2>
-    <p class="mt-1 max-w-2xl text-sm text-base-content/60">APU que quedaron a medias. Continúa desde el último paso guardado; los pasos ya cerrados no se pueden volver a abrir.</p>
+    <p class="mt-1 max-w-2xl text-sm text-base-content/60">APU que quedaron sin terminar. Continúa desde el último paso guardado; los pasos ya cerrados no se pueden volver a abrir.</p>
   </div>
   <div class="flex flex-wrap items-center gap-3">
     {% include "apu_generador/_creditos.html" %}
@@ -67,7 +67,7 @@
 <section class="card bg-base-100"><div class="card-body items-center gap-3 py-14 text-center">
   <span class="grid size-14 place-items-center rounded-box bg-primary/10 text-primary-text">{% include "components/icon.html" with name="check" cls="size-7" %}</span>
   <h2 class="text-lg font-semibold">No tienes APU pendientes</h2>
-  <p class="max-w-sm text-sm text-base-content/60">Cuando dejes un APU a medias aparecerá aquí para que lo retomes desde el último paso guardado.</p>
+  <p class="max-w-sm text-sm text-base-content/60">Cuando dejes un APU sin terminar aparecerá aquí para que lo retomes desde el último paso guardado.</p>
   <a href="{% url 'apu_generador:nuevo' %}" class="btn btn-primary btn-sm mt-2 gap-1">{% include "components/icon.html" with name="sparkles" cls="size-4" %} Nuevo APU</a>
 </div></section>
 {% endif %}

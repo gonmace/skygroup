@@ -12,6 +12,15 @@
   {% endif %}
   {% if volver %}<a href="{{ volver }}" class="btn btn-ghost gap-1">{% include "components/icon.html" with name="arrow-left" cls="size-4" %} Volver al reporte</a>{% endif %}
 {% endencabezado %}
+{% if cambia_pmo %}
+<form method="post" action="{% url 'reg_base:proyecto_pmo' p.pk %}" class="card mb-4 max-w-3xl bg-base-100" data-guardar-si-cambia><div class="card-body flex-row flex-wrap items-end gap-3 py-4">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ aqui }}">
+  <div class="flex-1">{% include "reg_base/_pmo_proyecto.html" with pmo_marcado=pmo.pk %}</div>
+  <button type="submit" class="btn btn-success gap-1 mb-6" data-si-cambia disabled title="Elige otro PMO para guardar">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar PMO</button>
+</div></form>
+{% else %}
+<p class="mb-4 text-sm"><span class="font-medium">PMO responsable:</span> {% if pmo %}{{ pmo.user.get_full_name|default:pmo.user.email }}{% else %}Sin PMO{% endif %}</p>
+{% endif %}
 <section class="table-card overflow-x-auto">
   <table class="table">
     <thead><tr>
@@ -24,7 +33,8 @@
     <tbody>
     {% for x in filas %}
       <tr class="{% if not x.s.activo %}opacity-60{% endif %}">
-        <td class="font-medium">{{ x.s.nombre }}{% if not x.s.activo %} <span class="badge badge-soft badge-sm">Inactivo</span>{% endif %}</td>
+        <td><span class="font-medium">{{ x.s.nombre }}</span>{% if not x.s.activo %} <span class="badge badge-soft badge-sm">Inactivo</span>{% endif %}
+          <span class="block text-xs text-base-content/60">{{ x.s.respaldo }}</span></td>
         <td>{% if x.s.contratista %}{{ x.s.contratista.nombre }}<span class="block text-xs text-base-content/60">{{ x.s.contratista.codigo }}</span>{% else %}<span class="text-base-content/40">—</span>{% endif %}</td>
         {% for t, nombre, encendido in x.sup %}
         <td class="text-center">{% include "reg_base/_interruptor_supervision.html" with p=p s=x.s siguiente=aqui %}</td>
@@ -33,8 +43,7 @@
         <td class="text-sm">
           {% for m in x.eq_sup %}<span class="block">{{ m.user.get_full_name|default:m.user.email }}</span>{% endfor %}
           {% for m in x.eq_esp %}<span class="block text-base-content/70">{{ m.user.get_full_name|default:m.user.email }} <span class="text-xs">(especialista)</span></span>{% endfor %}
-          {% if x.eq_pmo %}<span class="block text-base-content/70">{{ x.eq_pmo.user.get_full_name|default:x.eq_pmo.user.email }} <span class="text-xs">(PMO)</span></span>{% endif %}
-          {% if not x.eq_sup and not x.eq_esp and not x.eq_pmo %}<span class="text-base-content/40">Sin equipo</span>{% endif %}
+          {% if not x.eq_sup and not x.eq_esp %}<span class="text-base-content/40">Sin equipo</span>{% endif %}
         </td>
         <td class="text-center">
           <form method="post" action="{% url 'reg_base:servicio_alternar' p.pk x.s.pk %}" class="inline-flex">{% csrf_token %}<input type="hidden" name="next" value="{{ aqui }}">
@@ -60,59 +69,24 @@
   <button type="button" class="btn btn-primary gap-1" data-abrir-modal="agregar-servicio">{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar servicio</button>
 </div>
 {% for x in filas %}
-<dialog id="editar-servicio-{{ x.s.pk }}" class="modal">
-  <form method="post" action="{% url 'reg_base:servicio_editar' p.pk x.s.pk %}" class="modal-box grid max-w-2xl gap-4">{% csrf_token %}
-    <input type="hidden" name="next" value="{{ aqui }}"><input type="hidden" name="equipo" value="1">
-    <h3 class="text-lg font-semibold">Editar servicio</h3>
-    <div>
-      <label for="s{{ x.s.pk }}-nombre" class="mb-1 block text-sm font-medium">Nombre del servicio<span class="text-error" aria-hidden="true"> *</span></label>
-      <input id="s{{ x.s.pk }}-nombre" type="text" name="s{{ x.s.pk }}-nombre" value="{{ x.s.nombre }}" maxlength="120" required class="input w-full" aria-describedby="s{{ x.s.pk }}-ayuda">
-      <p id="s{{ x.s.pk }}-ayuda" class="mt-1 text-xs text-base-content/70">Como en el contrato</p>
-    </div>
-    <div>
-      <label for="s{{ x.s.pk }}-contratista" class="mb-1 block text-sm font-medium">Contratista</label>
-      <select id="s{{ x.s.pk }}-contratista" name="s{{ x.s.pk }}-contratista" data-contratistas class="select w-full">
-        <option value="">—</option>
-        {% for c in contratistas %}<option value="{{ c.pk }}" {% if c.pk == x.s.contratista_id %}selected{% endif %}>{{ c }}</option>{% endfor %}
-        {% if x.s.contratista and x.s.contratista not in contratistas %}<option value="{{ x.s.contratista_id }}" selected>{{ x.s.contratista }}</option>{% endif %}
-      </select>
-    </div>
-    {% include "reg_base/_equipo_casillas.html" with clave=x.s.pk sup_marcados=x.sup_ids esp_marcados=x.esp_ids pmo_marcado=x.pmo_id %}
-    <div class="modal-action mt-0">
-      <button type="submit" formmethod="dialog" formnovalidate class="btn btn-ghost">Cancelar</button>
-      <button type="submit" class="btn btn-success gap-1">{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
-    </div>
-  </form>
-  <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
-</dialog>
+{% include "reg_base/_editar_servicio_modal.html" %}
 {% endfor %}
 
 <dialog id="agregar-servicio" class="modal"{% if form.errors %} data-abrir-al-cargar{% endif %}>
-  <form method="post" class="modal-box grid max-w-2xl gap-4">{% csrf_token %}
-    <h3 class="text-lg font-semibold">Agregar servicio</h3>
-    {% if form.non_field_errors %}<div role="alert" class="alert alert-error text-sm">{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}<span>{{ form.non_field_errors.0 }}</span></div>{% endif %}
-    <div>
-      <label for="{{ form.nombre.id_for_label }}" class="mb-1 block text-sm font-medium">{{ form.nombre.label }}<span class="text-error" aria-hidden="true"> *</span></label>
-      {{ form.nombre }}
-      <p id="{{ form.nombre.id_for_label }}_helptext" class="mt-1 text-xs text-base-content/70">{{ form.nombre.help_text }}</p>
-      {% for e in form.nombre.errors %}<p class="mt-1 text-sm text-error">{{ e }}</p>{% endfor %}
+  <form method="post" class="modal-box flex max-w-3xl flex-col overflow-hidden p-0">{% csrf_token %}
+    <header class="flex shrink-0 items-start gap-3 border-b border-base-content/10 px-6 py-4">
+      <span class="ficha shrink-0">{% include "components/icon.html" with name="plus" cls="size-5" %}</span>
+      <div class="min-w-0 flex-1"><h3 class="text-lg font-semibold">Agregar servicio</h3><p class="truncate text-sm text-base-content/60">{{ p.nombre }}</p></div>
+      <button type="submit" formmethod="dialog" formnovalidate class="btn-icono" title="Cerrar" aria-label="Cerrar">{% include "components/icon.html" with name="x" cls="size-5" %}</button>
+    </header>
+    <div class="grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-4">
+      {% if form.non_field_errors %}<div role="alert" class="alert alert-error text-sm">{% include "components/icon.html" with name="alert-triangle" cls="size-5" %}<span>{{ form.non_field_errors.0 }}</span></div>{% endif %}
+      {% include "reg_base/_servicio_campos.html" with pre="nuevo" v_nombre=form.nombre.value v_contratista=form.contratista.value v_contrato=form.con_contrato.value v_oc=form.numero_oc.value e_nombre=form.nombre.errors e_contratista=form.contratista.errors e_oc=form.numero_oc.errors con_supervision=True clave_equipo="nuevo" %}
     </div>
-    <div>
-      <label for="{{ form.contratista.id_for_label }}" class="mb-1 block text-sm font-medium">{{ form.contratista.label }}</label>
-      {{ form.contratista }}
-      {% for e in form.contratista.errors %}<p class="mt-1 text-sm text-error">{{ e }}</p>{% endfor %}
-    </div>
-    <fieldset class="flex flex-wrap gap-x-5 gap-y-1">
-      <legend class="mb-1 text-sm font-medium">Supervisión</legend>
-      {% for t, nombre in tipos_activos %}
-      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="nuevo-{{ t }}" class="checkbox checkbox-sm" checked> {{ nombre }}</label>
-      {% endfor %}
-    </fieldset>
-    {% include "reg_base/_equipo_casillas.html" with clave="nuevo" %}
-    <div class="modal-action mt-0">
+    <footer class="modal-action mt-0 shrink-0 border-t border-base-content/10 px-6 py-4">
       <button type="submit" formmethod="dialog" formnovalidate class="btn btn-ghost">Cancelar</button>
       <button type="submit" class="btn btn-primary gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar</button>
-    </div>
+    </footer>
   </form>
   <form method="dialog" class="modal-backdrop"><button aria-label="Cerrar">cerrar</button></form>
 </dialog>

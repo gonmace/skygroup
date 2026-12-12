@@ -5,6 +5,7 @@ from functools import wraps
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -12,8 +13,9 @@ from django.views.decorators.http import require_POST
 
 from cuentas.capacidades import tiene_capacidad
 from proyectos.eleccion_servicio import con_varios_servicios, nombre_con_servicio
-from reg_base import habilitacion
+from reg_base import habilitacion, resumen
 from reg_base.acceso import acceso_tipo
+from reg_base.alcance import ve_todo
 
 from . import calculo, grafico, planilla, project, servicios
 from .forms import DIAS, ActualizacionForm, ValoresForm
@@ -38,18 +40,27 @@ def coordina(request):
     return tiene_capacidad(request.user, 'reg.gabinete_base.linea_base', request.empresa)
 
 
+def coordina_en(request, servicio_id):
+    """Coordina ese servicio: con la capacidad de Coordinador y, si su alcance está acotado, siendo de sus proyectos."""
+    return coordina(request) and (ve_todo(request.user, request.empresa) or servicio_id in
+                                  habilitacion.servicios_a_cargo(request.user, request.empresa))
+
+
 def libres_para(request):
-    """Servicios habilitados para Gabinete sin línea base que la persona puede preparar: todos para el Coordinador;
-    los de su equipo para el supervisor del servicio."""
+    """Servicios habilitados para Gabinete sin línea base que la persona puede preparar: todos para el Coordinador (con
+    el alcance acotado, los que tiene a cargo) y, además, aquellos donde es supervisor."""
     qs = habilitacion.servicios_habilitados(request.empresa, 'gabinete').filter(gabinete__isnull=True)
-    if coordina(request):
+    supervisados = habilitacion.servicios_supervisados(request.user, request.empresa, 'gabinete').values('pk')
+    if not coordina(request):
+        return qs.filter(pk__in=supervisados)
+    if ve_todo(request.user, request.empresa):
         return qs
-    return qs.filter(pk__in=habilitacion.servicios_supervisados(request.user, request.empresa, 'gabinete').values('pk'))
+    return qs.filter(Q(pk__in=habilitacion.servicios_a_cargo(request.user, request.empresa)) | Q(pk__in=supervisados))
 
 
 def puede_base(request, servicio_id):
     """Llena la línea base del servicio: el Coordinador y el supervisor del equipo del servicio."""
-    return coordina(request) or habilitacion.servicios_supervisados(
+    return coordina_en(request, servicio_id) or habilitacion.servicios_supervisados(
         request.user, request.empresa, 'gabinete').filter(pk=servicio_id).exists()
 
 
@@ -84,31 +95,83 @@ def _contexto(request, pg, paso):
     editable = puede and servicios.base_editable(pg)
     return {'pg': pg, 'paso': paso, 'pasos_base': PASOS_BASE, 'editable': editable, 'puede_gestionar': puede,
             'revision': pg.habilitado, 'actualizacion': servicios.actualizacion_abierta(pg) if pg.habilitado else None,
-            'puede_aprobar': coordina(request), 'total_items': servicios.total_items(pg), 'n_items': pg.items.count(),
+            'puede_aprobar': coordina_en(request, pg.servicio_id), 'total_items': servicios.total_items(pg), 'n_items': pg.items.count(),
             'pasos_estado': _pasos_estado(pg),
             'version_texto': servicios.texto_version(servicios.version_vigente(pg)) if pg.habilitado else ''}
+
+
+ESTADOS_BASE = (('sin', 'Sin línea base'), ('preparacion', 'En preparación'), ('actualizacion', 'Actualización abierta'),
+                ('vigente', 'Vigentes'))
+
+
+def _fila_base(request, pg, hoy):
+    """Una fila de la lista de líneas base de un `ProyectoGabinete`: estado, versión, plazo transcurrido y la acción."""
+    abierta = next((a for a in pg.actualizaciones.all() if a.estado in a.ABIERTAS), None)
+    fila = {'pg': pg, 'servicio': pg.servicio, 'proyecto': pg.proyecto, 'abierta': abierta,
+            'puede': puede_base(request, pg.servicio_id)}
+    total = (pg.fecha_fin - pg.fecha_inicio).days + 1
+    fila['plazo_pct'] = max(0, min(100, round((hoy - pg.fecha_inicio).days / total * 100))) if total > 0 else 0
+    fila['plazo_resta'] = (pg.fecha_fin - hoy).days
+    if not pg.habilitado:
+        pasos = servicios.estado_pasos(pg)
+        listos = [c for c, _n in PASOS_BASE[:4] if pasos[c][0] == 'ok']
+        falta = next((n for c, n in PASOS_BASE[:4] if pasos[c][0] != 'ok'), '')
+        fila.update(estado='preparacion', pasos_ok=len(listos), pasos_total=4, falta=falta,
+                    url=reverse('reg_gabinete_base:continuar', args=[pg.pk]), accion='Continuar')
+        return fila
+    versiones = list(pg.versiones.all())
+    vigentes = [v for v in versiones if v.vigente_desde <= hoy] or versiones
+    vigente = max(vigentes, key=lambda v: v.version, default=None)
+    fila.update(estado='actualizacion' if abierta else 'vigente', url=reverse('reg_gabinete_base:linea_base', args=[pg.pk]),
+                version=servicios.texto_version(vigente.version) if vigente else '',
+                version_n=vigente.version if vigente else 0, rige_desde=vigente.vigente_desde if vigente else None,
+                accion='Revisar' if abierta else 'Ver')
+    return fila
 
 
 @_ver
 def proyectos(request):
     empresa = request.empresa
+    hoy = date.today()
     puede = tiene_capacidad(request.user, 'reg.gabinete_base.linea_base', empresa)
-    lista = list(ProyectoGabinete.objects.filter(empresa=empresa).select_related('proyecto', 'servicio', 'contratista')
-                 .prefetch_related('versiones'))
-    for pg in lista:
-        pg.n_versiones = len(pg.versiones.all())
+    varios = con_varios_servicios(empresa)
+    pgs = (ProyectoGabinete.objects.filter(empresa=empresa).select_related('proyecto', 'servicio', 'contratista')
+           .prefetch_related('versiones', 'actualizaciones'))
+    propios = None if ve_todo(request.user, empresa) else habilitacion.servicios_del_usuario(request.user, empresa)   # alcance acotado
+    if propios is not None:
+        pgs = pgs.filter(servicio_id__in=propios)
+    filas = [_fila_base(request, pg, hoy) for pg in pgs]
     # Servicios habilitados para Gabinete en Reportes → Proyectos que aún no tienen línea base.
-    pendientes = list(habilitacion.servicios_habilitados(empresa, 'gabinete').filter(gabinete__isnull=True)
-                      .select_related('proyecto', 'contratista').order_by('proyecto__nombre', 'orden', 'pk'))
+    sin_base = habilitacion.servicios_habilitados(empresa, 'gabinete').filter(gabinete__isnull=True)
+    if propios is not None:
+        sin_base = sin_base.filter(pk__in=propios)
+    for s in sin_base.select_related('proyecto', 'contratista'):
+        filas.append({'pg': None, 'servicio': s, 'proyecto': s.proyecto, 'estado': 'sin', 'abierta': None,
+                      'puede': puede_base(request, s.pk), 'accion': 'Agregar línea base',
+                      'url': f"{reverse('reg_gabinete_base:habilitar')}?proyecto={s.proyecto_id}&servicio={s.pk}"})
+    for f in filas:   # franja de la fila: rojo = falta la base, ámbar = hay algo en curso, verde = vigente sin trámites
+        f['franja'] = 'vacio' if f['estado'] == 'sin' else 'parcial' if f['estado'] in ('preparacion', 'actualizacion') else 'ok'
+    filas.sort(key=lambda f: ((f['proyecto'].codigo or ''), f['proyecto'].nombre, f['servicio'].orden, f['servicio'].pk))
+    filas = resumen.ordenar_por_proyecto(filas, request.user, empresa, lambda f: f['proyecto'].pk)   # tu orden de proyectos
+    cuenta = {c: sum(1 for f in filas if f['estado'] == c) for c, _n in ESTADOS_BASE}
+    filtro = request.GET.get('estado', '')
+    visibles = [f for f in filas if f['estado'] == filtro] if filtro in cuenta else filas
+    grupos = []   # un grupo por proyecto (las filas ya vienen ordenadas); con varios servicios se muestra el encabezado del proyecto
+    for f in visibles:
+        if not grupos or grupos[-1]['proyecto'].pk != f['proyecto'].pk:
+            grupos.append({'proyecto': f['proyecto'], 'filas': [], 'multi': f['proyecto'].pk in varios})
+        grupos[-1]['filas'].append(f)
     return render(request, 'reg_gabinete_base/base/proyectos.html', {
-        'pendientes': pendientes, 'puede_habilitar': tiene_capacidad(request.user, 'reg.proyectos.habilitar', empresa),
-        'varios': con_varios_servicios(empresa),
-        'pestanas': pestanas('linea_base', puede), 'lista': lista, 'puede_gestionar': puede, 'dias': DIAS, 'dia_corte': empresa.dia_corte_gabinete})
+        'puede_habilitar': tiene_capacidad(request.user, 'reg.proyectos.habilitar', empresa), 'varios': varios,
+        'pestanas': pestanas('linea_base', puede), 'filas': visibles, 'grupos': grupos, 'n_total': len(filas), 'filtro': filtro,
+        'estados': [(c, n, cuenta[c]) for c, n in ESTADOS_BASE]})
 
 
 @require_POST
 @_gestionar
 def dia_corte(request):
+    if not ve_todo(request.user, request.empresa):   # es de toda la empresa: no lo cambia quien tiene alcance acotado
+        raise PermissionDenied
     try:
         dia = int(request.POST.get('dia', ''))
     except ValueError:
@@ -118,8 +181,8 @@ def dia_corte(request):
     else:
         request.empresa.dia_corte_gabinete = dia
         request.empresa.save(update_fields=['dia_corte_gabinete', 'actualizada'])
-        messages.success(request, f'Los reportes nuevos se sugerirán con corte los {dict(DIAS)[dia].lower()}.')
-    return redirect('reg_gabinete_base:proyectos')
+        messages.success(request, f'El reporte semanal se espera con corte los {dict(DIAS)[dia].lower()}.')
+    return redirect('reg_gabinete_base:lista')
 
 
 def _servicio_de_entrada(libres, inicial):
@@ -144,8 +207,12 @@ def habilitar(request):
         raise PermissionDenied
     inicial = {k: request.GET[k] for k in ('proyecto', 'servicio') if request.GET.get(k, '').isdigit()}
     servicio = _servicio_de_entrada(libres, inicial)
+    # La fecha de inicio ya fijada solo la cambia quien coordina ese servicio (sin servicio de entrada, toda la empresa).
+    coordina_inicio = (coordina_en(request, servicio.pk) if servicio is not None
+                       else coordina(request) and ve_todo(request.user, empresa))
     form = ValoresForm(request.POST or None, initial=inicial, empresa=empresa, libres=libres, servicio=servicio,
-                       puede_gestionar_servicios=tiene_capacidad(request.user, 'reg.proyectos.habilitar', empresa))
+                       puede_gestionar_servicios=tiene_capacidad(request.user, 'reg.proyectos.habilitar', empresa),
+                       inicio_bloqueado=not coordina_inicio)
     if request.method == 'POST' and form.is_valid():
         with transaction.atomic():
             pg = form.save()
@@ -167,7 +234,8 @@ def valores(request, pk):
         if not ctx['puede_gestionar']:
             raise PermissionDenied
         _exigir_editable(pg)
-    form = ValoresForm(request.POST or None, instance=_proyecto(request, pk), empresa=request.empresa)
+    form = ValoresForm(request.POST or None, instance=_proyecto(request, pk), empresa=request.empresa,
+                       inicio_bloqueado=not coordina_en(request, pg.servicio_id))
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, 'Valores del contrato guardados.')
@@ -489,38 +557,10 @@ def hitos(request, pk):
         if request.POST.get('accion') == 'por_grupo':
             return _hitos_por_grupo(request, pg, lista)
         editando = get_object_or_404(Hito, pk=request.POST['editar'], base=pg) if request.POST.get('editar', '').isdigit() else None
-        if request.POST.get('tipo') == 'contrato':
-            return _hito_de_contrato(request, pg, editando)
-        nombre = request.POST.get('nombre', '').strip()[:150]
-        elegidos = {int(x) for x in request.POST.getlist('item') if x.isdigit()} & {i.pk for i in lista}
-        if not elegidos:
-            messages.error(request, 'Marca al menos un ítem o un grupo completo.')
-        else:
-            if not nombre:   # sin nombre: el del único ítem o el del grupo común
-                marcados = [i for i in lista if i.pk in elegidos]
-                grupos = {i.agrupador for i in marcados}
-                if len(marcados) == 1:
-                    nombre = marcados[0].descripcion[:150]
-                elif len(grupos) == 1 and '' not in grupos:
-                    nombre = grupos.pop()
-            if not nombre:
-                messages.error(request, 'Escribe el nombre del hito: los ítems marcados son de varios grupos.')
-            elif editando is not None:
-                if not editando.items.exists():   # uno con fecha propia no pasa a ser de ítems
-                    messages.error(request, 'Un hito con fecha propia se edita con su nombre y su fecha.')
-                    return redirect(reverse('reg_gabinete_base:hitos', args=[pk]) + f'?editar={editando.pk}')
-                with transaction.atomic():
-                    editando.nombre = nombre
-                    editando.save(update_fields=['nombre'])
-                    editando.items.set(elegidos)
-                messages.success(request, f'Hito «{nombre}» actualizado.')
-                return redirect('reg_gabinete_base:hitos', pk=pk)
-            else:
-                with transaction.atomic():
-                    orden = pg.hitos.order_by('-orden').values_list('orden', flat=True).first() or 0
-                    Hito.objects.create(base=pg, nombre=nombre, orden=orden + 1).items.set(elegidos)
-                messages.success(request, f'Hito «{nombre}» agregado.')
-                return redirect('reg_gabinete_base:hitos', pk=pk)
+        respuesta = (_guardar_hito(request, pg, lista, editando) if editando is not None
+                     else _agregar_hitos(request, pg, lista))
+        if respuesta is not None:
+            return respuesta
     grupos = {}
     for i in lista:
         grupos.setdefault(i.agrupador, []).append(i)
@@ -531,61 +571,128 @@ def hitos(request, pk):
     editando = pg.hitos.filter(pk=editar).first() if editar.isdigit() and ctx['editable'] else None
     for h in pg.hitos.prefetch_related('items'):
         suyos = list(h.items.all())
-        if not suyos:   # de contrato: fecha propia, sin monto
+        if not suyos:   # solo fecha propia, sin monto
             marcados.append({'h': h, 'items': [], 'contrato': True, 'fecha': h.fecha, 'monto': None, 'pct': None,
                              'congelado': h.pk in congelados, 'marca': cambios_hitos.get(h.pk, ('', '')),
                              'fuera': bool(h.fecha and h.fecha > pg.fecha_fin), 'sin_fechas': not h.fecha})
             continue
         fechas = [i.fin for i in suyos if i.fin]
         monto = sum((i.monto for i in suyos), calculo.CERO)
-        fecha = max(fechas) if fechas else None
-        marcados.append({'h': h, 'items': suyos, 'contrato': False, 'fecha': fecha, 'monto': monto,
+        fecha = h.fecha or (max(fechas) if fechas else None)   # la propia manda sobre la de los ítems
+        marcados.append({'h': h, 'items': suyos, 'contrato': False, 'fecha': fecha, 'monto': monto, 'propia': bool(h.fecha),
                          'congelado': h.pk in congelados, 'marca': cambios_hitos.get(h.pk, ('', '')),
                          'pct': calculo.porcentaje(monto, pg.presupuesto),
-                         'fuera': bool(fecha and fecha > pg.fecha_fin), 'sin_fechas': len(fechas) < len(suyos)})
+                         'fuera': bool(fecha and fecha > pg.fecha_fin),
+                         'sin_fechas': not h.fecha and len(fechas) < len(suyos)})
     marcados.sort(key=lambda m: (m['fecha'] is None, m['fecha'] or pg.fecha_fin, m['h'].orden))
     en_hitos = {i.pk for m in marcados for i in m['items']}
     cubierto = sum((i.monto for i in lista if i.pk in en_hitos), calculo.CERO)
     ya = {frozenset(i.pk for i in m['items']) for m in marcados if m['items']}
+    # Se llega aquí por POST solo si no se pudo guardar: el formulario vuelve con lo que la persona había puesto.
+    fallo = request.method == 'POST'
+    marcadas = ({int(x) for x in request.POST.getlist('item') if x.isdigit()} if fallo
+                else set(editando.items.values_list('pk', flat=True)) if editando else set())
+    v_nombre = request.POST.get('nombre', '') if fallo else editando.nombre if editando else ''
+    v_fecha = (request.POST.get('fecha', '') if fallo
+               else editando.fecha.isoformat() if editando and editando.fecha else '')
     return render(request, 'reg_gabinete_base/base/hitos.html', {
         **ctx, 'grupos': grupos.items(), 'hitos': marcados,
         'cubierto': cubierto, 'pct_cubierto': calculo.porcentaje(cubierto, ctx['total_items']),
         'ultimo': next((m for m in reversed(marcados) if m['fecha']), None),
         'grupos_sin_hito': sum(1 for g, its in grupos.items() if g and frozenset(i.pk for i in its) not in ya),
-        'editando': editando, 'editando_items': set(editando.items.values_list('pk', flat=True)) if editando else set(),
-        'editando_contrato': bool(editando and not editando.items.exists()),
-        'tipo': 'contrato' if (editando and not editando.items.exists()) or (
-            not editando and (request.POST.get('tipo') or request.GET.get('tipo')) == 'contrato') else 'items'})
+        'editando': editando, 'marcadas': marcadas, 'v_nombre': v_nombre, 'v_fecha': v_fecha})
 
 
-def _hito_de_contrato(request, pg, editando=None):
-    """Hito con fecha propia, sin ítems (aprobación de planos, entrega de otro contratista…): nombre y fecha. Con
-    `editando` cambia ese hito (su cumplimiento ya marcado se conserva)."""
-    nombre = ' '.join(request.POST.get('nombre', '').split())[:150]
+def _fecha_hito(request):
+    """(fecha o None, error): la «Fecha programada» del formulario."""
+    crudo = request.POST.get('fecha', '').strip()
     try:
-        fecha = date.fromisoformat(request.POST.get('fecha', ''))
+        return (date.fromisoformat(crudo) if crudo else None), False
     except ValueError:
-        fecha = None
-    if not nombre or fecha is None:
-        messages.error(request, 'Un hito con fecha propia necesita nombre y fecha programada.')
-        return redirect(reverse('reg_gabinete_base:hitos', args=[pg.pk]) + (f'?editar={editando.pk}' if editando else '?tipo=contrato'))
-    if editando is not None:
-        if editando.items.exists():
-            messages.error(request, 'Un hito con ítems se edita marcando sus ítems.')
-            return redirect(reverse('reg_gabinete_base:hitos', args=[pg.pk]) + f'?editar={editando.pk}')
-        editando.nombre, editando.fecha = nombre, fecha
-        editando.save(update_fields=['nombre', 'fecha'])
-        texto = f'Hito «{nombre}» actualizado: {fecha:%d/%m/%Y}.'
-    else:
-        with transaction.atomic():
-            orden = pg.hitos.order_by('-orden').values_list('orden', flat=True).first() or 0
-            Hito.objects.create(base=pg, nombre=nombre, fecha=fecha, orden=orden + 1)
-        texto = f'Hito «{nombre}» agregado para el {fecha:%d/%m/%Y}.'
-    if not pg.fecha_inicio <= fecha <= pg.fecha_fin:
+        messages.error(request, 'La fecha programada no es válida.')
+        return None, True
+
+
+def _avisar_hitos(request, pg, texto, fecha):
+    if fecha and not pg.fecha_inicio <= fecha <= pg.fecha_fin:
         messages.warning(request, texto + f' Queda fuera del plazo del contrato ({pg.fecha_inicio:%d/%m/%Y} – '
                                           f'{pg.fecha_fin:%d/%m/%Y}).')
     else:
         messages.success(request, texto)
+
+
+def _agregar_hitos(request, pg, lista):
+    """Un solo botón para las dos tarjetas. De los ítems marcados sale un hito por ítem (un grupo marcado completo es un
+    solo hito con el nombre del grupo); del nombre y la fecha sale otro hito, sin ítems (lo marca cumplido el supervisor
+    en el reporte). Devuelve la respuesta si guardó, o None si hay que volver a mostrar el formulario."""
+    nombre = ' '.join(request.POST.get('nombre', '').split())[:150]
+    fecha, mal = _fecha_hito(request)
+    if mal:
+        return None
+    elegidos = {int(x) for x in request.POST.getlist('item') if x.isdigit()}
+    grupos = {}
+    for i in lista:
+        grupos.setdefault(i.agrupador, []).append(i)
+    de_items = []   # (nombre, ids de sus ítems)
+    for grupo, suyos in grupos.items():
+        ids = {i.pk for i in suyos}
+        if grupo and ids <= elegidos:
+            de_items.append((grupo[:150], ids))
+        else:
+            de_items.extend((i.descripcion[:150], {i.pk}) for i in suyos if i.pk in elegidos)
+    if not de_items and not nombre and fecha is None:
+        messages.error(request, 'Marca al menos un ítem o un grupo, o escribe el nombre y la fecha de un hito.')
+        return None
+    if (nombre or fecha) and not (nombre and fecha):
+        messages.error(request, 'El hito con nombre y fecha necesita las dos cosas: ' +
+                       ('falta la fecha programada.' if nombre else 'falta el nombre.'))
+        return None
+    ya = {frozenset(i.pk for i in h.items.all()) for h in pg.hitos.prefetch_related('items')}
+    nuevos = [(n, ids) for n, ids in de_items if frozenset(ids) not in ya]
+    repetidos = len(de_items) - len(nuevos)
+    if fecha:
+        nuevos.append((nombre, set()))
+    if not nuevos:
+        messages.info(request, 'No se agregó nada: lo marcado ya tiene su hito.')
+        return redirect('reg_gabinete_base:hitos', pk=pg.pk)
+    with transaction.atomic():
+        orden = pg.hitos.order_by('-orden').values_list('orden', flat=True).first() or 0
+        for n, (nombre_hito, ids) in enumerate(nuevos, start=1):
+            Hito.objects.create(base=pg, nombre=nombre_hito, fecha=None if ids else fecha, orden=orden + n).items.set(ids)
+    texto = f'Hito «{nuevos[0][0]}» agregado.' if len(nuevos) == 1 else f'{len(nuevos)} hitos agregados.'
+    if repetidos:
+        texto += f' {repetidos} ya existía{"n" if repetidos > 1 else ""} y no se duplic{"aron" if repetidos > 1 else "ó"}.'
+    _avisar_hitos(request, pg, texto, fecha)
+    return redirect('reg_gabinete_base:hitos', pk=pg.pk)
+
+
+def _guardar_hito(request, pg, lista, editando):
+    """Edita un hito: nombre, ítems de la planilla (opcionales) y fecha propia (opcional); hace falta al menos una de las
+    dos cosas. Con ítems, su avance sale de ellos; la fecha es la propia si se puso, y si no, el fin del último ítem.
+    Devuelve la respuesta si guardó, o None si hay que volver a mostrar el formulario (el error ya salió como mensaje)."""
+    nombre = ' '.join(request.POST.get('nombre', '').split())[:150]
+    fecha, mal = _fecha_hito(request)
+    if mal:
+        return None
+    elegidos = {int(x) for x in request.POST.getlist('item') if x.isdigit()} & {i.pk for i in lista}
+    if not elegidos and fecha is None:
+        messages.error(request, 'Marca al menos un ítem o un grupo completo, o pon una fecha programada.')
+        return None
+    if not nombre and elegidos:   # sin nombre: el del único ítem o el del grupo común
+        marcados = [i for i in lista if i.pk in elegidos]
+        grupos = {i.agrupador for i in marcados}
+        if len(marcados) == 1:
+            nombre = marcados[0].descripcion[:150]
+        elif len(grupos) == 1 and '' not in grupos:
+            nombre = grupos.pop()
+    if not nombre:
+        messages.error(request, 'Escribe el nombre del hito' + (': marcaste varios ítems.' if elegidos else '.'))
+        return None
+    with transaction.atomic():
+        editando.nombre, editando.fecha = nombre, fecha
+        editando.save(update_fields=['nombre', 'fecha'])   # su cumplimiento ya marcado se conserva
+        editando.items.set(elegidos)
+    _avisar_hitos(request, pg, f'Hito «{nombre}» actualizado' + (f' para el {fecha:%d/%m/%Y}' if fecha else '') + '.', fecha)
     return redirect('reg_gabinete_base:hitos', pk=pg.pk)
 
 
@@ -685,7 +792,7 @@ def confirmar(request, pk):
 @require_POST
 @_gestionar_pg
 def deshabilitar(request, pk):
-    """Descarta una habilitación a medias (sin confirmar): borra la línea base inicial en preparación del servicio."""
+    """Descarta una habilitación incompleta (sin confirmar): borra la línea base inicial en preparación del servicio."""
     pg = _proyecto(request, pk)
     if pg.habilitado:
         raise PermissionDenied
@@ -712,7 +819,7 @@ def _volver_al_resumen(pk):
 
 @_gestionar_pg
 def actualizar(request, pk):
-    """Abrir la actualización: documento de respaldo, motivo, desde cuándo rige y los cambios y reclamos que atiende."""
+    """Abrir la actualización: documento de respaldo, motivo, desde cuándo rige y las solicitudes de cambio que atiende."""
     pg = _proyecto(request, pk)
     if not pg.habilitado:
         return redirect('reg_gabinete_base:continuar', pk=pk)
@@ -750,15 +857,15 @@ def actualizar_enviar(request, pk):
     return _volver_al_resumen(pk)
 
 
-def _solo_coordinador(request):
-    if not coordina(request):
+def _solo_coordinador(request, pk):
+    if not coordina_en(request, _proyecto(request, pk).servicio_id):
         raise PermissionDenied
 
 
 @require_POST
 @_gestionar_pg
 def actualizar_aprobar(request, pk):
-    _solo_coordinador(request)
+    _solo_coordinador(request, pk)
     pg, act = _actualizacion(request, pk)
     try:
         desde = date.fromisoformat(request.POST['vigente_desde']) if request.POST.get('vigente_desde') else None
@@ -771,14 +878,14 @@ def actualizar_aprobar(request, pk):
     else:
         n = act.cambios.filter(estado='aprobada', fecha_resolucion__isnull=False).count()
         messages.success(request, f'Versión {act.version.version} de la línea base vigente desde el '
-                                  f'{act.vigente_desde:%d/%m/%Y}.' + (f' {n} cambio(s) o reclamo(s) quedaron resueltos.' if n else ''))
+                                  f'{act.vigente_desde:%d/%m/%Y}.' + (f' {n} solicitud(es) de cambio quedaron resueltas.' if n else ''))
     return _volver_al_resumen(pk)
 
 
 @require_POST
 @_gestionar_pg
 def actualizar_devolver(request, pk):
-    _solo_coordinador(request)
+    _solo_coordinador(request, pk)
     pg, act = _actualizacion(request, pk)
     try:
         servicios.devolver_actualizacion(act, request.user, request.POST.get('comentario', ''))
@@ -795,7 +902,7 @@ def actualizar_descartar(request, pk):
     """El supervisor descarta la suya mientras la prepara; una ya enviada solo la descarta el Coordinador."""
     pg, act = _actualizacion(request, pk)
     if act.estado == ActualizacionBase.Estado.ENVIADA:
-        _solo_coordinador(request)
+        _solo_coordinador(request, pk)
     try:
         servicios.descartar_actualizacion(act, request.user)
     except ValidationError as exc:

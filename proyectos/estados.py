@@ -19,6 +19,9 @@ COLORES = {
     'verde': ('Verde', 'badge-success', 'bg-success', 'fill-success', '#16a34a'),
     'rojo': ('Rojo', 'badge-error', 'bg-error', 'fill-error', '#dc2626'),
 }
+# Texto con el color del estado (sin insignia), p. ej. la fase bajo el título de un proyecto. Clases completas.
+TEXTO = {'gris': 'text-base-content/60', 'celeste': 'text-info', 'azul': 'texto-azul', 'violeta': 'texto-violeta',
+         'ambar': 'text-warning', 'verde': 'text-success', 'rojo': 'text-error'}
 OBRA, MARCHA, CONCLUIDO = 'obra', 'marcha', 'concluido'
 CUENTA = (('', 'Ninguno'), (MARCHA, 'En marcha'), (CONCLUIDO, 'Concluido'))      # «En obra» es solo de las fases
 CUENTA_FASE = (('', 'Ninguno'), (OBRA, 'En obra'))
@@ -52,7 +55,7 @@ MAXIMO = 20
 
 def _completo(e):
     _, badge, barra, fill, hexa = COLORES.get(e['color'], COLORES['gris'])
-    return {**e, 'badge': badge, 'barra': barra, 'fill': fill, 'hex': hexa}
+    return {**e, 'badge': badge, 'barra': barra, 'fill': fill, 'hex': hexa, 'texto': TEXTO.get(e['color'], TEXTO['gris'])}
 
 
 class Lista(NamedTuple):

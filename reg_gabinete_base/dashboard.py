@@ -47,8 +47,6 @@ def contexto_inicio(user, empresa):
                 'dias': c.dias, 'url': reverse('reg_gabinete_base:lista') + f'?servicio={c.base.servicio_id}'}
                for c in abiertos[:CAMBIOS]]
     acciones = [{'url': reverse('reg_gabinete_base:lista'), 'texto': 'Reportes de Gabinete', 'icono': 'chart', 'primaria': True}]
-    if tiene_capacidad(user, 'reg.cargar_datos', empresa):
-        acciones.append({'url': reverse('reg_gabinete_base:nuevo'), 'texto': 'Nuevo reporte de Gabinete', 'icono': 'plus'})
     return {
         'acciones': acciones, 'barras_gb': barras, 'ultimos_gb': ultimos, 'cambios_gb': cambios,
         'kpis_gb': {

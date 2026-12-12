@@ -170,10 +170,11 @@ def _colores_pdf(empresa):
     }
 
 
-def _ficha_proyecto(empresa, proyecto):
+def _ficha_proyecto(empresa, proyecto, servicio=None):
     """[(etiqueta, valor)] del cuadro «Proyecto»: solo los campos que la empresa tiene habilitados, con sus nombres
     (nombre, fase y estado se usan siempre). Los datos de la cartera de inversión (gestión, tipo de inversión,
-    solicitante, cuenta y presupuesto) y el tipo del proyecto NO van en el reporte. Un campo habilitado sin dato sale con «—»."""
+    solicitante, cuenta y presupuesto) y el tipo del proyecto NO van en el reporte. Un campo habilitado sin dato sale con «—».
+    El Estado es el del `servicio` del reporte (o el del proyecto si no tiene uno propio)."""
     if proyecto is None:
         return []
     campos = campos_de(empresa)
@@ -181,11 +182,15 @@ def _ficha_proyecto(empresa, proyecto):
     def configurables(*claves):
         return [(campos[c]['nombre'], getattr(proyecto, c)) for c in claves if campos[c]['usar']]
 
-    estado_desde = f' desde {proyecto.fecha_estado:%d/%m/%Y}' if proyecto.fecha_estado else ''
+    if servicio is not None:
+        fecha_estado, estado_txt = servicio.estado_origen[0], servicio.estado_efectivo_info['nombre']
+    else:
+        fecha_estado, estado_txt = proyecto.fecha_estado, proyecto.get_estado_display()
+    estado_desde = f' desde {fecha_estado:%d/%m/%Y}' if fecha_estado else ''
     filas = [('Nombre', proyecto.nombre),
              *configurables('codigo', 'codigo_operador'),
              ('Fase', proyecto.fase_info['nombre'] if proyecto.fase else ''),
-             ('Estado', f'{proyecto.get_estado_display()}{estado_desde}'),
+             ('Estado', f'{estado_txt}{estado_desde}'),
              *configurables('region', 'comuna', 'ciudad')]
     return [(etiqueta, '—' if valor in (None, '') else str(valor)) for etiqueta, valor in filas]
 
@@ -265,7 +270,11 @@ def contexto(registro, columnas):
         'trabajadores': _buscar(d_rec, 'trabajadores'), 'equipo_pesado': _buscar(d_rec, 'equipo_pesado') or '',
         'hallazgos': de_la_visita, 'sin_hallazgos': sin_hallazgos, 
         'anteriores': anteriores, 'resumen': _resumen(de_la_visita, anteriores, seguimientos),
-        'ficha_proyecto': _ficha_proyecto(empresa, p),
+        # El cuadro abre con el título y, debajo, el código (ambos sin etiqueta).
+        'titulo_proyecto': p.nombre if p else '',
+        'codigo_proyecto': p.codigo if p and campos_de(empresa)['codigo']['usar'] else '',
+        'ficha_proyecto': [f for f in _ficha_proyecto(empresa, p, registro.servicio if registro.servicio_id else None)
+                           if not p or f[0] not in ('Nombre', campos_de(empresa)['codigo']['nombre'])],
         'descripcion_proyecto': _descripcion_proyecto(empresa, p),
         'colores': _colores_pdf(empresa),
         'con_gps': con_gps, 'hay_coordenadas': lat is not None and lon is not None,

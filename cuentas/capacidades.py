@@ -221,6 +221,15 @@ def membresia_activa(user, empresa):
     return _membresia(user, getattr(empresa, 'pk', empresa))
 
 
+def _es_pmo(user, eid):
+    from django.apps import apps
+    if not apps.is_installed('reg_base'):
+        return False
+    from reg_base.models import ServicioReportes
+    return ServicioReportes.objects.filter(servicio__empresa_id=eid, pmo__user=user, pmo__activa=True,
+                                           pmo__empresa_id=eid).exists()
+
+
 def capacidades_de(user, empresa=None):
     """Conjunto (frozenset) de capacidades efectivas del usuario en la empresa."""
     if user is None or not user.is_authenticated:
@@ -254,6 +263,12 @@ def capacidades_de(user, empresa=None):
                 acotados = {a for a in AMBITOS if rol_en(membresia, a) == str(RolBase.COORDINADOR)}
                 efectivo = {c for c in efectivo if c in _REGISTRO
                             and not (_REGISTRO[c].solo_empresa and ambito_de(_REGISTRO[c].modulo) in acotados)}
+            if rol_en(membresia, 'reg') == str(RolBase.MIEMBRO) and _es_pmo(user, eid):
+                # PMO con Rol Ejecutor: lo que tiene un Coordinador en Reportes, acotado a los proyectos donde es PMO
+                # (sin las capacidades de ámbito empresa, como `reg.alcance.todo`; el alcance lo da `servicios_del_usuario`).
+                # Sin el alcance por contratista, que abriría reportes de proyectos ajenos.
+                efectivo |= {c for c, cap in _REGISTRO.items() if c.startswith('reg.') and not cap.solo_empresa
+                             and str(RolBase.COORDINADOR) in cap.roles_default and c != 'reg.alcance.contratista'}
             if admin:   # administrador de sistema que además es miembro: suma la gestión de la empresa
                 # Sin cargo propio (cargo interno) conserva además la lectura que tendría sin membresía.
                 efectivo |= _ajustar_admin({c for c, cap in _REGISTRO.items()

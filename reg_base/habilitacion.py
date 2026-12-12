@@ -15,12 +15,30 @@ TIPOS = {'campo': ('construccion-base', 'Supervisión Campo'), 'gabinete': ('gab
 
 def servicios_habilitados(empresa, tipo=None):
     """Servicios activos de proyectos activos habilitados en Reportes; con `tipo` ('campo'/'gabinete'), solo los
-    que tienen esa supervisión."""
+    que tienen esa supervisión **y ya tienen supervisor** (mientras no lo tengan no se ofrecen en Supervisión Campo ni
+    Gabinete). Un servicio que ya tiene trabajo de esa supervisión (reportes de Campo; línea base de Gabinete) se sigue
+    mostrando aunque se quede sin supervisor, para no perder el acceso a lo ya hecho."""
     qs = ServicioProyecto.objects.filter(empresa=empresa, activo=True, reportes__isnull=False,
                                          proyecto__is_deleted=False)
     if tipo:
-        qs = qs.filter(**{f'reportes__{tipo}': True})
+        qs = qs.filter(**{f'reportes__{tipo}': True}).filter(_con_supervisor() | _con_trabajo(tipo))
     return qs
+
+
+def _con_supervisor():
+    """Condición: el servicio tiene al menos un supervisor activo en su equipo."""
+    from .models import EquipoServicio
+    return Exists(EquipoServicio.objects.filter(servicio__servicio=OuterRef('pk'), papel='supervisor',
+                                                membresia__activa=True))
+
+
+def _con_trabajo(tipo):
+    """Condición: el servicio ya tiene trabajo de esa supervisión (reportes de Campo o línea base de Gabinete)."""
+    from django.apps import apps
+    if tipo == 'gabinete':
+        return Exists(apps.get_model('reg_gabinete_base', 'ProyectoGabinete').objects.filter(servicio=OuterRef('pk')))
+    return Exists(apps.get_model('reg_construccion_base', 'RegConstruccionBase')._base_manager
+                  .filter(servicio=OuterRef('pk'), is_deleted=False))   # los eliminados no cuentan
 
 
 def proyectos_habilitados(empresa, tipo=None):
@@ -39,11 +57,15 @@ def esta_habilitado(proyecto):
     return ServicioReportes.objects.filter(servicio__proyecto=proyecto).exists()
 
 
+_SIN_CAMBIO = object()
+
+
 @transaction.atomic
-def habilitar(proyecto, filas, usuario=None):
+def habilitar(proyecto, filas, usuario=None, pmo_id=_SIN_CAMBIO):
     """Habilita el proyecto con sus servicios. `filas`: dicts {servicio (existente o None), nombre, contratista,
-    campo, gabinete y, opcionales, supervisores y especialistas (ids de membresías)}. Crea o actualiza cada servicio,
-    su habilitación y su equipo. Devuelve la lista de servicios."""
+    campo, gabinete y, opcionales, con_contrato y numero_oc, supervisores y especialistas (ids de membresías)}. Crea o actualiza cada servicio,
+    su habilitación y su equipo. `pmo_id`: el PMO del proyecto (vacío = nadie); sin pasarlo, los servicios nuevos
+    toman el que ya tiene el proyecto. Devuelve la lista de servicios."""
     hechos = []
     orden = max(proyecto.servicios.values_list('orden', flat=True), default=0) or 0
     for f in filas:
@@ -52,6 +74,8 @@ def habilitar(proyecto, filas, usuario=None):
             orden += 1
             s = ServicioProyecto(empresa_id=proyecto.empresa_id, proyecto=proyecto, orden=orden)
         s.nombre, s.contratista, s.activo = f['nombre'], f.get('contratista'), True
+        if 'con_contrato' in f:
+            s.con_contrato, s.numero_oc = f['con_contrato'], f.get('numero_oc', '')
         s.save()
         hab, _ = ServicioReportes.objects.update_or_create(
             servicio=s, defaults={'empresa_id': proyecto.empresa_id, 'campo': f['campo'], 'gabinete': f['gabinete']},
@@ -59,9 +83,8 @@ def habilitar(proyecto, filas, usuario=None):
                              'habilitado_por': usuario})
         if 'supervisores' in f or 'especialistas' in f:
             fijar_equipo(hab, f.get('supervisores', []), f.get('especialistas', []))
-        if 'pmo' in f:
-            fijar_pmo(hab, f['pmo'])
         hechos.append(s)
+    fijar_pmo_proyecto(proyecto, getattr(pmo_proyecto(proyecto), 'pk', None) if pmo_id is _SIN_CAMBIO else pmo_id)
     return hechos
 
 
@@ -107,18 +130,25 @@ def candidatos_pmo(empresa):
                 .select_related('user').order_by('user__first_name', 'user__last_name', 'user__email'))
 
 
-def fijar_pmo(hab, membresia_id):
-    """Deja a esa membresía (id; vacío = nadie) como PMO del servicio habilitado."""
+# El PMO es uno por proyecto (todos sus servicios). Se guarda en `ServicioReportes.pmo` de cada servicio habilitado,
+# siempre el mismo: se escribe con `fijar_pmo_proyecto` y se lee con `pmo_proyecto` / `pmo`.
+
+def fijar_pmo_proyecto(proyecto, membresia_id):
+    """Deja a esa membresía (id; vacío = nadie) como PMO del proyecto: en todos sus servicios habilitados."""
     nuevo = int(membresia_id) if str(membresia_id or '').isdigit() else None
-    if hab.pmo_id != nuevo:
-        hab.pmo_id = nuevo
-        hab.save(update_fields=['pmo'])
+    ServicioReportes.objects.filter(servicio__proyecto=proyecto).exclude(pmo_id=nuevo).update(pmo_id=nuevo)
+
+
+def pmo_proyecto(proyecto):
+    """La membresía que es PMO del proyecto, o None (si quedara distinto entre servicios, el del primero)."""
+    hab = (ServicioReportes.objects.filter(servicio__proyecto=proyecto, pmo__isnull=False)
+           .select_related('pmo__user').order_by('servicio__orden', 'servicio__pk').first())
+    return hab.pmo if hab else None
 
 
 def pmo(servicio):
-    """La membresía que es PMO del servicio (`ServicioProyecto`), o None."""
-    hab = getattr(servicio, 'reportes', None) if _tiene(servicio) else None
-    return hab.pmo if hab is not None and hab.pmo_id else None
+    """El PMO del proyecto del servicio (`ServicioProyecto`), o None."""
+    return pmo_proyecto(servicio.proyecto_id) if servicio is not None else None
 
 
 def nombre_persona(membresia):
@@ -181,11 +211,54 @@ def servicios_supervisados(user, empresa, tipo):
     ).values('servicio__servicio_id'))
 
 
+def servicios_pmo(user, empresa):
+    """Ids de los servicios de los proyectos de los que la persona es PMO (el PMO es del proyecto: está en todos sus servicios)."""
+    from .models import ServicioReportes
+    proyectos = ServicioReportes.objects.filter(servicio__empresa=empresa, pmo__user=user, pmo__activa=True,
+                                                pmo__empresa=empresa).values('servicio__proyecto_id')
+    return set(ServicioProyecto.objects.filter(empresa=empresa, proyecto_id__in=proyectos).values_list('pk', flat=True))
+
+
+def es_pmo(user, empresa):
+    """La persona es PMO de algún proyecto habilitado en Reportes."""
+    from .models import ServicioReportes
+    return ServicioReportes.objects.filter(servicio__empresa=empresa, pmo__user=user, pmo__activa=True,
+                                           pmo__empresa=empresa).exists()
+
+
+def pmo_acotado(user, empresa):
+    """PMO con Rol Ejecutor: sus capacidades de Coordinador en Reportes valen solo en los proyectos donde es PMO
+    (`servicios_pmo`). Quien además ve toda la empresa no está acotado."""
+    from cuentas.roles import RolBase, rol_en
+
+    from .alcance import membresia_activa, ve_todo
+    if ve_todo(user, empresa) or not es_pmo(user, empresa):
+        return False
+    m = membresia_activa(user, empresa)
+    return m is not None and str(rol_en(m, 'reg')) == str(RolBase.MIEMBRO)
+
+
+def solo_proyectos_pmo(user, empresa, proyectos):
+    """`proyectos` (queryset) acotado a aquellos donde es PMO, para quien actúa como Coordinador solo en ellos
+    (`pmo_acotado`); para los demás, sin cambios."""
+    if not pmo_acotado(user, empresa):
+        return proyectos
+    return proyectos.filter(pk__in=ServicioProyecto.objects.filter(pk__in=servicios_pmo(user, empresa)).values('proyecto_id'))
+
+
+def servicios_a_cargo(user, empresa):
+    """Con el alcance acotado, los servicios donde las capacidades de Coordinador valen: el PMO con Rol Ejecutor, los de
+    sus proyectos (no basta estar en el equipo de otro); los demás, los de su equipo y donde son PMO."""
+    return servicios_pmo(user, empresa) if pmo_acotado(user, empresa) else servicios_del_usuario(user, empresa)
+
+
 def servicios_del_usuario(user, empresa):
-    """Ids de los servicios en cuyo equipo está la persona (supervisor o especialista)."""
+    """Ids de los servicios que la persona ve por su lugar en el proyecto: aquellos en cuyo equipo está (supervisor o
+    especialista) y todos los de los proyectos de los que es PMO."""
     from .models import EquipoServicio
-    return EquipoServicio.objects.filter(servicio__empresa=empresa, membresia__user=user,
-                                         membresia__activa=True).values('servicio__servicio_id')
+    equipo = set(EquipoServicio.objects.filter(servicio__empresa=empresa, membresia__user=user,
+                                               membresia__activa=True).values_list('servicio__servicio_id', flat=True))
+    return equipo | servicios_pmo(user, empresa)
 
 
 # ── Fecha de inicio (orden de proceder) del servicio ──────────────────────────

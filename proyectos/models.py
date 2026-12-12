@@ -116,6 +116,10 @@ class Proyecto(models.Model):
                     kwargs['update_fields'] = [*campos, 'fecha_estado']
         super().save(*args, **kwargs)
 
+    def heredar_estado_en_servicios(self):
+        """Proyectos manda: al cambiar ahí el Estado, los servicios pierden el suyo y vuelven a heredar el del proyecto."""
+        self.servicios.exclude(estado='').update(estado='', fecha_estado=None, estado_por=None, estado_motivo='')
+
     @property
     def estado_info(self):
         """Nombre y colores del estado según la empresa. En listas, usar `select_related('empresa')`."""
@@ -223,7 +227,18 @@ class ServicioProyecto(models.Model):
     nombre = models.CharField('Nombre', max_length=120)
     contratista = models.ForeignKey('empresas.Contratista', null=True, blank=True, on_delete=models.SET_NULL,
                                     related_name='+', verbose_name='Contratista')
+    # Respaldo del servicio: con contrato o solo con orden de compra (OC). El número de OC nunca es obligatorio, pero
+    # siempre debería registrarse (con o sin contrato).
+    con_contrato = models.BooleanField('Con contrato', default=True,
+                                       help_text='Apagado: el servicio se respalda solo con su orden de compra (OC).')
+    numero_oc = models.CharField('N.º de OC', max_length=60, blank=True, help_text='Número de la orden de compra.')
     fecha_inicio = models.DateField('Fecha de inicio (orden de proceder)', null=True, blank=True)
+    # Estado propio del servicio (En curso, Paralizado…): vacío = el del proyecto. La Fase es solo del proyecto.
+    estado = models.CharField('Estado', max_length=12, blank=True)
+    fecha_estado = models.DateField('Fecha del estado', null=True, blank=True)
+    estado_por = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name='Estado cambiado por', null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    estado_motivo = models.TextField('Motivo del cambio de estado', blank=True)
     orden = models.PositiveSmallIntegerField(default=0)
     activo = models.BooleanField('Activo', default=True)
     creado = models.DateTimeField(auto_now_add=True)
@@ -241,11 +256,40 @@ class ServicioProyecto(models.Model):
     def __str__(self):
         return self.nombre
 
+    @property
+    def estado_efectivo(self):
+        """Clave del estado del servicio: el suyo, o el del proyecto si no tiene propio."""
+        return self.estado or self.proyecto.estado
+
+    @property
+    def estado_efectivo_info(self):
+        from .estados import info
+        return info(self.proyecto.empresa, self.estado_efectivo)
+
+    @property
+    def estado_origen(self):
+        """(fecha, persona, motivo) del estado que rige: el del servicio o, heredado, el del proyecto."""
+        o = self if self.estado else self.proyecto
+        return o.fecha_estado, o.estado_por, o.estado_motivo
+
+    def cambiar_estado(self, nuevo, usuario, motivo=''):
+        """Fija el estado propio del servicio (queda quién, cuándo y por qué)."""
+        self.estado, self.estado_por, self.estado_motivo = nuevo, usuario, motivo
+        self.fecha_estado = timezone.localdate()
+        self.save(update_fields=['estado', 'estado_por', 'estado_motivo', 'fecha_estado'])
+
+    @property
+    def respaldo(self):
+        """«Contrato · OC 123», «Contrato · sin OC», «Solo orden de compra · OC 123» o «Sin contrato · sin OC»."""
+        oc = f'OC {self.numero_oc}' if self.numero_oc else 'sin OC'
+        return f'Contrato · {oc}' if self.con_contrato else f'Solo orden de compra · {oc}' if self.numero_oc else 'Sin contrato · sin OC'
+
     def clean(self):
         if self.proyecto_id and self.empresa_id and self.proyecto.empresa_id != self.empresa_id:
             raise ValidationError({'proyecto': 'El proyecto pertenece a otra empresa.'})
         if self.contratista_id and self.empresa_id and self.contratista.empresa_id != self.empresa_id:
             raise ValidationError({'contratista': 'El contratista pertenece a otra empresa.'})
+
 
     @staticmethod
     def nombre_libre(proyecto):

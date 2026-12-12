@@ -6,6 +6,7 @@ app_name = 'reg_base'
 
 urlpatterns = [
     path('reportes/', views.inicio, name='inicio'),
+    path('reportes/orden/', views.orden_resumen, name='orden_resumen'),
     path('reportes/participantes/', views_participantes.participantes, name='participantes'),
     path('reportes/participantes/administrador/<int:pk>/', views_participantes.administrador, name='participantes_administrador'),
     path('reportes/participantes/administradores/', views_participantes.administradores, name='participantes_administradores'),
@@ -18,6 +19,7 @@ urlpatterns = [
     path('reportes/proyectos/habilitar/', views_proyectos.habilitar, name='proyecto_habilitar'),
     path('reportes/proyectos/<int:pk>/', views_proyectos.proyecto, name='proyecto'),
     path('reportes/proyectos/<int:pk>/quitar/', views_proyectos.quitar, name='proyecto_quitar'),
+    path('reportes/proyectos/<int:pk>/pmo/', views_proyectos.proyecto_pmo, name='proyecto_pmo'),
     path('reportes/proyectos/<int:pk>/servicios/<int:sid>/', views_proyectos.servicio_editar, name='servicio_editar'),
     path('reportes/proyectos/<int:pk>/servicios/<int:sid>/alternar/', views_proyectos.servicio_alternar,
          name='servicio_alternar'),

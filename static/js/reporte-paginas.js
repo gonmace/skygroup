@@ -99,7 +99,10 @@
     function unidad(el, cadena) {
       if (el.matches('.tabla-avance, .tabla-hallazgos, .fotos-tabla')) {
         var thead = el.tHead;
-        var filas = Array.prototype.slice.call(el.querySelectorAll('tbody > tr'));
+        // Solo las filas propias de la tabla (`tBodies` → `rows`): con `querySelectorAll` entraban también las de las
+        // tablas anidadas (ítems de una solicitud de cambio) y salían de su cuadro, bajo las columnas de la de fuera.
+        var filas = [];
+        Array.prototype.forEach.call(el.tBodies, function (cuerpo) { filas.push.apply(filas, cuerpo.rows); });
         var tbodies = filas.map(function (f) { return f.parentNode; });   // antes de mover nada
         filas.forEach(function (fila, k) {
           poner(cadena, function (padre) {

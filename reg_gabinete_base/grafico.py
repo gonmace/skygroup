@@ -7,8 +7,9 @@ ANCHO, ALTO = 760, 300
 IZQ, DER, ARR, ABA = 44, 14, 14, 34
 
 
-def svg_curva(curva, corte=None, colores=None, valores=None):
-    """`valores`: {'programado': %, 'real': %} a la fecha de corte; con ellos se marca cada valor sobre la escala."""
+def svg_curva(curva, corte=None, colores=None, valores=None, fechar_corte=False):
+    """`valores`: {'programado': %, 'real': %} a la fecha de corte; con ellos se marca cada valor sobre la escala.
+    `fechar_corte`: escribe la fecha de corte en vertical junto a su línea."""
     puntos = curva['programado'] + curva['real']
     if len(curva['programado']) < 2:
         return ''
@@ -53,6 +54,11 @@ def svg_curva(curva, corte=None, colores=None, valores=None):
     if corte and desde <= corte <= hasta:
         partes.append(f'<line x1="{x(corte):.1f}" x2="{x(corte):.1f}" y1="{ARR}" y2="{ALTO - ABA}" stroke-dasharray="3 3" '
                       f'{estilo("gb-curva-corte", stroke="#888888", stroke_width="1")}/>')
+        if fechar_corte:   # a la izquierda de la línea y arriba: ahí las curvas todavía van por abajo
+            xr, yr = x(corte) - 5, y(100) + 4
+            partes.append(f'<text x="{xr:.1f}" y="{yr:.1f}" text-anchor="end" transform="rotate(-90 {xr:.1f} {yr:.1f})" '
+                          f'{estilo("gb-curva-texto", fill="#555555", font_size="7.5", font_family="sans-serif")}>'
+                          f'Corte {corte:%d/%m/%Y}</text>')
     colores_serie = {'programado': c.get('programado', '#6b7280'), 'real': c.get('real', '#1e3a5f')}
     marcas_corte = []   # se dibujan encima de las curvas
     if corte and valores and desde <= corte <= hasta:

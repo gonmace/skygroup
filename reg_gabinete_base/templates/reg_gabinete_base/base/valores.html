@@ -26,6 +26,7 @@
   </fieldset>
   <fieldset class="grid gap-4 sm:grid-cols-3">
     <legend class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/60">Plazo</legend>
+    {% if form.inicio_fijado and not form.inicio_bloqueado %}<div role="alert" class="alert alert-warning alert-soft text-sm sm:col-span-3">{% include "components/icon.html" with name="calendar" cls="size-5" %}<span>La orden de proceder ya está fijada: <strong class="tabular-nums">{{ form.inicio_fijado|date:"d/m/Y" }}</strong>. Cámbiala solo si la orden de proceder real es otra; cambia también el inicio del servicio.</span></div>{% endif %}
     {% include "components/campo.html" with campo=form.fecha_inicio %}
     {% include "components/campo.html" with campo=form.plazo_dias %}
     <div>
@@ -57,7 +58,7 @@
   </div>
 </div></form>
 <script src="{% static 'js/campo-miles.js' %}" defer></script>
-<script src="{% static 'js/gabinete-valores.js' %}" defer></script>
+<script src="{% static 'js/gabinete-valores.js' %}?v=2" defer></script>
 {% if not pg %}<script src="{% static 'js/servicio-proyecto.js' %}" defer></script>{% endif %}
 {% else %}
 <div class="grid max-w-3xl gap-3 sm:grid-cols-2">

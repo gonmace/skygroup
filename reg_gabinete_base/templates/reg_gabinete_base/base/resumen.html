@@ -15,7 +15,7 @@
 {% if actualizacion %}
 <section class="card mb-4 bg-base-100"><div class="card-body gap-4">
   <div class="flex flex-wrap items-start justify-between gap-2">
-    <h2 class="card-title text-base">{% include "components/icon.html" with name="layers" cls="size-5" %} Actualización a la versión {{ pg.versiones.count }}</h2>
+    <h2 class="card-title text-base">{% include "components/icon.html" with name="linea-base" cls="size-5" %} Actualización a la versión {{ pg.versiones.count }}</h2>
     {% if actualizacion.estado == 'enviada' %}<span class="badge badge-warning badge-soft gap-1">{% include "components/icon.html" with name="clock" cls="size-3" %} Por aprobar</span>{% else %}<span class="badge badge-info badge-soft gap-1">{% include "components/icon.html" with name="pencil" cls="size-3" %} En preparación</span>{% endif %}
   </div>
   <dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -26,7 +26,7 @@
     <div class="sm:col-span-2 lg:col-span-4"><dt class="text-xs text-base-content/60">Motivo</dt><dd>{{ actualizacion.motivo }}</dd></div>
   </dl>
   {% if cambios_atendidos %}
-  <div><p class="mb-1 text-xs text-base-content/60">Cambios y reclamos que atiende (quedan Resueltos al aprobarla)</p>
+  <div><p class="mb-1 text-xs text-base-content/60">Solicitudes de cambio que atiende (quedan Resueltas al aprobarla)</p>
     <ul class="flex flex-wrap gap-1.5">{% for c in cambios_atendidos %}<li class="badge badge-ghost gap-1" title="{{ c.descripcion|truncatechars:160 }}">{{ c.codigo }} · {{ c.tipos_texto }}</li>{% endfor %}</ul>
   </div>
   {% endif %}

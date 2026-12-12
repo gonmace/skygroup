@@ -9,7 +9,8 @@ from django.utils import timezone
 
 from cuentas.capacidades import membresia_activa, tiene_capacidad
 from proyectos.eleccion_servicio import con_varios_servicios
-from proyectos.models import Proyecto, ProyectoUbicacion
+from proyectos import estados
+from proyectos.models import Proyecto, ProyectoUbicacion, ServicioProyecto
 from reg_base import resumen
 from reg_base.alcance import registros_visibles
 
@@ -100,9 +101,19 @@ def _ubicacion(proyecto):
 
 def _puntos(user, empresa):
     visitas = _visitas(user, empresa).exclude(proyecto__isnull=True)
-    ultima = {}
+    ultima, con_visitas = {}, {}
     for v in visitas.order_by('fecha', 'id'):
         ultima[v.proyecto_id] = v   # la última por fecha
+        con_visitas.setdefault(v.proyecto_id, set()).add(v.servicio_id)
+    # El Estado es de cada servicio (`estado_efectivo`): los de cada proyecto que tienen visitas a la vista.
+    servicios = {s.pk: s for s in ServicioProyecto.objects.filter(
+        pk__in={sid for ids in con_visitas.values() for sid in ids if sid}).select_related('proyecto').order_by('orden', 'pk')}
+    # Una visita sin servicio (anterior a los servicios) cuenta en el primero de su proyecto, como en la lista.
+    primero = {}
+    for s in (ServicioProyecto.objects.filter(proyecto_id__in=[pid for pid, ids in con_visitas.items() if None in ids])
+              .select_related('proyecto').order_by('orden', 'pk')):
+        primero.setdefault(s.proyecto_id, s)
+    servicios.update({s.pk: s for s in primero.values()})
     abiertos = dict(Hallazgo.objects.filter(empresa=empresa, is_deleted=False, visita__in=visitas)
                     .exclude(estado=Estado.CERRADO).values_list('proyecto_id').annotate(n=Count('pk')))
     proyectos = (Proyecto.objects.filter(pk__in=ultima).select_related('tipo')
@@ -117,9 +128,17 @@ def _puntos(user, empresa):
         detalle = [f'última visita {v.fecha:%d/%m/%Y}']
         if abiertos.get(p.pk):
             detalle.append(f'{abiertos[p.pk]} observaci{"ones" if abiertos[p.pk] != 1 else "ón"} abierta{"s" if abiertos[p.pk] != 1 else ""}')
+        del_proyecto = [s for s in servicios.values() if s.proyecto_id == p.pk]
+        # Color: el del servicio de la última visita.
+        reciente = servicios.get(v.servicio_id) or primero.get(p.pk)
+        clave = reciente.estado_efectivo if reciente else p.estado
+        info = estados.info(empresa, clave)
+        distintos = len({s.estado_efectivo for s in del_proyecto}) > 1
+        estado_txt = (' · '.join(f'{s.nombre}: {estados.info(empresa, s.estado_efectivo)["nombre"]}' for s in del_proyecto)
+                      if distintos else info['nombre'])
         puntos.append({
             'id': p.pk, 'lat': float(u.lat), 'lon': float(u.lon), 'nombre': p.nombre, 'codigo': p.codigo,
-            'estado_txt': p.get_estado_display(), 'color': p.estado_info['hex'], 'tipo': p.tipo.nombre if p.tipo_id else sin_tipo,
+            'estado_txt': estado_txt, 'color': info['hex'], 'tipo': p.tipo.nombre if p.tipo_id else sin_tipo,
             'url': reverse('reg_construccion_base:detalle', args=[v.pk]), 'detalle': ' · '.join(detalle),
         })
     return puntos
@@ -146,7 +165,5 @@ def contexto_inicio(user, empresa):
     ctx['puntos'] = ctx['puntos_cb']
     acciones = [{'url': reverse('reg_construccion_base:lista'), 'texto': 'Reportes de Campo', 'icono': 'building', 'primaria': True},
                 {'url': reverse('reg_construccion_base:hallazgos'), 'texto': 'Observaciones', 'icono': 'eye'}]
-    if tiene_capacidad(user, 'reg.activar', empresa):
-        acciones.append({'url': reverse('reg_construccion_base:nueva'), 'texto': 'Nuevo reporte de Campo', 'icono': 'plus'})
     ctx['acciones'] = acciones
     return ctx

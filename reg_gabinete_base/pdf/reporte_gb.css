@@ -13,7 +13,15 @@
 .nota-metodo { font-size: 6.5pt; color: #666666; }
 .firma-img { width: 160pt; }
 
-.estado-general { margin: 3mm 0 1mm; }
+.estado-general { margin: 1mm 0 2mm; padding: 2.5mm 3.5mm; border: .5pt solid; border-radius: 6pt; break-inside: avoid; }
+.estado-titulo { font-size: 12pt; font-weight: 800; }
+.estado-signo { display: inline-block; width: 13pt; height: 13pt; line-height: 13pt; margin-right: 3pt; border-radius: 50%; border: 1pt solid; text-align: center; font-size: 9pt; }
+.estado-motivo { margin-top: 1mm; font-size: 8.5pt; color: #374151; }
+.estado-ok { color: #166534; border-color: #d1d5db; }   /* en plazo: sin fondo, solo el texto y el check en verde */
+.estado-alerta, .estado-parcial { color: #9a3412; background: #ffedd5; border-color: #fdba74; }
+.estado-vacio { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
+#calidad .col-cod { width: 1.7cm; }
+#calidad td.codigo { white-space: nowrap; padding-right: 4pt; }
 
 /* Descripción del proyecto: última fila del cuadro «Proyecto», a todo el ancho del cuadro, con título y texto con sangría. */
 /* Avance financiero: etiquetas largas («Desembolsado total (anticipo + planillas pagadas)») en una sola línea. */
@@ -26,6 +34,8 @@
 .fichas .datos-2col th, .fichas .datos-2col td, .desc-titulo, .desc-texto { font-weight: 400; }
 .marca-alerta { color: #9a3412; background: #ffedd5; }
 .cifra-detalle .marca { font-weight: bold; margin-right: 2pt; }
+/* Un monto de millones no cabe en la tarjeta con la letra normal (21 pt): se reduce solo ese, sin redondear. */
+.cifra.cifra-larga { font-size: 16pt; line-height: 1.45; white-space: nowrap; }
 .grupo-nota { font-weight: normal; color: #6b7280; }
 /* Plazo e hitos: el estado («Cumplido con atraso», «En riesgo»…) cabe en una sola línea. */
 .tabla-hallazgos .col-estado { width: 3.8cm; }
@@ -33,7 +43,7 @@
 .tabla-hallazgos .col-estado, .tabla-hallazgos td .marca, .tabla-hallazgos td.nowrap { white-space: nowrap; }   /* «En revisión» en una sola línea */
 /* Cierre del reporte: conclusiones, recomendaciones y firma van juntas en una misma hoja. */
 .cierre { break-inside: avoid; }
-.cierre .firmas { margin-top: 4.2cm; }   /* más espacio para firmar a mano antes de la línea */
+.cierre .firmas { margin-top: 2.6cm; }   /* más espacio para firmar a mano antes de la línea */
 /* La firma nunca queda sola en una hoja: viaja con las últimas líneas de las recomendaciones. */
 .cierre .parrafos { break-after: avoid; }
 .cierre .parrafos p { orphans: 3; widows: 3; }
@@ -65,3 +75,20 @@
 .cifras td.cifra-info .cifra { color: #1e40af; }
 .marca-info { color: #1e40af; background: #dbeafe; border-color: #93c5fd; }
 .leyenda-tonos .marca { margin: 0 1pt; }
+.fichas .datos-2col td.titulo-proyecto { font-weight: 400; }   /* en este PDF los cuadros no llevan negrilla */
+.fichas .datos-2col td.supervisor { font-weight: 700; }
+.tabla-hallazgos .col-que { width: 3.6cm; }
+/* Cuadro de ítems de una solicitud: recuadro con título, para que sus columnas no se lean como las de la tabla de arriba. */
+.items-cambio { margin: 1.5mm 0 2.5mm; padding: 1.5mm 2mm; border: .5pt solid #9ca3af; border-radius: 4pt; break-inside: avoid; }
+.items-cambio-titulo { margin: 0 0 1mm; font-size: 7.5pt; font-weight: 700; color: #111827; }
+.items-cambio .tabla-items-cambio { margin: 0; }
+.items-cambio .tabla-items-cambio tbody td { border-left: 0; border-right: 0; }
+.items-cambio .tabla-items-cambio td:first-child { white-space: nowrap; }
+/* Lo que este reporte dice de una observación: recuadro con franja y título, distinto del texto de Campo de arriba. */
+.nota-reporte { margin: 1mm 0 2mm; padding: 1.5mm 2.5mm; border-left: 2.5pt solid #9ca3af; background: #f3f4f6; border-radius: 3pt; font-size: 8pt; color: #111827; }   /* gris: sin vencer */
+.nota-reporte p { margin: 0; }
+.nota-reporte p.nota-reporte-titulo { margin: 0 0 .8mm; font-size: 7pt; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+.nota-comentario { background: #fef9c3; border-color: #ca8a04; }
+.nota-comentario .nota-reporte-titulo { color: #854d0e; }
+.nota-cierre { background: #dcfce7; border-color: #16a34a; }
+.nota-cierre .nota-reporte-titulo { color: #166534; }

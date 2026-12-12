@@ -142,6 +142,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Menú lateral contraído (escritorio): solo iconos. Se recuerda en este navegador.
+  var menuManual = false, contraerMenu = null;
   document.querySelectorAll('[data-accion="colapsar-menu"]').forEach(function (b) {
     function pintar() {
       var c = html.classList.contains('sidebar-colapsado');
@@ -153,9 +154,26 @@ document.addEventListener('DOMContentLoaded', function () {
     b.addEventListener('click', function () {
       var c = html.classList.toggle('sidebar-colapsado');
       try { localStorage.setItem('menu-colapsado', c ? '1' : '0'); } catch (e) {}
+      menuManual = true;   // la persona decidió: ya no se contrae solo en esta pantalla
       pintar();
     });
+    contraerMenu = function () { html.classList.add('sidebar-colapsado'); pintar(); };   // sin guardar: solo esta pantalla
   });
+
+  // Pantallas con una tabla ancha (`[data-menu-auto]`, p. ej. Usuarios): si no entra a lo ancho con el menú abierto, el menú se
+  // contrae solo para darle sitio. No se recuerda (otra pantalla vuelve a lo que la persona eligió) y, si ella lo vuelve a
+  // abrir a mano, no se vuelve a contraer.
+  function menuAuto() {
+    if (menuManual || html.classList.contains('sidebar-colapsado') || !contraerMenu) return;
+    if (!window.matchMedia('(min-width: 768px)').matches) return;   // en el móvil el menú ya es un panel aparte
+    var ancho = Array.prototype.some.call(document.querySelectorAll('[data-menu-auto]'), function (z) {
+      return z.clientWidth > 0 && z.scrollWidth > z.clientWidth + 1;
+    });
+    if (ancho) contraerMenu();
+  }
+  menuAuto();
+  window.addEventListener('load', menuAuto);
+  window.addEventListener('resize', menuAuto);
 
   document.querySelectorAll('[data-accion="menu"]').forEach(function (b) {
     b.addEventListener('click', function () { abrir(sidebar.classList.contains('-translate-x-full')); });
@@ -287,6 +305,72 @@ document.addEventListener('DOMContentLoaded', function () {
     if (b) b.closest('.aviso, .alert').remove();
   });
 
+  // Al abrir una pantalla con una fila elegida (tr[aria-current]) dentro de una tabla con scroll propio, se lleva esa fila
+  // a la vista: la página se recarga al elegir y el scroll de la tabla volvería arriba, dejando la elegida fuera de pantalla.
+  function verFilaElegida() {
+    var fila = document.querySelector('tr[aria-current="true"]');
+    var caja = fila && fila.closest('.overflow-y-auto');
+    if (!caja) return;
+    var f = fila.getBoundingClientRect(), c = caja.getBoundingClientRect();
+    if (f.top < c.top || f.bottom > c.bottom) caja.scrollTop += (f.top - c.top) - (c.height - f.height) / 2;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verFilaElegida); else verFilaElegida();
+
+  // Autoscroll al arrastrar (regla de interfaz: TODO lo que se arrastra para ordenar lo usa; ver CLAUDE.md). Mientras dura el arrastre,
+  // si el cursor está cerca del borde de la caja con scroll que tiene debajo (o de la ventana) esta se desplaza sola, más rápido
+  // cuanto más cerca del borde, aunque el cursor se quede quieto. Uso: `autoscrollArrastre.iniciar(lista, item, {extremos})` al empezar
+  // (Sortable `onStart` o `dragstart`) y `autoscrollArrastre.detener()` al terminar. `extremos` = selector de las filas de la lista: con la
+  // tabla ya en el tope y el cursor por encima de la primera fila (el encabezado fijo no es fila) el elemento pasa a ser el primero; igual abajo.
+  window.autoscrollArrastre = (function () {
+    var ZONA = 80, VMAX = 18, x = 0, y = 0, raf = 0, cfg = null;
+    function mover(e) {
+      var p = e.touches && e.touches[0] ? e.touches[0] : e;
+      if (p.clientY || p.clientX) { x = p.clientX; y = p.clientY; }
+    }
+    function velocidad(d) { return Math.round(VMAX * Math.min(1, Math.max(0.15, (ZONA - d) / ZONA))); }
+    function desplazable(el) {
+      for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) return el;
+      }
+      return null;
+    }
+    function paso() {
+      if (!cfg) return;
+      var propia = desplazable(cfg.lista), rp = propia && propia.getBoundingClientRect();
+      var caja = propia && y > rp.top - 40 && y < rp.bottom + 40 ? propia : desplazable(document.elementFromPoint(x, y));
+      var hecho = false;
+      if (caja) {
+        var r = caja.getBoundingClientRect(), alto = Math.min(r.bottom, window.innerHeight), tope = Math.max(r.top, 0);
+        if (y < tope + ZONA && caja.scrollTop > 0) { caja.scrollTop -= velocidad(Math.max(0, y - tope)); hecho = true; }
+        else if (y > alto - ZONA && caja.scrollTop + caja.clientHeight < caja.scrollHeight - 1) { caja.scrollTop += velocidad(Math.max(0, alto - y)); hecho = true; }
+        if (cfg.extremos && caja === propia) {
+          var filas = Array.prototype.filter.call(cfg.lista.children, function (f) { return f.matches(cfg.extremos); });
+          var primera = filas[0], ultima = filas[filas.length - 1];
+          if (primera && ultima) {
+            if (caja.scrollTop <= 0 && y < primera.getBoundingClientRect().top && cfg.item !== primera) cfg.lista.insertBefore(cfg.item, primera);
+            else if (caja.scrollTop + caja.clientHeight >= caja.scrollHeight - 1 && y > ultima.getBoundingClientRect().bottom && cfg.item !== ultima) cfg.lista.appendChild(cfg.item);
+          }
+        }
+      }
+      if (!hecho) {   // sin caja con scroll que atender: la propia ventana
+        if (y < ZONA) window.scrollBy(0, -velocidad(y));
+        else if (y > window.innerHeight - ZONA) window.scrollBy(0, velocidad(window.innerHeight - y));
+      }
+      raf = requestAnimationFrame(paso);
+    }
+    return {
+      iniciar: function (lista, item, opciones) {
+        cfg = { lista: lista, item: item, extremos: opciones && opciones.extremos };
+        ['dragover', 'drag', 'pointermove', 'touchmove'].forEach(function (t) { document.addEventListener(t, mover, true); });
+        cancelAnimationFrame(raf); raf = requestAnimationFrame(paso);
+      },
+      detener: function () {
+        cfg = null; cancelAnimationFrame(raf);
+        ['dragover', 'drag', 'pointermove', 'touchmove'].forEach(function (t) { document.removeEventListener(t, mover, true); });
+      }
+    };
+  })();
+
   // Filas enlazadas: <tr data-href="…"> abre su destino al hacer click en cualquier parte de la fila
   // (los enlaces, botones y campos de dentro conservan su propio comportamiento).
   document.addEventListener('click', function (e) {
@@ -295,8 +379,41 @@ document.addEventListener('DOMContentLoaded', function () {
     if (window.getSelection && String(window.getSelection())) return;   // no robar la selección de texto
     var destino = fila.getAttribute('data-href');
     if (e.ctrlKey || e.metaKey) window.open(destino, '_blank', 'noopener');
-    else window.location.href = destino;
+    else if (!navegarSuave(destino)) window.location.href = destino;
   });
+
+  // Elegir una fila que solo cambia la consulta de la misma pantalla (p. ej. el servicio elegido) no recarga la página:
+  // se vuelven a pedir las zonas [data-refrescar] y se conserva el scroll de la tabla, así nada parpadea ni desaparece.
+  // Devuelve false si no aplica (otra pantalla o sin zonas): quien llama navega de la forma normal.
+  function navegarSuave(destino) {
+    var url = new URL(destino, window.location.href);
+    if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return false;
+    var zonas = document.querySelectorAll('[data-refrescar]');
+    if (!zonas.length || !window.fetch || !window.DOMParser) return false;
+    var desplazamientos = Array.prototype.map.call(zonas, function (z) {
+      return Array.prototype.map.call(z.querySelectorAll('.overflow-y-auto'), function (c) { return c.scrollTop; });
+    });
+    fetch(url.pathname + url.search, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { if (!r.ok) throw new Error('navegar'); return r.text(); })
+      .then(function (html) {
+        var nuevo = new DOMParser().parseFromString(html, 'text/html');
+        zonas.forEach(function (z, i) {
+          var otra = nuevo.querySelector('[data-refrescar="' + z.getAttribute('data-refrescar') + '"]');
+          if (!otra) return;
+          z.innerHTML = otra.innerHTML;
+          Array.prototype.forEach.call(z.querySelectorAll('.overflow-y-auto'), function (c, j) { c.scrollTop = desplazamientos[i][j] || 0; });
+        });
+        history.pushState({ suave: 1 }, '', url.pathname + url.search + url.hash);
+        navegoSuave = true;
+        verFilaElegida();
+        var ancla = url.hash && document.querySelector(url.hash);
+        if (ancla) ancla.scrollIntoView({ block: 'nearest' });
+      })
+      .catch(function () { window.location.href = destino; });
+    return true;
+  }
+  var navegoSuave = false;
+  window.addEventListener('popstate', function () { if (navegoSuave) window.location.reload(); });
 
 
   // Formularios AJAX: <form data-ajax> se envía con fetch y la página NO se recarga (se conserva el desplazamiento).
@@ -305,6 +422,14 @@ document.addEventListener('DOMContentLoaded', function () {
   // refresca igual, para que los campos vuelvan al valor real.
   function enviarForm(form) {
     if (form.hasAttribute('data-ajax') && form.requestSubmit) form.requestSubmit(); else form.submit();
+  }
+
+  // Tras refrescar, una fila recién creada (.fila-parpadeo) se lleva a la vista si no está en pantalla.
+  function verFilaNueva() {
+    var fila = Array.prototype.filter.call(document.querySelectorAll('.fila-parpadeo'), function (el) { return el.getClientRects().length; })[0];
+    if (!fila) return;
+    var r = fila.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) fila.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   function refrescarZonas() {
@@ -365,6 +490,23 @@ document.addEventListener('DOMContentLoaded', function () {
         var otro = form.elements[c[0]];                                          // select, o grupo de botones
         return !!otro && otro.value === c[1];
       });
+    });
+  });
+
+  // Botón que solo se habilita si el formulario cambió: <form data-guardar-si-cambia> … <button data-si-cambia disabled>.
+  // Si se vuelve al valor original, se deshabilita otra vez.
+  function revisarCambios(form) {
+    var cambio = Array.prototype.some.call(form.elements, function (el) {
+      if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+      if (el.tagName === 'SELECT') return Array.prototype.some.call(el.options, function (o) { return o.selected !== o.defaultSelected; });
+      return el.type !== 'hidden' && 'defaultValue' in el && el.value !== el.defaultValue;
+    });
+    form.querySelectorAll('[data-si-cambia]').forEach(function (b) { b.disabled = !cambio; });
+  }
+  ['input', 'change'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      var form = e.target && e.target.closest && e.target.closest('form[data-guardar-si-cambia]');
+      if (form) revisarCambios(form);
     });
   });
 
@@ -440,7 +582,7 @@ document.addEventListener('DOMContentLoaded', function () {
     e.preventDefault();
     if (form.dataset.enviando) return;
     form.dataset.enviando = '1';
-    var datos = new FormData(form);   // ANTES de deshabilitar: un campo deshabilitado no se envía (ni el token CSRF)
+    var datos = e.submitter ? new FormData(form, e.submitter) : new FormData(form);   // con el botón que envió (name/value)   // ANTES de deshabilitar: un campo deshabilitado no se envía (ni el token CSRF)
     var controles = form.querySelectorAll('select, input, button');
     controles.forEach(function (c) { c.disabled = true; });
     fetch(form.action, {
@@ -455,10 +597,17 @@ document.addEventListener('DOMContentLoaded', function () {
       })
       .then(function (d) {
         (d.mensajes || []).forEach(function (m) { window.avisar(m.texto, m.tipo); });
+        // El servidor puede indicar la pantalla que mostrará el resultado (p. ej. los reportes del servicio recién usado).
+        if (d.ok && d.url) {   // conserva el resto de la consulta (orden, búsqueda) y cambia solo lo que indica el servidor
+          var destino = new URL(d.url, window.location.href), actual = new URL(window.location.href);
+          actual.searchParams.forEach(function (v, k) { if (!destino.searchParams.has(k) && k !== 'estado' && k !== 'desde' && k !== 'hasta' && k !== 'page') destino.searchParams.set(k, v); });
+          if (destino.search !== actual.search) history.pushState(null, '', destino.pathname + destino.search + '#reportes');
+        }
         if (!d.ok && !(d.mensajes || []).length) window.avisar('No se pudo guardar el cambio.', 'error');
       })
       .catch(function () { window.avisar('No se pudo guardar el cambio. Revisa tu conexión.', 'error'); })
       .then(function () { return refrescarZonas(); })
+      .then(function () { verFilaNueva(); })
       .catch(function () { /* sin refresco: la persona puede recargar a mano */ })
       .then(function () {
         delete form.dataset.enviando;
@@ -581,4 +730,32 @@ document.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('[data-imprimir]')) window.print();
   });
+})();
+
+// Tabla larga (`.tabla-larga`): cuando su encabezado llega arriba y se queda fijo, la tarjeta recibe `data-fijo` y el
+// encabezado proyecta una sombra más fuerte (CSS) para que se note que está por encima de las filas.
+(function () {
+  function iniciar() {
+    if (!('IntersectionObserver' in window)) return;
+    var obs = new IntersectionObserver(function (entradas) {
+      entradas.forEach(function (en) {
+        var tarjeta = en.target.parentElement;
+        if (!tarjeta) return;
+        // El centinela queda por encima del borde visible del contenedor de scroll → el encabezado está fijo.
+        // (El borde visible es el del contenedor de scroll, no el de la ventana: basta con que haya salido por arriba.)
+        var arriba = !en.isIntersecting && en.boundingClientRect.top < window.innerHeight / 2;
+        tarjeta.toggleAttribute('data-fijo', arriba);
+      });
+    });
+    document.querySelectorAll('.table-card.tabla-larga').forEach(function (tarjeta) {
+      var tabla = tarjeta.querySelector('table');
+      if (!tabla || tarjeta.querySelector(':scope > .fijo-centinela')) return;
+      var c = document.createElement('div');
+      c.className = 'fijo-centinela';
+      c.setAttribute('aria-hidden', 'true');
+      tarjeta.insertBefore(c, tarjeta.firstChild);
+      obs.observe(c);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

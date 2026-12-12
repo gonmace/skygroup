@@ -1,0 +1,57 @@
+{# Campos de un servicio en las ventanas «Editar servicio» y «Agregar servicio» (reg_base/proyecto.html), por secciones: Servicio · Respaldo · [Supervisión] · Equipo. Usa: pre (prefijo de los nombres: «s<pk>» o «nuevo»), v_nombre, v_contratista (id), v_contratista_obj (el actual, por si ya no está activo), v_contrato, v_oc, e_nombre, e_contratista, e_oc (errores), con_supervision, clave_equipo, sup_marcados, esp_marcados, contratistas, tipos_activos, supervisores, especialistas. #}
+<section class="grid gap-3">
+  <h4 class="text-xs font-semibold uppercase tracking-wide text-base-content/60">Servicio</h4>
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div>
+      <label for="{{ pre }}-nombre" class="mb-1 block text-sm font-medium">Nombre del servicio<span class="text-error" aria-hidden="true"> *</span></label>
+      <input id="{{ pre }}-nombre" type="text" name="{{ pre }}-nombre" value="{{ v_nombre|default:'' }}" maxlength="120" required placeholder="Construcción" class="input w-full" aria-describedby="{{ pre }}-ayuda-nombre">
+      <p id="{{ pre }}-ayuda-nombre" class="mt-1 text-xs text-base-content/70">Como en el contrato</p>
+      {% for e in e_nombre %}<p class="mt-1 text-sm text-error">{{ e }}</p>{% endfor %}
+    </div>
+    <div>
+      <label for="{{ pre }}-contratista" class="mb-1 block text-sm font-medium">Contratista</label>
+      <select id="{{ pre }}-contratista" name="{{ pre }}-contratista" data-contratistas class="select w-full">
+        <option value="">—</option>
+        {% for c in contratistas %}<option value="{{ c.pk }}"{% if c.pk|stringformat:"s" == v_contratista|stringformat:"s" %} selected{% endif %}>{{ c }}</option>{% endfor %}
+        {% if v_contratista_obj and v_contratista_obj not in contratistas %}<option value="{{ v_contratista_obj.pk }}" selected>{{ v_contratista_obj }}</option>{% endif %}
+      </select>
+      {% for e in e_contratista %}<p class="mt-1 text-sm text-error">{{ e }}</p>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="grid gap-3 border-t border-base-content/10 pt-4">
+  <h4 class="text-xs font-semibold uppercase tracking-wide text-base-content/60">Respaldo</h4>
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-start">
+    <div>
+      <span class="mb-1 block text-sm font-medium">Contrato</span>
+      <label for="{{ pre }}-con_contrato" class="flex h-10 cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" role="switch" id="{{ pre }}-con_contrato" name="{{ pre }}-con_contrato" class="toggle toggle-success toggle-sm"{% if v_contrato %} checked{% endif %}>
+        Cuenta con contrato
+      </label>
+    </div>
+    <div>
+      <label for="{{ pre }}-numero_oc" class="mb-1 block text-sm font-medium">N.º de OC</label>
+      <input id="{{ pre }}-numero_oc" type="text" name="{{ pre }}-numero_oc" value="{{ v_oc|default:'' }}" maxlength="60" autocomplete="off" placeholder="Orden de compra" class="input w-full">
+      {% for e in e_oc %}<p class="mt-1 text-sm text-error">{{ e }}</p>{% endfor %}
+    </div>
+  </div>
+  <p class="text-xs text-base-content/70">Con o sin contrato, anota siempre el número de la orden de compra (OC).</p>
+  {% if v_inicio %}<p class="inline-flex flex-wrap items-center gap-2 text-sm"><span class="text-base-content/70">Inicio (orden de proceder):</span> <span class="badge badge-soft badge-info gap-1 px-3 py-3 text-base font-bold tabular-nums">{% include "components/icon.html" with name="calendar" cls="size-4" %} {{ v_inicio|date:"d/m/Y" }}</span></p>{% endif %}
+</section>
+
+{% if con_supervision %}
+<section class="grid gap-2 border-t border-base-content/10 pt-4">
+  <h4 class="text-xs font-semibold uppercase tracking-wide text-base-content/60">Supervisión</h4>
+  <div class="flex flex-wrap gap-x-5 gap-y-1" role="group" aria-label="Supervisión que se hace del servicio">
+    {% for t, nombre in tipos_activos %}
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="{{ pre }}-{{ t }}" class="checkbox checkbox-sm" checked> {{ nombre }}</label>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="grid gap-2 border-t border-base-content/10 pt-4">
+  <h4 class="text-xs font-semibold uppercase tracking-wide text-base-content/60">Equipo</h4>
+  {% include "reg_base/_equipo_casillas.html" with clave=clave_equipo %}
+</section>

@@ -1,15 +1,28 @@
 {% extends "shell.html" %}
-{% load interfaz %}
+{% load interfaz static %}
 {% block page_title %}Supervisión Gabinete{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-recordar-orden.js' %}"></script><script src="{% static 'js/vendor/sortable.min.js' %}" defer></script><script src="{% static 'js/reg-orden-resumen.js' %}?v=4" defer></script>{% endblock %}
 {% block content_main %}
 {% migas titulo="Supervisión Gabinete" %}
 {% pestanas pestanas %}
+<div class="group" data-orden-resumen data-url="{% url 'reg_base:orden_resumen' %}"{% if cab.activo %} data-quitar="{{ cab.quitar }}"{% endif %}>
 <div class="mb-3 flex items-center gap-2 sm:mb-4">
   <form method="get" class="flex min-w-0 flex-1 items-center gap-2">
-    {% if sel %}<input type="hidden" name="servicio" value="{{ sel }}">{% endif %}
+    <span data-refrescar="elegido" class="contents">{% if sel %}<input type="hidden" name="servicio" value="{{ sel }}">{% endif %}</span>
     <input type="search" name="q" value="{{ q }}" placeholder="Nombre o código…" aria-label="Buscar {{ termino_proyecto|lower }} por nombre o código" enterkeyhint="search" data-autobuscar="3" autocomplete="off" class="input input-bordered input-sm min-w-0 flex-1 sm:max-w-xs">
     <button class="btn btn-sm btn-compacto max-sm:px-2" title="Buscar" aria-label="Buscar">{% include "components/icon.html" with name="search" cls="size-4 sm:hidden" %}<span class="max-sm:hidden">Buscar</span></button>
   </form>
+  {% if servicios_gb %}
+  {% if puede_dia_corte %}
+  <form method="post" action="{% url 'reg_gabinete_base:dia_corte' %}" class="flex shrink-0 items-center gap-1.5 max-sm:hidden">{% csrf_token %}
+    <label for="dia-corte" class="text-xs text-base-content/70" title="Cada servicio debe tener un reporte con corte desde este día de cada semana; si no, el Resumen lo marca «Sin reporte de esta semana».">Corte semanal</label>
+    <select id="dia-corte" name="dia" class="select select-sm w-auto">{% for v, nombre in dias %}<option value="{{ v }}"{% if v == dia_corte %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select>
+    <button class="btn btn-sm btn-success px-2" title="Guardar el día de corte" aria-label="Guardar el día de corte">{% include "components/icon.html" with name="check" cls="size-4" %}</button>
+  </form>
+  {% else %}
+  <span class="inline-flex shrink-0 items-center gap-1 text-xs text-base-content/70 max-sm:hidden" title="Cada servicio debe tener un reporte con corte desde este día de cada semana; si no, el Resumen lo marca «Sin reporte de esta semana».">{% include "components/icon.html" with name="calendar" cls="size-4" %} Corte semanal: {{ dia_corte_nombre|lower }}</span>
+  {% endif %}
+  {% endif %}
 </div>
 
 {% if not servicios_gb and not q %}
@@ -18,53 +31,67 @@
 
 {# Servicios habilitados: misma tabla que la de proyectos de Supervisión Campo; elegir una fila filtra los reportes de abajo #}
 <div data-refrescar="servicios">
-<div class="table-card mb-6 hidden max-h-72 overflow-y-auto sm:block">
+<div class="table-card mb-6 hidden max-h-96 overflow-y-auto min-[1100px]:block" data-menu-auto>
   <table class="table table-pin-rows [&_:is(th,td)]:px-3">
-    <thead><tr><th class="w-full {% if varios %}py-1 leading-none{% endif %}"><span class="font-bold">{{ termino_proyecto }}</span>{% if varios %}<span class="mt-0.5 block text-[0.7rem] font-normal normal-case">Servicio</span>{% endif %}</th><th class="w-0 text-center">Estado</th><th class="w-0 text-center">Línea base</th><th class="w-0 text-center">Reportes</th><th class="w-0 text-center">Último corte</th><th class="w-0"><span class="sr-only">Acciones</span></th></tr></thead>
-    <tbody>
+    <thead><tr><th class="w-0 pl-2 pr-0"><span class="sr-only">Mover</span></th><th class="w-full {% if varios %}py-1 leading-none{% endif %}"><span class="font-bold">{% include "reg_base/_orden_th.html" with c=cab.proyecto texto=termino_proyecto %}</span>{% if varios %}<span class="mt-0.5 block text-[0.7rem] font-normal normal-case">Servicio</span>{% endif %}</th><th class="w-0 text-center">{% include "reg_base/_orden_th.html" with c=cab.estado texto="Estado" %}</th><th class="w-0 text-center">{% include "reg_base/_orden_th.html" with c=cab.base texto="Línea base" %}</th><th class="w-0 text-center">{% include "reg_base/_orden_th.html" with c=cab.reportes texto="Reportes" %}</th><th class="w-0 text-center">{% include "reg_base/_orden_th.html" with c=cab.corte texto="Último corte" %}</th><th class="w-0"><span class="sr-only">Acciones</span></th></tr></thead>
+    <tbody data-orden-lista>
     {% for f in servicios_gb %}
-      <tr data-href="?{% if q %}q={{ q|urlencode }}&{% endif %}servicio={{ f.s.pk }}#reportes" class="hover cursor-pointer {% if f.s.pk == sel %}bg-primary/10 font-semibold{% endif %}">
+      <tr data-proyecto="{{ f.s.proyecto_id }}" data-href="?{% if q %}q={{ q|urlencode }}&{% endif %}servicio={{ f.s.pk }}#reportes" class="hover cursor-pointer{% if f.clase == 'badge-error' %} fila-estado fila-estado-vacio{% elif f.clase == 'badge-warning' %} fila-estado fila-estado-parcial{% elif f.clase == 'badge-success' %} fila-estado fila-estado-ok{% endif %} {% if f.s.pk == sel %}bg-primary/10 font-semibold outline outline-2 -outline-offset-2 outline-primary/60{% endif %}"{% if f.s.pk == sel %} aria-current="true"{% endif %}>
+        <td class="w-0 pl-2 pr-0">{% include "reg_base/_asa.html" with nombre=f.s.proyecto.nombre %}</td>
         <td class="{% if f.s.proyecto_id in varios %}py-1.5 {% endif %}leading-tight"><a class="link font-medium" href="?{% if q %}q={{ q|urlencode }}&{% endif %}servicio={{ f.s.pk }}#reportes">{{ f.s.proyecto.codigo|default:f.s.proyecto.nombre }}</a>{% if f.s.proyecto.codigo %} <span class="text-sm text-base-content/60">{{ f.s.proyecto.nombre }}</span>{% endif %}{% if f.s.proyecto_id in varios %}<span class="block text-xs font-normal leading-none text-info" title="Servicio">{{ f.s.nombre }}</span>{% endif %}</td>
         <td class="whitespace-nowrap text-center"{% if f.estado_detalle %} title="{{ f.estado_detalle }}"{% endif %}><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm"><span class="size-2 shrink-0 rounded-full {{ f.estado_info.barra }}" aria-hidden="true"></span>{{ f.estado_info.nombre }}</span></td>
-        <td class="whitespace-nowrap text-center"><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm"><span class="size-2 shrink-0 rounded-full {% if f.clase == 'badge-success' %}bg-success{% elif f.clase == 'badge-warning' %}bg-warning{% else %}bg-error{% endif %}" aria-hidden="true"></span>{{ f.estado }}{% if f.version %}<span class="text-xs text-base-content/60" title="Versión de la línea base con la que miden los reportes">· {{ f.version }}</span>{% endif %}</span></td>
+        <td class="whitespace-nowrap text-center"><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm"><span class="shrink-0 {% if f.clase == 'badge-success' %}text-success{% elif f.clase == 'badge-warning' %}text-warning{% else %}text-error{% endif %}" aria-hidden="true">{% include "components/icon.html" with name="linea-base" cls="size-4" %}</span>{{ f.estado }}{% if f.version %}<span class="text-xs text-base-content/60" title="Versión de la línea base con la que miden los reportes">· {{ f.version }}</span>{% endif %}</span></td>
         <td class="text-center tabular-nums"{% if f.borradores %} title="{{ f.borradores }} en borrador"{% endif %}>{{ f.n_reportes }}</td>
         <td class="whitespace-nowrap text-center text-sm tabular-nums">{{ f.ultimo|date:"d/m/Y"|default:"—" }}</td>
         <td class="whitespace-nowrap text-right">
-          {% if f.ver_base and f.actualizar.1 != f.ver_base %}<a href="{{ f.ver_base }}" class="btn-icono icono-ver" title="Ver la línea base" aria-label="Ver la línea base">{% include "components/icon.html" with name="eye" cls="size-5" %}</a>{% endif %}
-          {% if f.actualizar %}<a href="{{ f.actualizar.1 }}" class="btn-icono{% if f.actualizar.2 %} icono-por-aprobar{% endif %}" title="{{ f.actualizar.0 }}" aria-label="{{ f.actualizar.0 }}">{% include "components/icon.html" with name=f.actualizar.2|yesno:"check-circle,layers" cls="size-5" %}</a>{% endif %}
-          {% if f.accion.2 == 'plus' %}<form method="post" action="{% url 'reg_gabinete_base:crear' %}" data-ajax class="inline">{% csrf_token %}<input type="hidden" name="servicio" value="{{ f.s.pk }}"><button class="btn-icono icono-ok" title="Crear el reporte de hoy" aria-label="Crear el reporte de hoy">{% include "components/icon.html" with name="plus" cls="size-5" %}</button></form>
-          {% elif f.accion %}<a href="{{ f.accion.1 }}" class="btn-icono {% if f.accion.2 == 'pencil' %}icono-editar{% else %}icono-ok{% endif %}" title="{{ f.accion.0 }}" aria-label="{{ f.accion.0 }}">{% include "components/icon.html" with name=f.accion.2 cls="size-5" %}</a>
+          {% if f.ver_base and f.actualizar.1 != f.ver_base and not f.actualizar_abierta %}<a href="{{ f.ver_base }}" class="btn-icono icono-ok" title="Ver la línea base (desde ahí se actualiza)" aria-label="Ver la línea base">{% include "components/icon.html" with name="linea-base" cls="size-5" %}</a>{% endif %}
+          {% if f.actualizar and f.actualizar_abierta %}<a href="{{ f.actualizar.1 }}" class="btn-icono{% if f.actualizar.2 %} icono-por-aprobar{% endif %}" title="{{ f.actualizar.0 }}" aria-label="{{ f.actualizar.0 }}">{% include "components/icon.html" with name=f.actualizar.2|yesno:"check-circle,linea-base" cls="size-5" %}</a>{% endif %}
+          {% if f.accion.2 == 'plus' and f.pg.habilitado %}<form method="post" action="{% url 'reg_gabinete_base:crear' %}" data-ajax class="inline">{% csrf_token %}<input type="hidden" name="servicio" value="{{ f.s.pk }}"><button class="btn-icono icono-ok" title="Crear el reporte de hoy" aria-label="Crear el reporte de hoy">{% include "components/icon.html" with name="plus" cls="size-5" %}</button></form>
+          {% elif f.accion and f.accion.2 == 'plus' %}<a href="{{ f.accion.1 }}" class="btn btn-sm btn-error gap-1 whitespace-nowrap" title="Sin ella no se pueden crear reportes">{% include "components/icon.html" with name="linea-base" cls="size-4" %} {{ f.accion.0 }}</a>
+          {% elif f.accion and f.accion.2 == 'pencil' %}<a href="{{ f.accion.1 }}" class="btn btn-sm btn-warning gap-1 whitespace-nowrap">{% include "components/icon.html" with name="linea-base" cls="size-4" %} {{ f.accion.0 }}</a>
+          {% elif f.accion %}<a href="{{ f.accion.1 }}" class="btn-icono icono-ok" title="{{ f.accion.0 }}" aria-label="{{ f.accion.0 }}">{% include "components/icon.html" with name=f.accion.2 cls="size-5" %}</a>
           {% elif not f.pg or not f.pg.habilitado %}<span class="text-base-content/40" title="La prepara el Coordinador o el supervisor del servicio">{% include "components/icon.html" with name="lock" cls="size-5" %}</span>{% endif %}
         </td>
       </tr>
-    {% empty %}<tr><td colspan="6" class="py-8 text-center text-base-content/60">No hay servicios{% if q %} con esa búsqueda{% endif %}.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="7" class="py-8 text-center text-base-content/60">No hay servicios{% if q %} con esa búsqueda{% endif %}.</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
 
-<ul class="mb-4 space-y-2 sm:hidden">
+<ul class="mb-4 grid grid-cols-1 gap-2 min-[700px]:grid-cols-2 min-[1100px]:hidden" data-orden-lista>
   {% for f in servicios_gb %}
-  <li class="superficie px-3 py-2 {% if f.s.pk == sel %}sitio-elegido{% endif %}">
+  <li data-proyecto="{{ f.s.proyecto_id }}" class="relative superficie px-3 py-2{% if f.clase == 'badge-error' %} tarjeta-franja fila-estado-vacio{% elif f.clase == 'badge-warning' %} tarjeta-franja fila-estado-parcial{% elif f.clase == 'badge-success' %} tarjeta-franja fila-estado-ok{% endif %} {% if f.s.pk == sel %}sitio-elegido{% endif %}">
+    <span class="absolute right-1.5 top-1.5">{% include "reg_base/_asa.html" with nombre=f.s.proyecto.nombre %}</span>
     <a class="block" href="?{% if q %}q={{ q|urlencode }}&{% endif %}servicio={{ f.s.pk }}#reportes"{% if f.s.pk == sel %} aria-current="true"{% endif %}>
-      <div class="flex items-center gap-1.5 truncate">{% if f.s.pk == sel %}<span class="sitio-elegido-marca" title="Elegido">{% include "components/icon.html" with name="check" cls="size-3.5" %}<span class="sr-only">Elegido:</span></span>{% endif %}<span class="truncate"><span class="font-medium">{{ f.s.proyecto.codigo|default:f.s.proyecto.nombre }}</span>{% if f.s.proyecto.codigo %} <span class="text-sm text-base-content/60">{{ f.s.proyecto.nombre }}</span>{% endif %}</span></div>
-      {% if f.s.proyecto_id in varios %}<div class="truncate text-xs text-base-content/60">{{ f.s.nombre }}</div>{% endif %}
+      {# El nombre ocupa todo el ancho (sin recortar) y, con varios servicios, se nombra el servicio debajo #}
+      <div class="flex items-start gap-1.5">{% if f.s.pk == sel %}<span class="sitio-elegido-marca mt-0.5" title="Elegido">{% include "components/icon.html" with name="check" cls="size-3.5" %}<span class="sr-only">Elegido:</span></span>{% endif %}<span class="min-w-0 break-words leading-tight"><span class="font-medium">{{ f.s.proyecto.codigo|default:f.s.proyecto.nombre }}</span>{% if f.s.proyecto.codigo %} <span class="text-sm text-base-content/60">{{ f.s.proyecto.nombre }}</span>{% endif %}{% if f.s.proyecto_id in varios %}<span class="block text-xs text-base-content/70">{{ f.s.nombre }}</span>{% endif %}</span></div>
       <div class="mt-1 flex items-center gap-2 text-xs">
         {% if f.fase_info %}<span class="truncate">{{ f.fase_info.nombre }}</span>{% endif %}
         <span class="inline-flex shrink-0 items-center gap-1.5"{% if f.estado_detalle %} title="{{ f.estado_detalle }}"{% endif %}><span class="size-2 shrink-0 rounded-full {{ f.estado_info.barra }}" aria-hidden="true"></span>{{ f.estado_info.nombre }}</span>
       </div>
       <div class="mt-1 flex items-center gap-2 text-xs">
-        <span class="inline-flex shrink-0 items-center gap-1.5"><span class="size-2 shrink-0 rounded-full {% if f.clase == 'badge-success' %}bg-success{% elif f.clase == 'badge-warning' %}bg-warning{% else %}bg-error{% endif %}" aria-hidden="true"></span>{{ f.estado }}{% if f.version %} · {{ f.version }}{% endif %}</span>
+        <span class="inline-flex shrink-0 items-center gap-1.5"><span class="shrink-0 {% if f.clase == 'badge-success' %}text-success{% elif f.clase == 'badge-warning' %}text-warning{% else %}text-error{% endif %}" aria-hidden="true">{% include "components/icon.html" with name="linea-base" cls="size-4" %}</span>{{ f.estado }}{% if f.version %} · {{ f.version }}{% endif %}</span>
         <span class="ml-auto shrink-0 tabular-nums text-base-content/60">{{ f.n_reportes }} rep.{% if f.ultimo %} · {{ f.ultimo|date:"d/m/y" }}{% endif %}</span>
       </div>
     </a>
-    {% if f.accion or f.actualizar %}<div class="flex justify-end gap-1">{% if f.actualizar %}<a href="{{ f.actualizar.1 }}" class="btn btn-xs gap-1 {% if f.actualizar.2 %}btn-warning{% else %}btn-ghost{% endif %}">{% include "components/icon.html" with name=f.actualizar.2|yesno:"check-circle,layers" cls="size-4" %} {{ f.actualizar.0 }}</a>{% endif %}{% if f.accion.2 == 'plus' %}<form method="post" action="{% url 'reg_gabinete_base:crear' %}" data-ajax>{% csrf_token %}<input type="hidden" name="servicio" value="{{ f.s.pk }}"><button class="btn btn-ghost btn-xs gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Crear el reporte de hoy</button></form>{% elif f.accion %}<a href="{{ f.accion.1 }}" class="btn btn-ghost btn-xs gap-1">{% include "components/icon.html" with name=f.accion.2 cls="size-4" %} {{ f.accion.0 }}</a>{% endif %}</div>{% endif %}
+    {% if f.accion or f.actualizar or f.ver_base %}<div class="flex justify-end gap-1">{% if f.ver_base and not f.actualizar_abierta %}<a href="{{ f.ver_base }}" class="btn btn-xs btn-success gap-1">{% include "components/icon.html" with name="linea-base" cls="size-4" %} Ver línea base</a>{% endif %}{% if f.actualizar and f.actualizar_abierta %}<a href="{{ f.actualizar.1 }}" class="btn btn-xs gap-1 {% if f.actualizar.2 %}btn-warning{% else %}btn-ghost{% endif %}">{% include "components/icon.html" with name=f.actualizar.2|yesno:"check-circle,linea-base" cls="size-4" %} {{ f.actualizar.0 }}</a>{% endif %}{% if f.accion.2 == 'plus' and f.pg.habilitado %}<form method="post" action="{% url 'reg_gabinete_base:crear' %}" data-ajax>{% csrf_token %}<input type="hidden" name="servicio" value="{{ f.s.pk }}"><button class="btn btn-ghost btn-xs gap-1">{% include "components/icon.html" with name="plus" cls="size-4" %} Crear el reporte de hoy</button></form>{% elif f.accion %}<a href="{{ f.accion.1 }}" class="btn btn-ghost btn-xs gap-1">{% include "components/icon.html" with name=f.accion.2 cls="size-4" %} {{ f.accion.0 }}</a>{% endif %}</div>{% endif %}
   </li>
   {% empty %}<li class="rounded-box bg-base-100 py-8 text-center text-base-content/60">No hay servicios{% if q %} con esa búsqueda{% endif %}.</li>{% endfor %}
 </ul>
 </div>
 
 {# Los reportes solo se despliegan con un servicio elegido (como en Supervisión Campo) #}
-{% if sel %}
+<div data-refrescar="reportes">
+{% if sel_sin_base %}
+<div id="reportes" class="superficie flex flex-wrap items-center gap-3 p-4">
+  <span class="ficha {% if sel_sin_base.clase == 'badge-warning' %}text-warning{% else %}text-error{% endif %}">{% include "components/icon.html" with name="linea-base" cls="size-5" %}</span>
+  <div class="min-w-0 flex-1">
+    <p class="font-semibold">{{ sel_sin_base.s.proyecto.codigo|default:sel_sin_base.s.proyecto.nombre }}{% if varios and sel_sin_base.s.proyecto_id in varios %} · {{ sel_sin_base.s.nombre }}{% endif %}</p>
+    <p class="text-sm text-base-content/70">{% if sel_sin_base.clase == 'badge-warning' %}La línea base está en preparación: termínala y confírmala para poder crear reportes.{% else %}Este servicio aún no tiene línea base: prepárala para poder crear reportes.{% endif %}</p>
+  </div>
+  {% if sel_sin_base.accion %}<a href="{{ sel_sin_base.accion.1 }}" class="btn btn-sm {% if sel_sin_base.clase == 'badge-warning' %}btn-warning{% else %}btn-error{% endif %} gap-1">{% include "components/icon.html" with name="linea-base" cls="size-4" %} {{ sel_sin_base.accion.0 }}</a>{% endif %}
+</div>
+{% elif sel %}
 {# Reportes: misma estructura que la lista de Supervisión Campo (filtros arriba, tabla con franja de estado, tarjetas en el móvil) #}
 <div id="reportes" class="mb-2 flex min-h-8 items-center justify-between gap-2">
   <h2 class="min-w-0 text-sm font-semibold leading-tight text-base-content/70">Reportes{% for pg in habilitados %}{% if pg.servicio_id == sel %} · {% if pg.proyecto.codigo %}{{ pg.proyecto.codigo }} {% endif %}<span class="font-normal">{{ pg.proyecto.nombre }}</span>{% if pg.proyecto_id in varios %}<span class="mt-0.5 block text-xs font-normal text-info">{{ pg.servicio.nombre }}</span>{% endif %}{% endif %}{% endfor %}</h2>
@@ -82,14 +109,14 @@
     <label class="text-xs text-base-content/60 max-sm:hidden">Hasta <input type="date" name="hasta" value="{{ hasta }}" class="input input-bordered input-sm w-auto"></label>
     <button class="btn btn-sm btn-compacto shrink-0">Filtrar</button>
   </form>
-  {% if actualizar_sel %}<a href="{{ actualizar_sel.1 }}" class="btn btn-sm relative shrink-0 gap-1{% if actualizar_sel.2 %} btn-warning{% endif %}" title="{{ actualizar_sel.0 }}{% if actualizar_sel.2 %}: está esperando tu aprobación{% else %}: un contrato modificatorio u otro documento aprobado cambia la línea base{% endif %}">{% include "components/icon.html" with name=actualizar_sel.2|yesno:"check-circle,layers" cls="size-4" %}<span class="max-sm:hidden">{{ actualizar_sel.0 }}</span>{% if actualizar_sel.2 %}<span class="punto-por-aprobar" aria-hidden="true"></span>{% endif %}</a>{% endif %}
+  {% if actualizar_sel and actualizar_sel_abierta %}<a href="{{ actualizar_sel.1 }}" class="btn btn-sm relative shrink-0 gap-1{% if actualizar_sel.2 %} btn-warning{% endif %}" title="{{ actualizar_sel.0 }}{% if actualizar_sel.2 %}: está esperando tu aprobación{% else %}: un contrato modificatorio u otro documento aprobado cambia la línea base{% endif %}">{% include "components/icon.html" with name=actualizar_sel.2|yesno:"check-circle,linea-base" cls="size-4" %}<span class="max-sm:hidden">{{ actualizar_sel.0 }}</span>{% if actualizar_sel.2 %}<span class="punto-por-aprobar" aria-hidden="true"></span>{% endif %}</a>{% endif %}
   {% if puede_nuevo and habilitados %}{% if sel %}
   <form method="post" action="{% url 'reg_gabinete_base:crear' %}" data-ajax class="shrink-0">{% csrf_token %}<input type="hidden" name="servicio" value="{{ sel }}">
     <button class="btn btn-primary btn-sm" title="Crea el reporte de hoy ({% now 'd/m/Y' %}) y lo deja en la lista">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo reporte</button></form>
   {% else %}<a href="{% url 'reg_gabinete_base:nuevo' %}" class="btn btn-primary btn-sm shrink-0" title="Elige el servicio y la fecha de corte">{% include "components/icon.html" with name="plus" cls="size-4" %} Nuevo reporte</a>{% endif %}{% endif %}
 </div>
-<div data-refrescar="reportes">
-<div class="table-card hidden sm:block">
+<div>
+<div class="table-card tabla-larga hidden min-[1100px]:block" data-menu-auto>
   <table class="table [&_:is(th,td)]:px-3">
     <thead><tr><th class="w-0">Reporte</th><th class="w-0">Corte</th><th class="w-0 text-center">Situación</th><th class="w-full py-1 leading-none"><span class="font-bold">Supervisor</span><span class="mt-0.5 block text-[0.7rem] font-normal normal-case">Contratista</span></th><th class="w-0">Avance</th><th class="w-0 text-center">Revisión</th><th class="w-0 text-right">Acciones</th></tr></thead>
     <tbody>
@@ -109,11 +136,11 @@
           {% if r.eliminable %}<form method="post" action="{% url 'reg_gabinete_base:eliminar' r.pk %}" class="inline" data-ajax data-confirmar="¿Eliminar el reporte {{ r.numero }}?{% if r.color == 'rojo' %} Está vacío, no se pierde nada.{% else %} Se pierden sus datos.{% endif %}" data-confirmar-tipo="peligro">{% csrf_token %}<button class="btn-icono icono-peligro" title="Eliminar" aria-label="Eliminar el reporte {{ r.numero }}">{% include "components/icon.html" with name="trash" cls="size-5" %}</button></form>{% endif %}
         </td>
       </tr>
-    {% empty %}<tr><td colspan="7" class="py-8 text-center text-base-content/60">{% if not habilitados %}Los reportes aparecerán aquí cuando un servicio tenga su línea base vigente.{% elif estado or desde or hasta %}No hay reportes con esos filtros.{% else %}Todavía no hay reportes{% if sel %} de este servicio{% endif %}.{% endif %}</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="7" class="py-8 text-center text-base-content/60">{% if not habilitados %}{% if en_preparacion %}La línea base está en preparación: termínala y confírmala para poder crear reportes.{% else %}Los reportes aparecerán aquí cuando un servicio tenga su línea base vigente.{% endif %}{% elif estado or desde or hasta %}No hay reportes con esos filtros.{% else %}Todavía no hay reportes{% if sel %} de este servicio{% endif %}.{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
-<ul class="space-y-2 sm:hidden">
+<ul class="grid grid-cols-1 gap-2 min-[700px]:grid-cols-2 min-[1100px]:hidden">
   {% for r in pagina %}
   <li class="superficie tarjeta-franja flex items-center gap-1 py-2 pl-4 pr-3{% if r.pk == nuevo_pk %} fila-parpadeo{% endif %} fila-estado-{% if r.color == 'verde' %}ok{% elif r.color == 'amarillo' %}parcial{% else %}vacio{% endif %}">
     <a class="block min-w-0 flex-1" href="{% url 'reg_gabinete_base:detalle' r.pk %}">
@@ -133,7 +160,9 @@
 {% include "tar_tickets/parciales/_paginacion.html" %}
 </div>
 {% else %}
-<div id="reportes" data-refrescar="reportes"><p class="rounded-box bg-base-100 py-8 text-center text-sm text-base-content/60">Selecciona un servicio para ver sus reportes.</p></div>
+<div id="reportes"><p class="rounded-box bg-base-100 py-8 text-center text-sm text-base-content/60">Selecciona un servicio para ver sus reportes.</p></div>
 {% endif %}
+</div>
 {% endif %}
+</div>
 {% endblock %}

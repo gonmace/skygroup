@@ -26,9 +26,9 @@ def foto_base(pg):
               'unidad': i.unidad, 'cantidad': str(i.cantidad), 'precio_unitario': str(i.precio_unitario),
               'inicio': i.inicio.isoformat() if i.inicio else None, 'fin': i.fin.isoformat() if i.fin else None}
              for i in pg.items.all()]
-    # `id` une el hito congelado con su fila (de ahí sale `cumplido`); `fecha`, solo en los hitos de contrato.
+    # `id` une el hito congelado con su fila (de ahí sale `cumplido`); `fecha` es la propia (con o sin ítems).
     hitos = [{'id': h.pk, 'nombre': h.nombre, 'items': [i.pk for i in h.items.all()],
-              'fecha': h.fecha.isoformat() if h.fecha and not h.items.all() else None}
+              'fecha': h.fecha.isoformat() if h.fecha else None}
              for h in pg.hitos.prefetch_related('items')]
     return {'presupuesto': str(pg.presupuesto), 'fecha_inicio': pg.fecha_inicio.isoformat(),
             'plazo_dias': pg.plazo_dias, 'moneda': pg.moneda, 'items': items, 'hitos': hitos,
@@ -44,8 +44,8 @@ def errores_para_confirmar(pg, revision=False):
         return ['Carga al menos un ítem del contrato.']
     errores = []
     sin_valores = [i for i in items if not revision and (i.cantidad <= 0 or i.precio_unitario <= 0)]
-    a_medias = [i for i in items if bool(i.inicio) != bool(i.fin)]
-    for lista, texto in ((sin_valores, 'sin cantidad o precio unitario'), (a_medias, 'con inicio sin fin o fin sin inicio')):
+    fechas_incompletas = [i for i in items if bool(i.inicio) != bool(i.fin)]
+    for lista, texto in ((sin_valores, 'sin cantidad o precio unitario'), (fechas_incompletas, 'con inicio sin fin o fin sin inicio')):
         if lista:
             errores.append(f'{len(lista)} ítem(s) {texto}: {_lista(lista)}.')
     if not any(i.inicio and i.fin for i in items):
@@ -850,6 +850,43 @@ def cerrar_observacion(registro, hallazgo_id, argumento, archivos, user, sin_ima
 
 
 @transaction.atomic
+def editar_cierre(registro, hallazgo_id, argumento, archivos, quitar, user, sin_imagenes=False):
+    """Corrige un cierre hecho desde este reporte (mientras no esté emitido): argumento, imágenes que se quitan (`quitar`,
+    ids de foto) y nuevas. Mismas reglas que al cerrar; con «sin imágenes» se quitan todas. Devuelve el cierre."""
+    from reg_fotos import servicios as fotos_servicios
+    from .models import CierreObservacion
+    if registro.concluido:
+        raise ValidationError('El reporte ya está emitido: reábrelo para cambiar los cierres.')
+    cierre = CierreObservacion.objects.select_related('hallazgo').filter(hallazgo_id=hallazgo_id, informe=registro).first()
+    if cierre is None:
+        raise ValidationError('Esa observación no se cerró desde este reporte.')
+    argumento = ' '.join((argumento or '').split())
+    if len(argumento) < MIN_ARGUMENTO_CIERRE:
+        raise ValidationError(f'Escribe el argumento del cierre (mínimo {MIN_ARGUMENTO_CIERRE} caracteres): qué se verificó y por qué se cierra.')
+    archivos = [] if sin_imagenes else archivos
+    actuales = list(cierre.fotos())
+    fuera = actuales if sin_imagenes else [f for f in actuales if str(f.pk) in set(quitar)]
+    total = len(actuales) - len(fuera) + len(archivos)
+    if not total and not sin_imagenes:
+        raise ValidationError('El cierre necesita al menos una imagen, o marca «Sin imágenes».')
+    if total > MAX_IMAGENES_CIERRE:
+        raise ValidationError(f'Un cierre admite hasta {MAX_IMAGENES_CIERRE} imágenes.')
+    for a in archivos:
+        try:
+            fotos_servicios.validar_imagen(a)
+        except ValidationError as exc:
+            raise ValidationError(f'{a.name}: {exc.messages[0]}')
+        a.seek(0)
+    cierre.argumento, cierre.cerrado_por = argumento[:2000], user
+    cierre.save(update_fields=['argumento', 'cerrado_por'])
+    for a in archivos:
+        fotos_servicios.guardar_foto(a, autor=user, registro=registro, etapa=cierre.etapa_fotos, exigir_metadatos=False)
+    for f in fuera:
+        f.delete()
+    return cierre
+
+
+@transaction.atomic
 def reabrir_observacion(registro, hallazgo_id):
     """Deshace un cierre hecho desde este mismo reporte mientras no esté emitido: la observación vuelve a su estado."""
     from .models import CierreObservacion
@@ -889,6 +926,62 @@ def avance_cargado(registro):
     from reg_actividades.models import DatoPaso
     return DatoPaso.objects.filter(content_type=ContentType.objects.get_for_model(type(registro)), object_id=registro.pk,
                                    paso_nombre='gb_avance_fisico', tiene_datos=True).exists()
+
+
+def ajustar_estado_general(registro):
+    """Si el estado general guardado quedó mejor que el análisis (cambiaron los volúmenes después), guarda el del
+    análisis. Se llama al emitir: un reporte emitido ya no se recalcula."""
+    from django.contrib.contenttypes.models import ContentType
+    from reg_actividades.models import DatoPaso
+    med = medicion(registro) if avance_cargado(registro) else None
+    if med is None:
+        return
+    sugerido = med['estado_sugerido'][1]
+    for dato in DatoPaso.objects.filter(content_type=ContentType.objects.get_for_model(type(registro)), object_id=registro.pk,
+                                        paso_nombre__in=('gb_conclusiones', 'gb_periodo')):
+        estado = (dato.datos or {}).get('estado_general_widget', {}).get('estado')
+        if estado and calculo.estado_efectivo(estado, sugerido) != estado:
+            dato.datos = {**dato.datos, 'estado_general_widget': {'estado': sugerido, 'sugerido': sugerido, 'justificacion': ''}}
+            dato.save()
+
+
+# Lo que un reporte nuevo trae del anterior del mismo servicio: {capítulo: {widget: campos}}.
+HEREDADOS = {'gb_periodo': {'form_dinamico_widget': ('preocupaciones',)}}
+
+
+def heredar_de_anterior(nuevo, anterior):
+    """Copia a `nuevo` los campos de `HEREDADOS` del reporte `anterior`, para que se revisen. Quedan con `tiene_datos`
+    apagado: aún no es algo que se haya cargado en este reporte (sigue eliminable como vacío y no habilita a emitir)."""
+    from django.contrib.contenttypes.models import ContentType
+    from reg_actividades.models import DatoPaso
+    if anterior is None:
+        return
+    ct = ContentType.objects.get_for_model(type(nuevo))
+    for dato in DatoPaso.objects.filter(content_type=ct, object_id=anterior.pk, paso_nombre__in=HEREDADOS):
+        copia = {}
+        for widget, campos in HEREDADOS[dato.paso_nombre].items():
+            previos = (dato.datos or {}).get(widget, {})
+            valores = {c: previos[c] for c in campos if previos.get(c)}
+            if valores:
+                copia[widget] = valores
+        if copia:
+            DatoPaso.objects.create(empresa_id=nuevo.empresa_id, content_type=ct, object_id=nuevo.pk,
+                                    paso_nombre=dato.paso_nombre, datos=copia, tiene_datos=False)
+
+
+def vacios_para_emitir(registro):
+    """Títulos de los capítulos obligatorios sin NINGÚN dato: con alguno así no se puede emitir (parcial sí)."""
+    from reg_actividades import servicios as pasos
+    datos = pasos._datos_por_paso(registro)
+    vacios = []
+    for a in pasos.asignados_de(registro, 'gabinete-base'):
+        bloques, _ = pasos.construir_paso(registro, 'gabinete-base', a.paso, datos.get(a.paso.nombre), None, False, datos)
+        niveles = [b['nivel'] for b in bloques if not b['opcional']]
+        dato = datos.get(a.paso.nombre)
+        solo_heredado = dato is not None and not dato.tiene_datos and dato.paso_nombre in HEREDADOS
+        if niveles and (solo_heredado or all(n <= 1 for n in niveles)):
+            vacios.append(a.paso.titulo)
+    return vacios
 
 
 def faltan_para_emitir(registro):

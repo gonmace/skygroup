@@ -191,16 +191,30 @@ def estado_sugerido(ind, umbrales=None):
     return {'ok': ('ok', 'En plazo'), 'parcial': ('parcial', 'Con atraso'), 'vacio': ('vacio', 'Crítico')}[clase]
 
 
+ESTADOS_GENERALES = ('En plazo', 'Con atraso', 'Crítico')   # de mejor a peor
+
+
+def estados_admitidos(sugerido):
+    """Los que el supervisor puede fijar: el que indica el análisis o uno peor. Nunca uno mejor: taparía un atraso."""
+    return ESTADOS_GENERALES[ESTADOS_GENERALES.index(sugerido):] if sugerido in ESTADOS_GENERALES else ESTADOS_GENERALES
+
+
+def estado_efectivo(guardado, sugerido):
+    """El guardado, salvo que el análisis de hoy sea peor (cambiaron los volúmenes): entonces manda el análisis."""
+    return guardado if guardado in estados_admitidos(sugerido) else sugerido
+
+
 def hito(base, datos_hito, historia, corte, cumplidos=None):
     """Estado de un hito a la fecha de corte. `historia`: [(fecha de corte, {id: acumulado}), …] en orden, incluida la
-    actual: sirve para saber en qué informe se cumplió. Un hito de contrato (sin ítems) usa su fecha programada y
+    actual: sirve para saber en qué informe se cumplió. Un hito sin ítems pero con fecha propia usa su fecha programada y
     `cumplidos` ({id del hito: fecha real}); se ve cumplido solo si esa fecha no pasa del corte."""
     if not datos_hito['items'] and datos_hito.get('fecha'):
         return hito_de_contrato(datos_hito, corte, (cumplidos or {}).get(datos_hito.get('id')))
     ids = set(datos_hito['items'])
     items = [i for i in base['items'] if i['id'] in ids]
     total = bac(items)
-    planificada = fin_cronograma(items)
+    # Un hito con ítems y fecha propia: el avance sale de los ítems y la fecha programada es la propia.
+    planificada = fecha(datos_hito['fecha']) if datos_hito.get('fecha') else fin_cronograma(items)
     acumulados = historia[-1][1] if historia else {}
 
     def completo(acc):

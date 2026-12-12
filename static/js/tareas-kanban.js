@@ -127,6 +127,8 @@
         filter: '.is-ghost, .is-locked, .is-readonly',
         animation: 150,
         ghostClass: 'opacity-40',
+        scroll: false,   // el autoscroll es el compartido de shell.js (autoscrollArrastre)
+        onStart: function (evt) { window.autoscrollArrastre.iniciar(evt.from, evt.item); },
         delay: 150,
         delayOnTouchOnly: true,
         touchStartThreshold: 5,
@@ -140,6 +142,7 @@
           return true;
         },
         onEnd: function (evt) {
+          window.autoscrollArrastre.detener();
           var cambio = evt.from !== evt.to;
           if (mode === 'subticket' || isAssignmentCard(evt.item)) {
             if (cambio) ofrecerDeshacer(board, evt, 'asignacion');   // antes de persistir: aún lleva sus ids

@@ -7,7 +7,7 @@ NOMBRE_PLANTILLA = 'Supervisión Gabinete (estándar)'
 PASOS = [
     ('gb_periodo', 'Resumen ejecutivo', '', [
         ('form_dinamico_widget', {'label': 'Resumen ejecutivo', 'campos': (
-            'resumen | textarea | Actividades ejecutadas | Ej.: Se ha concluido el hormigonado de las fundaciones. La empresa tiene en obra todo el personal y los equipos ofrecidos. | *\n'
+            'resumen | textarea | Actividades ejecutadas | Ej.: Se ha concluido el hormigonado de las fundaciones. La empresa tiene en obra todo el personal y los equipos ofrecidos. | * | Lo que se hizo en el período.\n'
             'preocupaciones | textarea | Problemas y riesgos identificados (opcional) | Ej.: Retraso en la llegada del acero de refuerzo. Riesgo de lluvias sobre el vaciado de la próxima semana. | | Atrasos, riesgos o problemas con el contratista. Déjalo vacío si no hay.\n'
             'requerimientos | textarea | Acciones pendientes (opcional) | Ej.: Aprobar la ampliación de plazo solicitada. Confirmar el pago de la planilla 2. | | Decisiones o aprobaciones pendientes. Déjalo vacío si no hay.')}),
     ]),
@@ -21,8 +21,8 @@ PASOS = [
     ('gb_financiero', 'Avance financiero', 'Valor ganado y planillas de pago.', [
         ('planillas_widget', {'label': 'Valor ganado y planillas de pago', 'opcional': True}),
     ]),
-    ('gb_cambios', 'Cambios y reclamos', 'Identificación de necesidades que cambian cantidades, actividades, plazo o presupuesto. Aquí solo se identifican; la orden formal se tramita aparte.', [
-        ('cambios_widget', {'label': 'Cambios y reclamos', 'opcional': True}),
+    ('gb_cambios', 'Solicitudes de cambio', 'Identificación de necesidades que cambian cantidades, actividades, plazo o presupuesto. Aquí solo se identifican; la orden formal se tramita aparte.', [
+        ('cambios_widget', {'label': 'Solicitudes de cambio', 'opcional': True}),
     ]),
     ('gb_calidad', 'Calidad', 'Observaciones de campo del período, ensayos y no conformidades.', [
         ('resumen_hallazgos_widget', {'label': 'Hallazgos de campo', 'opcional': True}),
@@ -31,7 +31,7 @@ PASOS = [
     ]),
     ('gb_recursos', 'Recursos', 'Personal y equipo vistos en las visitas de campo del período.', [
         ('recursos_semana_widget', {'label': 'Recursos vistos en campo', 'opcional': True}),
-        ('comentario_widget', {'label': 'Comentario sobre los recursos', 'opcional': True}),
+        ('comentario_widget', {'label': 'Comentario sobre los recursos'}),
     ]),
     ('gb_conclusiones', 'Conclusiones', 'Estado general, conclusiones y recomendaciones.', [
         ('estado_general_widget', {'label': 'Estado general'}),
@@ -40,8 +40,8 @@ PASOS = [
             'recomendaciones | textarea | Recomendaciones | Ej.: El contratista debe reforzar la cuadrilla de armado para recuperar el ritmo. El supervisor verificará el avance el viernes. | *')}),
     ]),
     # La firma del supervisor se retiró por ahora (el `firma_widget` sigue disponible en el motor; para volver, agregarlo aquí).
-    ('gb_anexos', 'Anexos', 'Fotos de campo elegidas y otras imágenes propias.', [
-        ('fotos_campo_widget', {'label': 'Anexos', 'opcional': True}),
+    ('gb_anexos', 'Anexos', 'Imágenes de campo elegidas y otras imágenes propias.', [
+        ('fotos_campo_widget', {'label': 'Anexos'}),
     ]),
 ]
 

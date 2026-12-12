@@ -178,3 +178,15 @@ class EquipoServicio(models.Model):
 
     def __str__(self):
         return f'{self.servicio} · {self.membresia} ({self.get_papel_display()})'
+
+
+class OrdenResumen(models.Model):
+    """Orden de los proyectos en la tabla del Resumen de Reportes, propio de cada persona y empresa. `proyectos` es la
+    lista de ids en el orden elegido; los proyectos que no figuran van después, en el orden de siempre."""
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='+')
+    proyectos = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['usuario', 'empresa'], name='reg_orden_resumen_unico')]

@@ -228,6 +228,7 @@ def guardar(datos, empresa):
         nuevo = p is None
         if nuevo:
             p = Proyecto(empresa=empresa, estado=clave_inicial(empresa))
+        anterior = p.estado
         for campo in CAMPOS_TEXTO:
             if d.get(campo) and not (campo == 'codigo' and not nuevo):   # el código identifica: no se reescribe
                 setattr(p, campo, d[campo])
@@ -241,6 +242,8 @@ def guardar(datos, empresa):
             if d[f'{campo}_val'] is not None:
                 setattr(p, campo, d[f'{campo}_val'])
         p.save()
+        if not nuevo and p.estado != anterior:
+            p.heredar_estado_en_servicios()
         if d['lat'] is not None:
             u = p.ubicaciones.order_by('pk').first()
             if u:

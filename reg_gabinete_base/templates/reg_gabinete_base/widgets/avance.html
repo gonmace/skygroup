@@ -24,13 +24,18 @@
     <select class="select select-sm w-auto max-w-64" data-gb-filtrar><option value="">Todos</option>{% for g in b.grupos %}<option value="{{ g }}">{{ g }}</option>{% endfor %}</select></label>{% endif %}
   {% if puede_escribir %}
   <span class="dato-resumen" data-gb-contador>Ítems con avance este período <strong class="tabular-nums" data-gb-contador-n>0</strong></span>
+  <div class="ml-auto flex flex-wrap items-center gap-2">
+    <a class="btn btn-ghost btn-sm gap-1" href="{% url 'reg_gabinete_base:avance_planilla' r.pk %}" title="Excel con tus ítems para llenar la columna «Este período»">{% include "components/icon.html" with name="download" cls="size-4" %} Planilla</a>
+    <label class="btn btn-success btn-sm gap-1" title="Columnas Código, Descripción y «Este período»; se empareja por código">{% include "components/icon.html" with name="excel" cls="size-4" %} Cargar desde Excel
+      <input type="file" class="sr-only" accept=".xlsx" data-gb-excel-avance="{% url 'reg_gabinete_base:avance_excel' r.pk %}"></label>
+  </div>
   {% endif %}
 </div>
 <div class="table-card"><table class="table table-sm gb-avance">
   <thead><tr><th class="w-full">Ítem</th><th class="text-right">Contratado</th><th class="text-right">Anterior</th><th class="gb-avance-col text-center">Este período</th><th class="text-right">Acumulado</th><th class="text-right">Saldo</th><th class="min-w-28" title="Real / programado">Avance <span class="font-normal">real / prog.</span></th></tr></thead>
   <tbody>
   {% for f in b.filas %}
-    {% if b.grupos %}{% ifchanged f.agrupador %}<tr class="gb-grupo" data-gb-cabeza-grupo="{{ f.agrupador }}"><th colspan="7">{{ f.agrupador|default:"Sin grupo" }}</th></tr>{% endifchanged %}{% endif %}
+    {% if b.grupos %}{% ifchanged f.agrupador %}<tr class="gb-grupo" data-gb-cabeza-grupo="{{ f.agrupador }}"><th colspan="7">{{ f.agrupador|default:b.med.pg.servicio.nombre }}</th></tr>{% endifchanged %}{% endif %}
     <tr class="fila-estado fila-estado-sobria{% if f.estado.0 %} fila-estado-{{ f.estado.0 }}{% endif %}" data-gb-grupo="{{ f.agrupador }}" data-gb-avance data-gb-texto="{{ f.codigo }} {{ f.descripcion|lower }}" data-anterior="{{ f.anterior|plano }}" data-contratado="{{ f.cantidad|plano }}">
       <td class="w-full min-w-40">{% if f.codigo %}<span class="font-medium">{{ f.codigo }}</span> · {% endif %}{{ f.descripcion }}
         {% if f.estado.1 %}<span class="badge badge-xs badge-soft gap-1 {% if f.estado.0 == 'ok' %}badge-success{% elif f.estado.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% include "components/icon.html" with name=f.estado.2 cls="size-3" %} {{ f.estado.1 }}</span>{% endif %}

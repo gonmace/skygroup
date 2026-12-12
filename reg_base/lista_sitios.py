@@ -48,7 +48,7 @@ class ListaSitios:
 
     @property
     def columnas_sitios(self):
-        return 5 + self.dias + self.avance + self.hallazgos
+        return 6 + self.dias + self.avance + self.hallazgos   # asa, proyecto, fase, estado, reportes y acciones
 
     @property
     def columnas_reportes(self):
@@ -102,3 +102,38 @@ def url_lista(request, url_name, proyecto_id=None, param='proyecto'):
         filtros = {param: proyecto_id}
     url = reverse(url_name)
     return f'{url}?{urlencode(filtros)}' if filtros else url
+
+
+def ordenar_columnas(request, lista, claves):
+    """Orden por encabezado en las listas de sitios/servicios. `claves` = {columna: función que da el valor de una fila}.
+    `?ord=<columna>&dir=asc|desc` ordena (lo vacío siempre va al final); sin ellos queda el orden propio de la persona.
+    Devuelve (lista, cabeceras) con `cabeceras[col] = {url, sentido}`: un clic ordena ascendente, otro descendente y el
+    tercero quita el orden. `cabeceras['activo']` dice si hay un orden por columna (entonces no se reordena a mano)."""
+    col, sentido = request.GET.get('ord', ''), request.GET.get('dir', '')
+    if col not in claves or sentido not in ('asc', 'desc'):
+        col, sentido = '', ''
+    if col:
+        def valor(x):
+            v = claves[col](x)
+            return v.lower() if isinstance(v, str) else v
+        con = [x for x in lista if valor(x) not in (None, '')]
+        sin = [x for x in lista if valor(x) in (None, '')]
+        lista = sorted(con, key=valor, reverse=sentido == 'desc') + sin
+    sin = request.GET.copy()
+    for k in ('page',):
+        sin.pop(k, None)
+    sin['ord'], sin['dir'] = '', ''     # `ord` vacío (no ausente): el navegador no vuelve a aplicar el orden recordado
+    cabeceras = {'activo': bool(col), 'quitar': '?' + sin.urlencode()}
+    for c in claves:
+        q = request.GET.copy()
+        for k in ('ord', 'dir', 'page'):
+            q.pop(k, None)
+        propio = sentido if c == col else ''
+        if propio == '':
+            q['ord'], q['dir'] = c, 'asc'
+        elif propio == 'asc':
+            q['ord'], q['dir'] = c, 'desc'
+        else:   # tercer clic: se quita el orden; `ord` vacío (no ausente) le dice al navegador que no vuelva a aplicar el guardado
+            q['ord'], q['dir'] = '', ''
+        cabeceras[c] = {'url': '?' + q.urlencode() if q else '?', 'sentido': propio}
+    return lista, cabeceras

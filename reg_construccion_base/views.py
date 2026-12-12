@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -15,12 +15,13 @@ from cuentas.capacidades import tiene_capacidad
 from proyectos import estados
 from proyectos.models import Proyecto, ServicioProyecto
 from reg_actividades.servicios import contexto_pasos
-from reg_base import acciones, habilitacion, revisiones
+from reg_base import acciones, edicion_servicios, habilitacion, resumen as datos_resumen, revisiones
 from reg_base.acceso import acceso_tipo
 from reg_base.alcance import puede_escribir, registros_visibles
 from reg_base.estado import color_estado
 from reg_actividades.terminos import terminos
-from reg_base.lista_sitios import PLANTILLA, ListaSitios, completar_sitios, recordar_filtros, url_lista
+from reg_base.lista_sitios import PLANTILLA, ListaSitios, completar_sitios, ordenar_columnas, recordar_filtros, url_lista
+from reg_base.models import EquipoServicio, ServicioReportes
 
 from . import servicios
 from .forms import DatosVisitaForm, HallazgoForm, NuevaVisitaForm
@@ -54,7 +55,10 @@ def lista(request):
     recordar_filtros(request, LISTA, FILTROS_LISTA)
     base = _visibles(request).vigentes()
     q = request.GET.get('q', '').strip()
-    sitios = _filas_servicios(request, base, q)
+    sitios, cab = ordenar_columnas(request, _filas_servicios(request, base, q), {
+        'proyecto': lambda f: f['proyecto__codigo'] or f['proyecto__nombre'], 'fase': lambda f: f['fase_obra_info']['nombre'] if f['fase_obra_info'] else None,
+        'estado': lambda f: f['estado_obra_info']['nombre'], 'reportes': lambda f: f['visitas'], 'dias': lambda f: f['dias'],
+        'avance': lambda f: f.get('avance'), 'obs': lambda f: f['n_obs']})
     try:     # el filtro es por servicio; `?proyecto=` (enlaces de antes) elige el primero del proyecto
         sel = int(request.GET.get('servicio', ''))
     except ValueError:
@@ -96,19 +100,20 @@ def lista(request):
     for sv in inicios:
         sv.varios = False      # el servicio ya está elegido arriba: no hace falta nombrarlo
     return render(request, PLANTILLA, {
-        'cfg': CFG_LISTA,
+        'cfg': CFG_LISTA, 'nuevo_pk': request.session.pop('cb_nuevo', None),   # el reporte recién creado parpadea
         'pagina': pagina, 'q': q, 'estado': estado, 'desde': request.GET.get('desde', ''),
-        'hasta': request.GET.get('hasta', ''), 'sitios': sitios, 'sel': sel, 'sitio_sel': sitio_sel,
-        'servicios_nuevo': [sv for sv in _servicios_nuevo(user, empresa, proyecto_sel) if sv.pk == sel] if sel else [],
+        'hasta': request.GET.get('hasta', ''), 'sitios': sitios, 'cab': cab, 'sel': sel, 'sitio_sel': sitio_sel,
+        'servicios_nuevo': [sv for sv in _servicios_nuevo(user, empresa, proyecto_sel) if sv.pk == sel and sv.fecha_inicio] if sel else [],
         'puede_activar': tiene_capacidad(user, 'reg.activar', empresa),
         # El supervisor del equipo crea reportes de sus proyectos aunque su Rol no tenga `reg.activar`.
         'supervisa': set(habilitacion.servicios_supervisados(user, empresa, 'campo').values_list('proyecto_id', flat=True)),
         'puede_nueva': tiene_capacidad(user, 'reg.cargar_datos', empresa),
         'puede_editar_sitio': tiene_capacidad(user, 'proyectos.manage', empresa),
         'varios_servicios': _con_varios_campo(empresa),
-        'puede_estado': _proyectos_estado(user, empresa),
+        'puede_estado': _servicios_estado(user, empresa),
         'opciones_estado': estados.opciones(empresa),
         'inicios': inicios, 'inicios_editables': any(s.editable for s in inicios),
+        **edicion_servicios.contexto(request, [s['servicio_id'] for s in sitios]),   # «Editar servicio» sin cambiar de ruta
     })
 
 
@@ -126,7 +131,7 @@ def _filas_servicios(request, base, q):
     # Un servicio con visitas se lista aunque se haya desactivado (no se elimina: sus reportes deben seguir a la vista).
     servicios_qs = (ServicioProyecto.objects.filter(Q(pk__in=habilitados.values('pk')) | Q(pk__in=con_visitas.values('pk')),
                                                     empresa=empresa)
-                    .select_related('proyecto', 'proyecto__estado_por')
+                    .select_related('proyecto', 'proyecto__estado_por', 'estado_por')
                     .order_by('proyecto__codigo', 'proyecto__nombre', 'orden', 'pk'))
     if q:
         servicios_qs = servicios_qs.filter(Q(proyecto__nombre__icontains=q) | Q(proyecto__codigo__icontains=q)
@@ -149,23 +154,73 @@ def _filas_servicios(request, base, q):
         o[0] += total
         o[1] += abiertas
     nombres = _nombres_servicios_campo(user, empresa)
+    activos, con_supervisor = _requisitos_campo(empresa)
     crean = {sv.pk for lista in _nuevos_por_proyecto(user, empresa).values() for sv in lista}
     filas = []
     for sv in servicios_lista:
         p, d = sv.proyecto, datos.get(sv.pk, {})
+        estado_fecha, estado_por, estado_motivo = sv.estado_origen
+        franja, falta = _listo_para_reportar(sv, sv.pk in activos, sv.pk in con_supervisor)
         filas.append({
-            'proyecto_id': p.pk, 'proyecto__codigo': p.codigo, 'proyecto__nombre': p.nombre, 'proyecto__estado': p.estado,
-            'proyecto__fase': p.fase, 'proyecto__fecha_estado': p.fecha_estado,
-            'proyecto__estado_por__first_name': p.estado_por.first_name if p.estado_por_id else None,
-            'proyecto__estado_por__last_name': p.estado_por.last_name if p.estado_por_id else None,
-            'proyecto__estado_motivo': p.estado_motivo,
+            'franja': franja, 'falta': falta,
+            'proyecto_id': p.pk, 'proyecto__codigo': p.codigo, 'proyecto__nombre': p.nombre,
+            # El Estado es del servicio (si no tiene propio, el del proyecto); la Fase es del proyecto.
+            'proyecto__estado': sv.estado_efectivo, 'proyecto__fase': p.fase,
+            'proyecto__fecha_estado': estado_fecha,
+            'proyecto__estado_por__first_name': estado_por.first_name if estado_por else None,
+            'proyecto__estado_por__last_name': estado_por.last_name if estado_por else None,
+            'proyecto__estado_motivo': estado_motivo,
             'servicio_id': sv.pk, 'primero': primero[p.pk] == sv.pk,
             'servicios_txt': sv.nombre if p.pk in nombres else '',   # el servicio va debajo del proyecto (solo si tiene varios)
             'visitas': d.get('visitas', 0), 'ultima': d.get('ultima'), 'ultimo_id': d.get('ultimo_id'),
             'inicio': sv.fecha_inicio, 'n_obs': obs.get(sv.pk, [0, 0])[0], 'n_abiertos': obs.get(sv.pk, [0, 0])[1],
-            'nuevo': [sv] if sv.pk in crean else []})   # «+» de la fila: crea el reporte de este servicio
+            # «+» de la fila: crea el reporte de este servicio, pero antes hay que fijar su inicio (orden de proceder)
+            'nuevo': [sv] if sv.pk in crean and sv.fecha_inicio else [],
+            'sin_inicio': sv.fecha_inicio is None, 'inicio_editable': sv.pk in crean and sv.fecha_inicio is None})
     completar_sitios(filas, empresa, {f['servicio_id']: f['inicio'] for f in filas})
-    return filas
+    return datos_resumen.ordenar_por_proyecto(filas, user, empresa, lambda f: f['proyecto_id'])
+
+
+def _requisitos_campo(empresa):
+    """(servicios activos con Campo encendido, servicios con un supervisor activo en su equipo): dos consultas para toda
+    la tabla. No dependen de quien mira: el color de una fila es el mismo para todos."""
+    activos = set(ServicioReportes.objects.filter(empresa=empresa, campo=True, servicio__activo=True)
+                  .values_list('servicio_id', flat=True))
+    con_supervisor = set(EquipoServicio.objects.filter(servicio__empresa=empresa, papel='supervisor', membresia__activa=True)
+                         .values_list('servicio__servicio_id', flat=True))
+    return activos, con_supervisor
+
+
+def _listo_para_reportar(servicio, activo, con_supervisor):
+    """(franja, lo que falta) de la fila: verde = tiene todo para reportar; rojo = Campo apagado o sin supervisor;
+    ámbar = solo falta la fecha de inicio (orden de proceder). Un borrador sin emitir no cuenta, como en Gabinete."""
+    if not activo:
+        return 'vacio', 'Campo apagado'
+    if not con_supervisor:
+        return 'vacio', 'Sin supervisor'
+    if servicio.fecha_inicio is None:
+        return 'parcial', ''      # la fila ya lo dice con «Fijar inicio» / «Sin inicio»
+    return 'ok', ''
+
+
+def _coordinados(user, empresa):
+    """Servicios en los que `user` actúa como Coordinador (`reg.activar`): None = todos los de la empresa; el PMO con
+    Rol Ejecutor, solo los de sus proyectos."""
+    if user.is_superuser:
+        return None
+    if not tiene_capacidad(user, 'reg.activar', empresa):
+        return set()
+    return habilitacion.servicios_pmo(user, empresa) if habilitacion.pmo_acotado(user, empresa) else None
+
+
+def _creables(user, empresa):
+    """Servicios de Campo donde `user` puede crear reportes: los que coordina y aquellos donde es supervisor."""
+    habilitados = habilitacion.servicios_habilitados(empresa, 'campo')
+    coordinados = _coordinados(user, empresa)
+    if coordinados is None:
+        return habilitados
+    supervisados = habilitacion.servicios_supervisados(user, empresa, 'campo')
+    return habilitados.filter(Q(pk__in=coordinados) | Q(pk__in=supervisados.values('pk')))
 
 
 def _inicios(user, empresa, proyecto_id):
@@ -173,11 +228,13 @@ def _inicios(user, empresa, proyecto_id):
     y el supervisor del servicio, salvo que la línea base de Gabinete ya la haya fijado. Los que la persona no puede
     fijar salen solo si ya tienen fecha."""
     editables = {s.pk for s in _servicios_nuevo(user, empresa, proyecto_id)}
+    coordinados = _coordinados(user, empresa)
     lista = list(habilitacion.servicios_habilitados(empresa, 'campo').filter(proyecto_id=proyecto_id)
                  .order_by('orden', 'pk'))
     for s in lista:
         s.fija = habilitacion.inicio_fijo(s)
-        s.editable = s.pk in editables and not s.fija
+        # Ya fijada (aquí o en Gabinete), solo la cambia el Coordinador; el supervisor solo la fija si falta.
+        s.editable = s.pk in editables and not s.fija and (coordinados is None or s.pk in coordinados or not s.fecha_inicio)
         s.varios = len(lista) > 1          # con un solo servicio no se nombra
     # «Sin fecha» solo en lo que la persona puede fijar: un supervisor no ve como pendiente el servicio de otro.
     return [s for s in lista if s.fecha_inicio or s.pk in editables]
@@ -214,58 +271,73 @@ def fijar_inicio(request, proyecto_pk):
     return redirect(volver)
 
 
-def _proyectos_estado(user, empresa):
-    """Proyectos cuyo estado puede cambiar `user` sin editar el resto: los de los servicios de Campo en cuyo equipo es
-    supervisor. Quien gestiona proyectos (Coordinador) los edita enteros con el lápiz, Fase incluida."""
-    from reg_base.models import EquipoServicio
-    return set(EquipoServicio.objects.filter(
-        papel='supervisor', membresia__user=user, membresia__empresa=empresa, membresia__activa=True,
-        servicio__campo=True, servicio__servicio__activo=True).values_list('servicio__servicio__proyecto_id', flat=True))
+def _servicios_estado(user, empresa):
+    """Ids de los servicios de Campo cuyo Estado puede cambiar `user`: todos los habilitados si coordina (Reportes o
+    Proyectos) y, si no, los de cuyo equipo es supervisor. Cada servicio lleva su propio Estado; la Fase y el resto del
+    proyecto los edita quien tiene `proyectos.manage`."""
+    if tiene_capacidad(user, 'proyectos.manage', empresa):
+        qs = habilitacion.servicios_habilitados(empresa, 'campo')
+    else:
+        qs = _creables(user, empresa)
+    return set(qs.values_list('pk', flat=True))
 
 
 @require_POST
 @_acceso()
 def cambiar_estado(request, proyecto_pk):
-    """El supervisor del equipo cambia solo el Estado del proyecto (la Fase y lo demás son del Coordinador)."""
+    """Cambia el Estado de un servicio (`servicio`); el supervisor del equipo y quien coordina lo hacen con motivo. Sin
+    `servicio` (enlaces de antes) cambia el del proyecto, que heredan los servicios sin estado propio."""
     empresa, user = request.empresa, request.user
     proyecto = get_object_or_404(Proyecto.objects.de_empresa(empresa).activos(), pk=proyecto_pk)
-    if not (proyecto.pk in _proyectos_estado(user, empresa) or tiene_capacidad(user, 'proyectos.manage', empresa)):
+    servicio_sel = request.POST.get('servicio', '')
+    servicio = None
+    if servicio_sel.isdigit():
+        servicio = get_object_or_404(ServicioProyecto.objects.select_related('proyecto'), pk=servicio_sel,
+                                     empresa=empresa, proyecto=proyecto)
+        if servicio.pk not in _servicios_estado(user, empresa):
+            raise PermissionDenied
+    elif not tiene_capacidad(user, 'proyectos.manage', empresa):
         raise PermissionDenied
+    objeto = servicio or proyecto
+    actual = servicio.estado_efectivo if servicio else proyecto.estado
+    nombre = f'{proyecto.nombre} · {servicio.nombre}' if servicio and proyecto.servicios.count() > 1 else proyecto.nombre
     nuevo = request.POST.get('estado', '')
     motivo = ' '.join(request.POST.get('motivo', '').split())[:1000]
     nombres = dict(estados.opciones(empresa))
     if nuevo not in nombres:
         messages.error(request, 'Ese estado no está en la lista de la empresa.')
-    elif nuevo != proyecto.estado and not motivo:
-        messages.error(request, f'No se cambió el estado de «{proyecto.nombre}»: escribe el motivo del cambio.')
-    elif nuevo != proyecto.estado:
-        proyecto.estado, proyecto.estado_por, proyecto.estado_motivo = nuevo, user, motivo
-        proyecto.save(update_fields=['estado', 'estado_por', 'estado_motivo'])
-        messages.success(request, f'Estado de «{proyecto.nombre}»: {nombres[nuevo]}.')
-    servicio_sel = request.POST.get('servicio', '')
+    elif nuevo != actual and not motivo:
+        messages.error(request, f'No se cambió el estado de «{nombre}»: escribe el motivo del cambio.')
+    elif nuevo != actual:
+        if servicio:
+            servicio.cambiar_estado(nuevo, user, motivo)
+        else:
+            proyecto.estado, proyecto.estado_por, proyecto.estado_motivo = nuevo, user, motivo
+            proyecto.save(update_fields=['estado', 'estado_por', 'estado_motivo'])
+        messages.success(request, f'Estado de «{nombre}»: {nombres[nuevo]}.')
     return redirect(f"{reverse('reg_construccion_base:lista')}?" + (f'servicio={servicio_sel}' if servicio_sel.isdigit() else f'proyecto={proyecto.pk}'))
 
 
 def _nuevos_por_proyecto(user, empresa):
     """{proyecto: [servicios]} donde `user` puede crear un reporte de Campo (una sola consulta; ver `_servicios_nuevo`)."""
-    if user.is_superuser or tiene_capacidad(user, 'reg.activar', empresa):
-        qs = habilitacion.servicios_habilitados(empresa, 'campo')
-    else:
-        qs = habilitacion.servicios_supervisados(user, empresa, 'campo')
     por = {}
-    for sv in qs.order_by('orden', 'pk'):
+    for sv in _creables(user, empresa).order_by('orden', 'pk'):
         por.setdefault(sv.proyecto_id, []).append(sv)
     return por
 
 
 def _servicios_nuevo(user, empresa, proyecto_id):
-    """Servicios del proyecto en los que `user` puede crear un reporte de Campo: todos los habilitados para quien tiene
-    `reg.activar` (Coordinador); los de su equipo para el supervisor."""
-    if user.is_superuser or tiene_capacidad(user, 'reg.activar', empresa):
-        qs = habilitacion.servicios_habilitados(empresa, 'campo')
-    else:
-        qs = habilitacion.servicios_supervisados(user, empresa, 'campo')
-    return list(qs.filter(proyecto_id=proyecto_id).order_by('orden', 'pk'))
+    """Servicios del proyecto en los que `user` puede crear un reporte de Campo (ver `_creables`)."""
+    return list(_creables(user, empresa).filter(proyecto_id=proyecto_id).order_by('orden', 'pk'))
+
+
+def _volver(request, volver, ajax):
+    """Respuesta de un aviso sin crear: con AJAX, los mensajes de Django pasan al JSON (toast) y no se quedan para otra página."""
+    if not ajax:
+        return redirect(volver)
+    msgs = [{'texto': str(m), 'tipo': 'error' if m.level >= 40 else 'warning' if m.level >= 30 else 'info'}
+            for m in messages.get_messages(request)]
+    return JsonResponse({'ok': False, 'message': ' '.join(m['texto'] for m in msgs), 'mensajes': msgs}, status=400)
 
 
 @require_POST
@@ -275,6 +347,7 @@ def crear_reporte(request, proyecto_pk):
     del servicio (Reportes → Proyectos); parte con lo del reporte anterior del mismo servicio. Con varios servicios
     llega `servicio` (el botón ofrece uno por servicio)."""
     empresa, user = request.empresa, request.user
+    ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     posibles = _servicios_nuevo(user, empresa, proyecto_pk)
     volver = f"{reverse('reg_construccion_base:lista')}?proyecto={proyecto_pk}"
     if not posibles:
@@ -284,10 +357,12 @@ def crear_reporte(request, proyecto_pk):
         posibles[0] if len(posibles) == 1 else None)
     if servicio is None:
         messages.error(request, 'No se creó el reporte: elige el servicio.')
-        return redirect(volver)
+        return _volver(request, volver, ajax)
     volver = f"{reverse('reg_construccion_base:lista')}?servicio={servicio.pk}"
+    if _avisar_sin_inicio(request, servicio):
+        return _volver(request, volver, ajax)
     if _avisar_pendiente(request, proyecto_pk, servicio):
-        return redirect(volver)
+        return _volver(request, volver, ajax)
     try:
         with transaction.atomic():
             r = RegConstruccionBase.objects.create(
@@ -295,10 +370,24 @@ def crear_reporte(request, proyecto_pk):
                 contratista=servicio.contratista, user=habilitacion.responsable_para(servicio, user))
     except ValidationError as exc:
         messages.error(request, f'No se creó el reporte: {exc.messages[0]}')
-        return redirect(volver)
+        return _volver(request, volver, ajax)
     servicios.importar_de_anterior(r)
-    messages.success(request, f'Reporte de la visita {r.numero} creado con fecha de hoy.')
+    texto = f'Reporte de la visita {r.numero} creado con fecha de hoy.'
+    if ajax:   # se queda en la lista: la fila nueva parpadea y se desplaza hasta ella
+        request.session['cb_nuevo'] = r.pk
+        return JsonResponse({'ok': True, 'message': texto, 'mensajes': [{'texto': texto, 'tipo': 'success'}], 'url': volver})
+    messages.success(request, texto)
     return redirect('reg_construccion_base:detalle', pk=r.pk)
+
+
+def _avisar_sin_inicio(request, servicio):
+    """Antes del primer reporte hay que fijar la fecha de inicio (orden de proceder) del servicio. Si falta, avisa
+    (toast) y devuelve True."""
+    if servicio is None or servicio.fecha_inicio:
+        return False
+    messages.warning(request, 'No se puede crear el reporte: el servicio aún no tiene fecha de inicio (orden de proceder). '
+                              'Fíjala en la lista con «Fijar inicio» y vuelve a intentarlo.')
+    return True
 
 
 def _avisar_pendiente(request, proyecto_id, servicio):
@@ -330,7 +419,7 @@ def _nombres_servicios_campo(user, empresa):
     todos = habilitacion.servicios_habilitados(empresa, 'campo').order_by('orden', 'pk')
     visibles = todos
     if not (user.is_superuser or tiene_capacidad(user, 'reg.alcance.todo', empresa)
-            or tiene_capacidad(user, 'reg.activar', empresa)):
+            or _coordinados(user, empresa) is None):
         visibles = todos.filter(pk__in=habilitacion.servicios_del_usuario(user, empresa))
     cuenta = {}
     for pid in todos.values_list('proyecto_id', flat=True):
@@ -351,15 +440,17 @@ def _fecha(valor):
 
 @_acceso()
 def nueva(request):
-    """Nuevo reporte: quien tiene `reg.activar` (Coordinador) en cualquier proyecto habilitado; el supervisor del
-    equipo, en los servicios donde lo es."""
+    """Nuevo reporte: el Coordinador en cualquier proyecto habilitado (el PMO con Rol Ejecutor, en los suyos); el
+    supervisor del equipo, en los servicios donde lo es."""
     empresa, user = request.empresa, request.user
-    solo_equipo = not (user.is_superuser or tiene_capacidad(user, 'reg.activar', empresa))
-    if solo_equipo and not habilitacion.servicios_supervisados(user, empresa, 'campo').exists():
+    libres = _creables(user, empresa)
+    if _coordinados(user, empresa) is not None and not libres.exists():
         raise PermissionDenied
     inicial = {k: request.GET[k] for k in ('proyecto', 'servicio') if request.GET.get(k, '').isdigit()}
-    form = NuevaVisitaForm(request.POST or None, initial=inicial, empresa=empresa, usuario=user, solo_equipo=solo_equipo,
+    form = NuevaVisitaForm(request.POST or None, initial=inicial, empresa=empresa, usuario=user, libres=libres,
                            puede_gestionar_servicios=tiene_capacidad(user, 'reg.proyectos.habilitar', empresa))
+    if request.method == 'POST' and form.is_valid() and _avisar_sin_inicio(request, form.cleaned_data['servicio']):
+        return redirect(f"{reverse('reg_construccion_base:lista')}?servicio={form.cleaned_data['servicio'].pk}")
     if request.method == 'POST' and form.is_valid() and _avisar_pendiente(request, form.cleaned_data['proyecto'].pk,
                                                                           form.cleaned_data['servicio']):
         return redirect(f"{reverse('reg_construccion_base:lista')}?servicio={form.cleaned_data['servicio'].pk}")

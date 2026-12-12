@@ -1,0 +1,16 @@
+{# Pendientes de una supervisión (pestañas Gabinete y Campo del Resumen): lo que requiere atención y lo propio, con el mismo formato que en «Resumen». Usa: pendientes, pendientes_mas. #}
+{% if pendientes %}
+<section class="space-y-2" aria-label="Pendientes">
+  <h3 class="text-sm font-semibold">Pendientes <span class="font-normal text-base-content/60">· {{ pendientes|length }}{% if pendientes_mas %} y {{ pendientes_mas }} más{% endif %}</span></h3>
+  {# Primeros 4 siempre; en el móvil el resto va plegado y desde md se ven todos en la cuadrícula #}
+  <div class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+    {% for a in pendientes %}<div class="{% if forloop.counter > 4 %}max-md:hidden{% endif %}">{% include "reg_base/_aviso.html" %}</div>{% endfor %}
+  </div>
+  {% if pendientes|length > 4 %}<details class="group md:hidden">
+    <summary class="cursor-pointer text-xs text-base-content/60 hover:text-base-content group-open:hidden">Ver {{ pendientes|length|add:"-4" }} más</summary>
+    <div class="mt-1.5 space-y-1.5">{% for a in pendientes|slice:"4:" %}{% include "reg_base/_aviso.html" %}{% endfor %}</div>
+  </details>{% endif %}
+</section>
+{% else %}
+<p class="rounded-box border border-success/30 bg-success/5 px-4 py-2 text-sm text-success">Sin pendientes: todo al día.</p>
+{% endif %}

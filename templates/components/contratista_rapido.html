@@ -1,4 +1,4 @@
-{# Ventana para crear un contratista sin salir del formulario (static/js/contratista-rapido.js). Incluir una vez por página, solo si la persona tiene `empresas.contratistas.manage`. Cada selector de contratista lleva `data-contratistas`: el JS le agrega como última opción «＋ Nuevo contratista…», que abre esta ventana. #}
+{# Ventana para crear un contratista sin salir del formulario (static/js/contratista-rapido.js). Incluir una vez por página, solo si la persona tiene `empresas.contratistas.manage` o, en Reportes → Proyectos, `reg.proyectos.habilitar`. Cada selector de contratista lleva `data-contratistas`: el JS le agrega como última opción «＋ Nuevo contratista…», que abre esta ventana. #}
 {% load static %}
 <dialog id="contratista-rapido" class="modal" data-url="{% url 'panel:contratista_rapido' %}">
   <form method="dialog" class="modal-box grid max-w-md gap-4" novalidate>

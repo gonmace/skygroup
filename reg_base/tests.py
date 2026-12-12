@@ -229,19 +229,13 @@ class ConfigYModuloTests(BaseRegistros):
         for url in ('/sinreg/reportes/', '/sinreg/reportes/txtss/', '/sinreg/reportes/construccion/'):
             self.assertEqual(self.client.get(url).status_code, 404, url)
 
-    def test_inicio_resume_solo_lo_que_ve_cada_rol(self):
-        from reg_txtss.models import RegTxtss
-        RegTxtss.objects.create(empresa=self.a, proyecto=self.p1, user=self.ito1)
-        RegTxtss.objects.create(empresa=self.a, proyecto=self.t1, user=self.ito3, concluido=True)
-        self.client.force_login(self.ito1)
-        tarjetas = {t['nombre']: t for t in self.client.get('/tekon/reportes/').context['tarjetas']}
-        self.assertEqual((tarjetas['TX/TSS Poste']['reportes'], tarjetas['TX/TSS Poste']['vacios'], tarjetas['TX/TSS Poste']['sitios']), (1, 1, 1))
-        self.client.force_login(self.pmo)
-        tarjetas = {t['nombre']: t for t in self.client.get('/tekon/reportes/').context['tarjetas']}
-        poste, torre = tarjetas['TX/TSS Poste'], tarjetas['TX/TSS Torre']   # una tarjeta por tipo de proyecto
-        self.assertEqual((poste['reportes'], poste['vacios'], poste['concluidos'], poste['sitios']), (1, 1, 0, 1))
-        self.assertEqual((torre['reportes'], torre['vacios'], torre['concluidos'], torre['sitios']), (1, 0, 1, 1))
-        self.assertFalse(tarjetas['Construcción']['con_estados'])   # construcción no usa vacío/en proceso/concluido
+    def test_inicio_sin_servicios_ofrece_los_tipos_que_cada_quien_puede_abrir(self):
+        for u in (self.ito1, self.pmo):
+            self.client.force_login(u)
+            r = self.client.get('/tekon/reportes/')
+            self.assertIn('/tekon/reportes/txtss/', [a['url'] for a in r.context['accesos']], u.email)
+            self.assertContains(r, 'Todavía no hay servicios que mostrar aquí')   # Campo activo y nada habilitado
+            self.assertNotContains(r, 'no tiene acceso a ningún reporte')
 
     def test_menu_del_modulo_segun_capacidades(self):
         nombres = lambda u: [i['nombre'] for i in (self.client.force_login(u) or self.client.get('/tekon/reportes/')).context['menu_lateral']]
@@ -302,15 +296,6 @@ class PanelConstruccionTests(BaseRegistros):
         self.assertEqual([f['proyecto__codigo'] for f in c['sin_visita_reciente']], ['P1'])
         self.assertEqual({g['codigo']: g['proyectos'] for g in c['contratistas']}, {'C1': 1, 'C2': 2})
         self.assertEqual(sum(e['n'] for e in c['estados']), 3)
-
-    def test_la_tarjeta_cuenta_sitios_y_no_visitas(self):
-        from reg_construccion.models import RegConstruccion
-        RegConstruccion.objects.create(empresa=self.a, proyecto=self.p1, user=self.ito1, contratista=self.c1,
-                                       fecha=date(2026, 1, 5))        # segunda visita (antigua) del mismo sitio
-        RegConstruccion.objects.filter(proyecto=self.p1).update(avance_pct=40)   # al crear se recalcula
-        tarjeta = next(t for t in self.contexto(self.pmo)['tarjetas'] if t['nombre'] == 'Construcción')
-        self.assertEqual([texto for _, texto in tarjeta['por_obra']], ['En curso 2', 'Concluido 1'])
-        self.assertEqual(tarjeta['avance_medio'], 60)
 
     def test_el_alcance_acota_el_panel(self):
         self.assertEqual(self.contexto(self.ito1)['kpis']['proyectos'], 1)     # solo lo suyo

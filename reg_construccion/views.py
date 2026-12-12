@@ -13,6 +13,7 @@ from reg_base.acceso import acceso_tipo
 from reg_base import acciones
 from reg_base.alcance import puede_escribir, registros_visibles
 from reg_base.estado import color_estado
+from reg_base.resumen import ordenar_por_proyecto
 from reg_base.lista_sitios import (PLANTILLA, ListaSitios, completar_sitios, CAMPOS_SITIO, primera_fecha,
                                   recordar_filtros, url_lista)
 
@@ -58,6 +59,7 @@ def lista(request):
                                                .values('id')[:1]),
                             ).order_by('proyecto__codigo', 'proyecto__nombre'))
     completar_sitios(sitios, empresa)
+    sitios = ordenar_por_proyecto(sitios, user, empresa, lambda f: f['proyecto_id'])   # el orden propio (arrastrando)
     try:
         sel = int(request.GET.get('proyecto', ''))
     except ValueError:

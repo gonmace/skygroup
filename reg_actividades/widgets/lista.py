@@ -45,7 +45,7 @@ class ListaWidget(WidgetBase):
         return {self.CAMPO: items}, []
 
     def nivel(self, datos, config, ctx):
-        # Con `min_items`, menos elementos que el mínimo deja el elemento a medias (amarillo).
+        # Con `min_items`, menos elementos que el mínimo deja el elemento incompleto (amarillo).
         n = len((datos or {}).get(self.CAMPO) or [])
         if n and (datos or {}).get(self.IMPORTADO):
             return 2

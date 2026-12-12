@@ -34,7 +34,7 @@
   </ul>
 </section>
 
-<div class="table-card overflow-x-auto"><table class="table">
+<div class="table-card tabla-larga overflow-x-auto"><table class="table">
   <thead><tr><th>N.º</th><th>Corte</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead>
   <tbody>
   {% for e in reportes %}
@@ -58,4 +58,4 @@
 {% endif %}
 {% endif %}
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/reg-ejecutivo.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/reg-ejecutivo.js' %}?v=3" defer></script>{% endblock %}

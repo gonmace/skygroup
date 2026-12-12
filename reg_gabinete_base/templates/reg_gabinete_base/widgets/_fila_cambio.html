@@ -2,7 +2,7 @@
   <input type="hidden" name="{{ b.prefijo }}__fila" value="{{ f.k }}"><input type="hidden" name="{{ b.prefijo }}__id_{{ f.k }}" value="{{ f.o.pk }}">
   <div class="flex flex-wrap items-center gap-2">
     <span class="badge badge-ghost font-semibold">{% if f.o %}{{ f.o.codigo }}{% else %}Nuevo{% endif %}</span>
-    {% if f.heredado %}<span class="ml-auto text-xs text-base-content/60">Identificado el {{ f.o.fecha_solicitud|date:"d/m/Y" }} en un reporte anterior: solo se actualiza su estado.</span>{% else %}    <button type="button" class="btn-icono icono-peligro ml-auto" data-fila-quitar title="Quitar" aria-label="Quitar este cambio">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>{% endif %}
+    {% if f.heredado %}<span class="ml-auto text-xs text-base-content/60">Identificada el {{ f.o.fecha_solicitud|date:"d/m/Y" }} en un reporte anterior: solo se actualiza su estado.</span>{% else %}    <button type="button" class="btn-icono icono-peligro ml-auto" data-fila-quitar title="Quitar" aria-label="Quitar este cambio">{% include "components/icon.html" with name="trash" cls="size-4" %}</button>{% endif %}
   </div>
   {% if f.heredado %}
   <div class="space-y-2 text-sm">
@@ -12,8 +12,8 @@
     {% include "reg_gabinete_base/widgets/_items_cambio.html" with o=f.o %}
   </div>
   {% else %}
-  <div><p class="mb-1 text-xs font-medium text-base-content/70">¿Qué cambia? <span class="font-normal">(marca los que apliquen)</span></p>
-    <div class="opciones-check" role="group" aria-label="Qué cambia">{% for v, t, a in b.tipos %}<label><input type="checkbox" class="sr-only" name="{{ b.prefijo }}__tipo_{{ f.k }}" value="{{ v }}"{% if v in f.tipos %} checked{% endif %}><span class="oc-caja" aria-hidden="true">{% include "components/icon.html" with name="check" cls="size-4" %}</span><span class="oc-texto"><span class="oc-titulo">{{ t }}</span><span class="oc-ayuda">{{ a }}</span></span></label>{% endfor %}</div></div>
+  <div><p class="mb-1 text-xs font-medium text-base-content/70">Tipo de solicitud <span class="font-normal">(marca los que apliquen)</span></p>
+    <div class="opciones-check" role="group" aria-label="Tipo de solicitud">{% for v, t, a in b.tipos %}<label><input type="checkbox" class="sr-only" name="{{ b.prefijo }}__tipo_{{ f.k }}" value="{{ v }}"{% if v in f.tipos %} checked{% endif %}><span class="oc-caja" aria-hidden="true">{% include "components/icon.html" with name="check" cls="size-4" %}</span><span class="oc-texto"><span class="oc-titulo">{{ t }}</span><span class="oc-ayuda">{{ a }}</span></span></label>{% endfor %}</div></div>
   <label class="block text-xs font-medium text-base-content/70">Necesidad identificada
     <textarea class="textarea mt-1 w-full text-sm font-normal text-base-content" rows="2" maxlength="2000" name="{{ b.prefijo }}__descripcion_{{ f.k }}" placeholder="Qué se identificó en obra o en gabinete, por qué hace falta el cambio y quién lo pide" aria-label="Necesidad identificada">{{ f.descripcion }}</textarea></label>
   <div><p class="mb-1 text-xs font-medium text-base-content/70">¿Qué impacto tiene? <span class="font-normal">(marca los que apliquen)</span></p>
@@ -41,7 +41,7 @@
   {% endif %}
   <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
     <div><p class="mb-1 text-xs font-medium text-base-content/70">Estado</p>
-      <div class="segmentado" role="radiogroup" aria-label="Estado del cambio" data-gb-resolucion-si{% if f.o %} data-gb-estado-inicial="{{ f.o.estado }}"{% endif %}>{% for v, t in b.estados %}<label class="relative"><input type="radio" class="sr-only" name="{{ b.prefijo }}__estado_{{ f.k }}" value="{{ v }}"{% if f.estado == v %} checked{% endif %}>{{ t }}</label>{% endfor %}</div></div>
+      <div class="segmentado" role="radiogroup" aria-label="Estado de la solicitud" data-gb-resolucion-si{% if f.o %} data-gb-estado-inicial="{{ f.o.estado }}"{% endif %}>{% for v, t in b.estados %}<label class="relative"><input type="radio" class="sr-only" name="{{ b.prefijo }}__estado_{{ f.k }}" value="{{ v }}"{% if f.estado == v %} checked{% endif %}>{{ t }}</label>{% endfor %}</div></div>
     <label class="text-xs font-medium text-base-content/70" data-gb-resolucion>Cerrado el<input type="date" class="input input-sm mt-1 w-44 font-normal text-base-content" name="{{ b.prefijo }}__fecha_resolucion_{{ f.k }}" value="{{ f.fecha_resolucion }}"></label>
   </div>
   {% if f.o %}

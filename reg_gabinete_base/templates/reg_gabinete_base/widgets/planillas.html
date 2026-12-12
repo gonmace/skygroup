@@ -1,39 +1,62 @@
 {% load gabinete %}
-{% if b.med %}
-{% with ind=b.med.ind ec=b.med.ind.estado_cronograma %}
-<h4 class="text-sm font-semibold">Valor ganado</h4>
-<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Lo que debía estar hecho a la fecha de corte según la línea base">Valor planificado (PV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ ind.pv|dinero }}</p><p class="text-xs tabular-nums">{{ ind.pct_programado|floatformat:1 }} % del contrato</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Lo hecho, a precios del contrato: siempre es positivo; se lee comparado con el PV">Valor ganado (EV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ ind.ev|dinero }}</p><p class="text-xs tabular-nums">{{ ind.pct_real|floatformat:1 }} % · en el período {{ b.med.ev_semana|dinero }}</p></div>
-  <div class="dato-tile gb-kpi gb-kpi-{{ ec.0|default:'neutro' }}"><p class="text-xs text-base-content/60" title="Variación del cronograma = EV − PV. Negativa: se ejecutó menos de lo programado">Variación del cronograma (SV)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ ind.sv|dinero }}</p><p class="text-xs tabular-nums">EV − PV · {{ ind.desviacion|floatformat:1 }} puntos</p></div>
-  <div class="dato-tile gb-kpi gb-kpi-{{ ec.0|default:'neutro' }}"><p class="text-xs text-base-content/60" title="Índice de desempeño del cronograma = EV ÷ PV. 1 = al día">SPI</p><p class="text-lg font-semibold tabular-nums">{{ ind.spi|floatformat:2|default:"—" }}</p>
-    <p class="mt-0.5">{% if ec.0 %}<span class="badge badge-xs gap-1 {% if ec.0 == 'ok' %}badge-success{% elif ec.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% if ec.0 == 'ok' %}{% include "components/icon.html" with name="check" cls="size-3" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3" %}{% endif %} {{ ec.1 }}</span>{% else %}<span class="text-xs">{{ ec.1 }}</span>{% endif %}</p></div>
-</div>
-<p class="text-xs text-base-content/60">El valor ganado es lo ejecutado a precios del contrato y siempre es positivo: el atraso se mide comparándolo con el valor planificado (SV y SPI). El costo real del contratista no se conoce, así que no se calculan CV ni CPI.</p>
-{% endwith %}
-<h4 class="text-sm font-semibold">Pagos</h4>
-<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-  <div class="dato-tile"><p class="text-xs text-base-content/60">Certificado (aprobado)</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.certificado|dinero }}</p><p class="text-xs tabular-nums">pagado {{ b.med.pagado|dinero }}</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Adelanto pagado al contratista: no es avance de obra: no se certifica ni baja el saldo por certificar, pero sí cuenta como desembolsado">Anticipo otorgado</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.anticipo|dinero }}</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60">Saldo por certificar</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.saldo|dinero }}</p></div>
-  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Presupuesto del contrato menos lo ya desembolsado (anticipo + planillas pagadas)">Saldo por desembolsar</p><p class="text-lg font-semibold tabular-nums">{{ b.med.moneda }} {{ b.med.saldo_desembolsar|dinero }}</p><p class="text-xs tabular-nums">desembolsado {{ b.med.desembolsado|dinero }}</p></div>
-</div>
-{% endif %}
+{# Primero lo que se llena (las planillas); debajo, lo que sale de ellas y del avance. #}
 <h4 class="text-sm font-semibold">Planillas de pago</h4>
 {% if puede_escribir %}
 <div data-filas>
-  <div class="table-card"><table class="table table-sm">
-    <thead><tr><th>Tipo</th><th>N°</th><th>Monto</th><th>Presentada</th><th>Aprobada</th><th>Pagada</th><th><span class="sr-only">Quitar</span></th></tr></thead>
-    <tbody data-filas-lista>{% for f in b.filas %}{% include "reg_gabinete_base/widgets/_fila_planilla.html" %}{% endfor %}</tbody>
-  </table></div>
+  <ul class="space-y-2" data-filas-lista>{% for f in b.filas %}{% include "reg_gabinete_base/widgets/_fila_planilla.html" %}{% endfor %}</ul>
   <div data-filas-eliminados data-prefijo="{{ b.prefijo }}__eliminar"></div>
-  <template data-filas-plantilla><table><tbody>{% include "reg_gabinete_base/widgets/_fila_planilla.html" with f=b.fila_nueva %}</tbody></table></template>
-  <button type="button" class="btn btn-sm btn-success mt-2 gap-1" data-fila-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar planilla</button>
+  <template data-filas-plantilla><ul>{% include "reg_gabinete_base/widgets/_fila_planilla.html" with f=b.fila_nueva %}</ul></template>
+  <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+    <button type="button" class="btn btn-sm btn-success gap-1" data-fila-agregar>{% include "components/icon.html" with name="plus" cls="size-4" %} Agregar planilla</button>
+    {# Guarda el capítulo sin bajar hasta el final; se activa cuando hay una planilla (o una quitada por guardar). #}
+    <button type="submit" class="btn btn-ghost gap-1" data-fila-guardar disabled>{% include "components/icon.html" with name="check" cls="size-4" %} Guardar</button>
+  </div>
 </div>
 {% elif b.vista %}
 <div class="table-card"><table class="table table-sm">
   <thead><tr><th>Tipo</th><th>N°</th><th class="text-right">Monto</th><th>Presentada</th><th>Estado al corte</th></tr></thead>
-  <tbody>{% for p in b.vista %}<tr><td>{% if p.o.es_anticipo %}<span class="badge badge-sm badge-soft badge-info">Anticipo</span>{% else %}<span class="text-base-content/70">Avance</span>{% endif %}</td><td>{{ p.o.numero }}</td><td class="text-right tabular-nums">{{ p.o.monto|dinero }}</td><td class="tabular-nums">{{ p.o.presentada|date:"d/m/Y" }}</td>
+  <tbody>{% for p in b.vista %}<tr><td>{% if p.o.es_anticipo %}<span class="badge badge-sm badge-soft badge-info">Anticipo</span>{% else %}<span class="text-base-content/70">Avance</span>{% endif %}</td><td>{{ p.o.numero|default:"—" }}</td><td class="text-right tabular-nums">{{ p.o.monto|dinero }}</td><td class="tabular-nums">{{ p.o.presentada|date:"d/m/Y" }}</td>
     <td><span class="badge badge-sm badge-soft gap-1 {% if p.estado == 'pagada' %}badge-success{% elif p.estado == 'aprobada' %}badge-info{% else %}badge-warning{% endif %}">{% if p.estado == 'presentada' %}{% include "components/icon.html" with name="clock" cls="size-3" %}{% else %}{% include "components/icon.html" with name="check" cls="size-3" %}{% endif %} {{ p.estado_texto }}</span></td></tr>{% endfor %}</tbody>
 </table></div>
 {% else %}<p class="text-sm text-base-content/60">Sin planillas hasta la fecha de corte.</p>{% endif %}
+{% if b.med %}
+{% with ind=b.med.ind ec=b.med.ind.estado_cronograma %}
+<div class="flex items-center gap-1"><h4 class="text-sm font-semibold">Valor ganado</h4>
+  <button type="button" class="btn-icono icono-ver shrink-0" data-abrir-modal="ayuda-valor-ganado" title="¿Qué es el valor ganado?" aria-label="¿Qué es el valor ganado?" aria-haspopup="dialog">{% include "components/icon.html" with name="help" cls="size-5" %}</button></div>
+{# Va dentro del formulario del capítulo: se cierra con botones `type="button"`, nunca con otro formulario. #}
+<dialog id="ayuda-valor-ganado" class="modal">
+  <div class="modal-box grid max-w-md gap-3 text-sm">
+    <h3 class="flex items-center gap-2 text-lg font-semibold"><span class="ficha">{% include "components/icon.html" with name="help" cls="size-5" %}</span> Valor ganado</h3>
+    <p>Es <strong>cuánto vale lo que ya está hecho</strong>, a precios del contrato. Sirve para saber si la obra va atrasada.</p>
+    <ul class="grid gap-2">
+      <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">PV</span><span>Lo que <strong>debía</strong> estar hecho a la fecha.</span></li>
+      <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">EV</span><span>Lo que <strong>está</strong> hecho (valor ganado).</span></li>
+      <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">SV</span><span>EV − PV. Negativo = vas atrasado.</span></li>
+      <li class="flex gap-2"><span class="badge badge-soft badge-sm shrink-0">SPI</span><span>EV ÷ PV. 1 = al día; menos de 1 = atraso.</span></li>
+    </ul>
+    <div class="rounded-xl border border-dashed border-base-content/20 p-3">
+      <p class="mb-1 font-semibold">Ejemplo</p>
+      <p>Debías tener hecho {{ b.med.moneda }} 100 y tienes hecho {{ b.med.moneda }} 80: SV = −20 y SPI = 0,80.</p>
+    </div>
+    <p class="text-xs text-base-content/70">No es dinero pagado: los pagos se ven abajo.</p>
+    <div class="modal-action mt-0"><button type="button" class="btn btn-sm" data-cerrar-dialogo>Entendido</button></div>
+  </div>
+  <div class="modal-backdrop"><button type="button" data-cerrar-dialogo aria-label="Cerrar">cerrar</button></div>
+</dialog>
+<div class="@container"><div class="grid grid-cols-1 gap-3 @sm:grid-cols-2 @4xl:grid-cols-4">
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Lo que debía estar hecho a la fecha de corte según la línea base">Valor planificado (PV)</p><p class="text-lg font-semibold tabular-nums break-words">{{ b.med.moneda }} {{ ind.pv|dinero }}</p><p class="text-xs tabular-nums">{{ ind.pct_programado|floatformat:1 }} % del contrato</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Lo hecho, a precios del contrato: siempre es positivo; se lee comparado con el PV">Valor ganado (EV)</p><p class="text-lg font-semibold tabular-nums break-words">{{ b.med.moneda }} {{ ind.ev|dinero }}</p><p class="text-xs tabular-nums">{{ ind.pct_real|floatformat:1 }} % · en el período {{ b.med.ev_semana|dinero }}</p></div>
+  <div class="dato-tile gb-kpi gb-kpi-{{ ec.0|default:'neutro' }}"><p class="text-xs text-base-content/60" title="Variación del cronograma = EV − PV. Negativa: se ejecutó menos de lo programado">Variación del cronograma (SV)</p><p class="text-lg font-semibold tabular-nums break-words">{{ b.med.moneda }} {{ ind.sv|dinero }}</p><p class="text-xs tabular-nums">EV − PV · {{ ind.desviacion|floatformat:1 }} puntos</p></div>
+  <div class="dato-tile gb-kpi gb-kpi-{{ ec.0|default:'neutro' }}"><p class="text-xs text-base-content/60" title="Índice de desempeño del cronograma = EV ÷ PV. 1 = al día">SPI</p><p class="text-lg font-semibold tabular-nums break-words">{{ ind.spi|floatformat:2|default:"—" }}</p>
+    <p class="mt-0.5">{% if ec.0 %}<span class="badge badge-xs gap-1 {% if ec.0 == 'ok' %}badge-success{% elif ec.0 == 'parcial' %}badge-warning{% else %}badge-error{% endif %}">{% if ec.0 == 'ok' %}{% include "components/icon.html" with name="check" cls="size-3" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3" %}{% endif %} {{ ec.1 }}</span>{% else %}<span class="text-xs">{{ ec.1 }}</span>{% endif %}</p></div>
+</div></div>
+<p class="text-xs text-base-content/60">El valor ganado es lo ejecutado a precios del contrato y siempre es positivo: el atraso se mide comparándolo con el valor planificado (SV y SPI). El costo real del contratista no se conoce, así que no se calculan CV ni CPI.</p>
+{% endwith %}
+<h4 class="text-sm font-semibold">Pagos</h4>
+<div class="@container"><div class="grid grid-cols-1 gap-3 @sm:grid-cols-2 @4xl:grid-cols-4">
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Certificado (aprobado)</p><p class="text-lg font-semibold tabular-nums break-words">{{ b.med.moneda }} {{ b.med.certificado|dinero }}</p><p class="text-xs tabular-nums">pagado {{ b.med.pagado|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Adelanto pagado al contratista: no es avance de obra: no se certifica ni baja el saldo por certificar, pero sí cuenta como desembolsado">Anticipo otorgado</p><p class="text-lg font-semibold tabular-nums break-words">{{ b.med.moneda }} {{ b.med.anticipo|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60">Saldo por certificar</p><p class="text-lg font-semibold tabular-nums break-words">{{ b.med.moneda }} {{ b.med.saldo|dinero }}</p></div>
+  <div class="dato-tile"><p class="text-xs text-base-content/60" title="Presupuesto del contrato menos lo ya desembolsado (anticipo + planillas pagadas)">Saldo por desembolsar</p><p class="text-lg font-semibold tabular-nums break-words">{{ b.med.moneda }} {{ b.med.saldo_desembolsar|dinero }}</p><p class="text-xs tabular-nums">desembolsado {{ b.med.desembolsado|dinero }}</p></div>
+</div></div>
+{% endif %}

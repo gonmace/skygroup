@@ -22,7 +22,7 @@ class ReporteEjecutivo(models.Model):
     guardado_en = models.DateTimeField('Guardado', null=True, blank=True)
     # Ids de los cambios y reclamos (`reg_gabinete_base.OrdenCambio`) cuyo detalle mostró este reporte al guardarlo: los
     # siguientes reportes del proyecto no los repiten por defecto.
-    cambios_mostrados = models.JSONField('Cambios y reclamos mostrados', default=list, blank=True)
+    cambios_mostrados = models.JSONField('Solicitudes de cambio mostradas', default=list, blank=True)
     # Ids de las versiones de línea base (`reg_gabinete_base.LineaBase`, de la 1 en adelante) que explicó este reporte al guardarlo.
     bases_mostradas = models.JSONField('Versiones de línea base mostradas', default=list, blank=True)
 

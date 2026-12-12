@@ -1,5 +1,5 @@
 // Reportes → Proyectos → Habilitar (reg_base/views_proyectos.py::habilitar).
-// Una fila por servicio: nombre (el del contrato), contratista y qué supervisión se hace. Con «Más de un servicio»
+// Una fila por servicio: nombre (el del contrato), contratista y qué supervisión se hace; el PMO es uno, del proyecto. Con «Más de un servicio»
 // apagado hay una sola fila; encendido se agregan más. Los servicios que el proyecto ya tiene salen precargados.
 (function () {
   function iniciar() {
@@ -9,6 +9,7 @@
     const varios = document.getElementById('id_varios');
     const agregar = document.getElementById('agregar-servicio');
     const proyecto = form.elements.proyecto;
+    const fase = form.elements.fase;
     let siguiente = 0;
 
     function nuevaFila(valores) {
@@ -20,21 +21,37 @@
       const campo = nombre => fila.querySelector('[data-campo="' + nombre + '"]');
       campo('id').value = valores.id || '';
       campo('nombre').value = valores.nombre || '';
+      // Escrito a mano: deja de seguir al nombre del proyecto.
+      campo('nombre').addEventListener('input', e => { delete e.target.dataset.auto; });
       campo('contratista').value = valores.contratista || '';
-      // Equipo: supervisores y especialistas marcados (ids de membresías).
-      fila.querySelectorAll('[data-equipo]').forEach(cb => {
-        cb.checked = (valores[cb.dataset.equipo] || []).includes(cb.value);
-      });
-      const pmo = fila.querySelector('[data-equipo-pmo]');
-      if (pmo) pmo.value = valores.pmo || '';
-      datos.tipos.forEach((t, i) => {
-        const cb = campo(t);
-        // Por defecto, la primera supervisión activa (o la única); si vienen valores, los de la fila.
-        cb.checked = t in valores ? !!valores[t] : (datos.tipos.length === 1 || i === 0);
+      // Respaldo: con contrato (por defecto) o solo con orden de compra; el N.º de OC nunca es obligatorio.
+      const contrato = campo('contrato'), oc = campo('oc');
+      contrato.checked = 'con_contrato' in valores ? !!valores.con_contrato : true;
+      oc.value = valores.numero_oc || '';
+      datos.tipos.forEach(t => {
+        // Por defecto, todas las supervisiones activas (Campo y Gabinete); si vienen valores, los de la fila.
+        campo(t).checked = t in valores ? !!valores[t] : true;
       });
       fila.querySelector('[data-quitar]').addEventListener('click', () => { fila.remove(); actualizar(); });
       filas.appendChild(fila);
       return fila;
+    }
+
+    // Con un solo servicio, su nombre parte del del proyecto (editable). Solo se llena si está vacío o lo puso
+    // esta misma función; no pisa lo escrito ni el de un servicio que ya existe.
+    function nombreDelProyecto() {
+      const opcion = proyecto.selectedOptions[0];
+      const nombre = (opcion && opcion.dataset.nombre) || '';
+      const campo = filas.querySelector('[data-fila] [data-campo="nombre"]');
+      if (!campo) return;
+      if (varios.checked) {   // con varios servicios cada uno lleva el nombre de su contrato: se quita el del proyecto
+        if (campo.dataset.auto) { campo.value = ''; delete campo.dataset.auto; }
+        return;
+      }
+      if (!campo.value.trim() || campo.dataset.auto) {
+        campo.value = nombre;
+        if (nombre) campo.dataset.auto = '1'; else delete campo.dataset.auto;
+      }
     }
 
     function actualizar() {
@@ -47,6 +64,7 @@
         f.querySelector('[data-quitar]').hidden = !varios.checked || filas.querySelectorAll('[data-fila]').length < 2;
       });
       agregar.hidden = !varios.checked;
+      nombreDelProyecto();
     }
 
     function cargar(lista) {
@@ -64,6 +82,7 @@
         return;
       }
       varios.checked = false;
+      if (fase) fase.value = (proyecto.selectedOptions[0] && proyecto.selectedOptions[0].dataset.fase) || '';   // la que ya tiene
       cargar(datos.existentes[proyecto.value] || []);
     });
     varios.addEventListener('change', actualizar);

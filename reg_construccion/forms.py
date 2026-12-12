@@ -8,6 +8,7 @@ from panel.forms import EstiloMixin, _estilizar
 from proyectos import eleccion_servicio
 from proyectos.models import Proyecto
 from reg_base.alcance import responsables_posibles
+from reg_base.habilitacion import solo_proyectos_pmo
 
 from proyectos.estados import FASES, enlazar_fase_y_estado, opciones
 
@@ -30,7 +31,7 @@ class ActivarConstruccionForm(EstiloMixin, forms.Form):
         super().__init__(*args, **kwargs)
         self.empresa = empresa
         self.fields['proyecto'].label = empresa.termino_proyecto_singular or 'Proyecto'
-        self.fields['proyecto'].queryset = proyectos_de_obra(empresa)
+        self.fields['proyecto'].queryset = solo_proyectos_pmo(usuario, empresa, proyectos_de_obra(empresa))
         self.fields['fecha'].input_formats = ['%Y-%m-%d']
         self.fields['contratista'].queryset = empresa.contratistas.filter(is_deleted=False, activo=True)
         self.fields['contratista'].label_from_instance = lambda c: c.nombre

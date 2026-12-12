@@ -6,30 +6,50 @@
     <a class="link" href="?capitulo={{ b.capitulo_avance }}">Ir a Avance físico</a></p>
 </div>
 {% else %}
-<div class="grid gap-3 rounded-2xl border border-base-content/10 p-3 text-sm sm:grid-cols-[1fr_auto] sm:items-center">
-  <div class="min-w-0">
-    <p class="text-xs font-semibold uppercase tracking-wide text-base-content/60">Análisis del avance</p>
-    <p class="mt-1 text-base-content/80">Real <strong class="tabular-nums">{{ ind.pct_real|floatformat:1 }} %</strong> frente a <strong class="tabular-nums">{{ ind.pct_programado|floatformat:1 }} %</strong> programado
-      · SPI <strong class="tabular-nums">{{ ind.spi|floatformat:2|default:"—" }}</strong>{% if ind.dias_restantes < 0 %} · <strong class="text-error">plazo vencido</strong>{% else %} · {{ ind.dias_restantes }} días de plazo{% endif %}</p>
-  </div>
-  <p class="flex items-center gap-2"><span class="text-base-content/70">El análisis indica</span>
-    <span class="badge badge-soft gap-1 {% if b.sugerido == 'En plazo' %}badge-success{% elif b.sugerido == 'Con atraso' %}badge-warning{% else %}badge-error{% endif %}">{% if b.sugerido == 'En plazo' %}{% include "components/icon.html" with name="check" cls="size-3.5" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3.5" %}{% endif %} {{ b.sugerido }}</span></p>
-</div>
-{% if b.cambio_analisis %}<p class="flex items-start gap-2 text-sm text-warning">{% include "components/icon.html" with name="alert-triangle" cls="size-4 shrink-0" %}<span>Guardaste el estado con otro análisis («{{ b.guardado_sugerido }}»). Los volúmenes cambiaron: confirma el estado otra vez.</span></p>{% endif %}
+{% if b.cambio_analisis %}<p class="flex items-start gap-2 text-sm text-warning">{% include "components/icon.html" with name="alert-triangle" cls="size-4 shrink-0" %}<span>Guardaste el estado con otro análisis («{{ b.guardado_sugerido }}»). Los volúmenes cambiaron: {% if b.mejoraba %}el que habías fijado ahora es mejor que el análisis y ya no vale. {% endif %}Confirma el estado otra vez.</span></p>{% endif %}
 <div>
   <p class="sr-only" id="{{ b.prefijo }}-lbl">Estado general (obligatorio)</p>
   {% if puede_escribir %}
+  <div class="flex flex-wrap items-center gap-1">
   <div class="segmentado" role="radiogroup" aria-labelledby="{{ b.prefijo }}-lbl" data-gb-estado data-sugerido="{{ b.sugerido }}">
-    {% for o in b.opciones %}<label class="relative"><input type="radio" class="sr-only" name="{{ b.prefijo }}__estado" value="{{ o }}"{% if o == b.elegido %} checked{% endif %}>{{ o }}</label>{% endfor %}
+    {% for o in b.opciones %}<label class="relative{% if o == b.sugerido %} gb-sugerido{% endif %}"{% if o == b.sugerido %} title="Es el que indica el análisis"{% endif %}><input type="radio" class="sr-only" name="{{ b.prefijo }}__estado" value="{{ o }}"{% if o == b.elegido %} checked{% endif %}>{% if o == b.sugerido %}<span class="gb-marca-sugerido">{% include "components/icon.html" with name="check" cls="size-3.5" %}<span class="sr-only">Indicado por el análisis:</span></span>{% endif %}{{ o }}</label>{% endfor %}
   </div>
+  <button type="button" class="btn-icono icono-ver shrink-0" data-abrir-modal="ayuda-estado-general" title="Análisis del avance" aria-label="Ver el análisis del avance" aria-haspopup="dialog">{% include "components/icon.html" with name="help" cls="size-5" %}</button>
+  </div>
+  <p class="mt-1 flex items-center gap-1 text-xs text-base-content/70">{% include "components/icon.html" with name="check" cls="size-3.5 shrink-0" %} El análisis del avance indica «{{ b.sugerido }}».</p>
   <div class="mt-3" data-gb-estado-motivo{% if b.elegido == b.sugerido or not b.elegido %} hidden{% endif %}>
     <label for="{{ b.prefijo }}-just" class="mb-1 block text-sm font-medium">¿Por qué difiere del análisis?<span class="text-error" aria-hidden="true"> *</span></label>
     <textarea id="{{ b.prefijo }}-just" name="{{ b.prefijo }}__justificacion" rows="2" maxlength="500" class="textarea w-full" placeholder="Lo que el supervisor sabe y los volúmenes aún no muestran">{{ b.justificacion }}</textarea>
   </div>
-  <p class="mt-1 text-xs text-base-content/70">Viene propuesto por el análisis. Puedes cambiarlo si tienes una razón; quedará escrita en el reporte.</p>
   {% else %}
+  <div class="flex flex-wrap items-start gap-1">
   <p class="font-semibold">{{ b.elegido|default:"—" }}{% if b.justificacion %} <span class="block text-sm font-normal text-base-content/70">Difiere del análisis ({{ b.sugerido }}): {{ b.justificacion }}</span>{% endif %}</p>
+  <button type="button" class="btn-icono icono-ver shrink-0" data-abrir-modal="ayuda-estado-general" title="Análisis del avance" aria-label="Ver el análisis del avance" aria-haspopup="dialog">{% include "components/icon.html" with name="help" cls="size-5" %}</button>
+  </div>
   {% endif %}
 </div>
+{# Va dentro del formulario del capítulo: se cierra con botones `type="button"`, nunca con otro formulario. #}
+<dialog id="ayuda-estado-general" class="modal">
+  <div class="modal-box grid max-w-md gap-3 text-sm">
+    <h3 class="flex items-center gap-2 text-lg font-semibold"><span class="ficha">{% include "components/icon.html" with name="help" cls="size-5" %}</span> Estado general</h3>
+    <p>Lo propone el sistema comparando <strong>lo ejecutado con lo programado</strong> (SPI) y el plazo del contrato.</p>
+    <div class="grid gap-2 rounded-xl border border-base-content/10 p-3">
+      <p class="flex flex-wrap items-center gap-2 font-semibold">En este reporte el análisis indica <span class="badge badge-soft gap-1 {% if b.sugerido == 'En plazo' %}badge-success{% elif b.sugerido == 'Con atraso' %}badge-warning{% else %}badge-error{% endif %}">{% if b.sugerido == 'En plazo' %}{% include "components/icon.html" with name="check" cls="size-3.5" %}{% else %}{% include "components/icon.html" with name="alert-triangle" cls="size-3.5" %}{% endif %} {{ b.sugerido }}</span></p>
+      <p class="text-base-content/80">Real <strong class="tabular-nums">{{ ind.pct_real|floatformat:1 }} %</strong> frente a <strong class="tabular-nums">{{ ind.pct_programado|floatformat:1 }} %</strong> programado
+      · SPI <strong class="tabular-nums">{{ ind.spi|floatformat:2|default:"—" }}</strong>{% if ind.dias_restantes < 0 %} · <strong class="text-error">plazo vencido</strong>{% else %} · {{ ind.dias_restantes }} días de plazo{% endif %}</p>
+    </div>
+    <ul class="grid gap-2">
+      <li class="flex gap-2"><span class="badge badge-soft badge-success badge-sm shrink-0">En plazo</span><span>Al día, o con un atraso dentro de lo tolerado.</span></li>
+      <li class="flex gap-2"><span class="badge badge-soft badge-warning badge-sm shrink-0">Con atraso</span><span>El atraso ya pasa lo tolerado.</span></li>
+      <li class="flex gap-2"><span class="badge badge-soft badge-error badge-sm shrink-0">Crítico</span><span>Atraso grave, o plazo vencido sin terminar.</span></li>
+    </ul>
+    <div class="rounded-xl border border-dashed border-base-content/20 p-3">
+      <p class="mb-1 font-semibold">¿Puedo cambiarlo?</p>
+      <p>Solo por uno <strong>peor</strong>, explicando por qué (por ejemplo, un material crítico que no llega). El motivo sale en el reporte y en el Reporte ejecutivo.</p>
+    </div>
+    <div class="modal-action mt-0"><button type="button" class="btn btn-sm" data-cerrar-dialogo>Entendido</button></div>
+  </div>
+  <div class="modal-backdrop"><button type="button" data-cerrar-dialogo aria-label="Cerrar">cerrar</button></div>
+</dialog>
 {% endif %}
 {% endwith %}{% else %}<p class="text-sm text-error">El servicio no está habilitado para Supervisión Gabinete.</p>{% endif %}

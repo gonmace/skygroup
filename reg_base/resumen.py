@@ -47,14 +47,14 @@ def _campo(user, empresa, servicios, hoy):
         primero.setdefault(s.proyecto_id, s.pk)
     datos = {s.pk: {'visitas': 0, 'ultima': None, 'borradores': 0, 'abiertas': 0, 'vencidas': 0, 'criticas': 0}
              for s in servicios}
-    for sid, pid, vid, fecha, concluido in (visitas.order_by('fecha', 'id')
-                                            .values_list('servicio_id', 'proyecto_id', 'id', 'fecha', 'concluido')):
+    for sid, pid, vid, fecha, concluido, numero in (visitas.order_by('fecha', 'id')
+                                                    .values_list('servicio_id', 'proyecto_id', 'id', 'fecha', 'concluido', 'numero')):
         d = datos.get(sid or primero.get(pid))
         if d is None:
             continue
         d['visitas'] += 1
         d['ultima'] = {'id': vid, 'fecha': fecha, 'url': reverse('reg_construccion_base:detalle', args=[vid]),
-                       'emitida': concluido}
+                       'emitida': concluido, 'numero': numero, 'hace': (hoy - fecha).days}
         d['borradores'] += not concluido
     abiertas = (Hallazgo.objects.filter(empresa=empresa, is_deleted=False, visita__in=visitas).exclude(estado='cerrado')
                 .order_by().values_list('visita__servicio_id', 'proyecto_id')
@@ -74,7 +74,7 @@ def _gabinete(user, empresa, servicios, hoy):
     from reg_gabinete_base import servicios as gb
     from reg_gabinete_base.models import ProyectoGabinete, RegGabineteBase
     por_servicio = {pg.servicio_id: pg for pg in ProyectoGabinete.objects.filter(
-        empresa=empresa, servicio__in=servicios).prefetch_related('actualizaciones')}
+        empresa=empresa, servicio__in=servicios).prefetch_related('actualizaciones', 'versiones')}
     visibles = registros_visibles(user, empresa, RegGabineteBase.objects.all()).filter(rev_vigente=True)
     ultimos, borradores = {}, {}
     for r in visibles.order_by('fecha', 'id'):
@@ -94,7 +94,10 @@ def _gabinete(user, empresa, servicios, hoy):
             datos[s.pk] = {'base': 'sin', 'pg': None}
             continue
         abierta = next((a for a in pg.actualizaciones.all() if a.estado in a.ABIERTAS), None)
+        vigentes = [v for v in pg.versiones.all() if v.vigente_desde <= hoy] or list(pg.versiones.all())
+        version = max((v.version for v in vigentes), default=None)   # la que rige hoy (0 = la inicial)
         d = {'pg': pg, 'base': 'vigente' if pg.habilitado else 'preparacion', 'actualizacion': abierta,
+             'version': version, 'version_txt': '' if version is None else ('inicial' if not version else f'versión {version}'),
              'borrador': borradores.get(s.pk), 'ultimo': None, 'med': None, 'estado': None, 'pendiente': False,
              'url_base': reverse('reg_gabinete_base:linea_base', args=[pg.pk])}
         ultimo = ultimos.get(s.pk)
@@ -102,22 +105,31 @@ def _gabinete(user, empresa, servicios, hoy):
             med = gb.medicion(ultimo)
             d.update(ultimo=ultimo, med=med, estado=med['estado_sugerido'] if med else None,
                      url=reverse('reg_gabinete_base:detalle', args=[ultimo.pk]))
+        # Fin contractual de la versión que midió el último reporte (o el de la base si aún no hay reporte) y su cercanía.
+        if pg.habilitado:
+            fin = d['med']['ind']['fecha_fin'] if d['med'] else pg.fecha_fin
+            d['fin'], d['fin_dias'] = fin, (fin - hoy).days
+        if ultimo is not None:
+            d['hace'] = (hoy - ultimo.fecha).days
         d['pendiente'] = bool(pg.habilitado and pg.fecha_inicio and corte_semana >= pg.fecha_inicio
                               and (cortes.get(s.pk) is None or cortes[s.pk] < corte_semana))
         datos[s.pk] = d
     return datos
 
 
-def _franja(campo, gab):
-    """Color de la franja de la fila: el estado del último reporte de Gabinete (En plazo · Con atraso · Crítico); sin él,
-    el de las observaciones de Campo (vencidas = rojo, abiertas = ámbar). '' si no hay nada que decir."""
-    if gab and gab.get('estado'):
-        return gab['estado'][0]
-    if campo and campo['vencidas']:
+def _franja(servicio, campo, gab):
+    """Color de la franja de la fila según lo que falta en el servicio: rojo = no se puede empezar (sin fecha de inicio
+    o sin línea base vigente), ámbar = hay algo pendiente (reporte de la semana, borradores, actualización de la línea
+    base, observaciones abiertas, atraso) y verde = todo en orden. '' si no hay nada que decir (sin Campo ni Gabinete)."""
+    if not campo and not gab:
+        return ''
+    if servicio.fecha_inicio is None or (gab and gab['base'] != 'vigente'):
         return 'vacio'
-    if campo and campo['abiertas']:
-        return 'parcial'
-    return 'ok' if campo and campo['ultima'] else ''
+    pendiente = bool(
+        (gab and (gab.get('pendiente') or gab.get('borrador') or gab.get('actualizacion')
+                  or (gab.get('estado') and gab['estado'][0] != 'ok')))
+        or (campo and (campo['abiertas'] or campo['borradores'])))
+    return 'parcial' if pendiente else 'ok'
 
 
 def totales(tabla):
@@ -159,9 +171,9 @@ def filas(user, empresa, campo, gabinete):
         campo_s = de_campo.get(s.pk) if s.pk in habilitados_campo else None
         gab_s = de_gab.get(s.pk) if s.pk in habilitados_gab else None
         resultado.append({
-            'franja': _franja(campo_s, gab_s),
+            'franja': _franja(s, campo_s, gab_s),
             'servicio': s, 'proyecto': p, 'con_servicio': p.pk in varios,
-            'estado': p.estado_info, 'fase': p.fase_info,
+            'estado': s.estado_efectivo_info, 'fase': p.fase_info,
             'campo': campo_s, 'gabinete': gab_s,
             'url_campo': reverse('reg_construccion_base:lista') + f'?servicio={s.pk}',
             'url_gabinete': reverse('reg_gabinete_base:lista') + f'?servicio={s.pk}' if gabinete else '',
@@ -182,8 +194,10 @@ def para_ti(user, empresa, tabla, campo, gabinete, puede_ejecutivo):
     Reporte ejecutivo. Lo de toda la cartera (atrasos, vencidos, líneas base por aprobar) va en `requieren_atencion`."""
     avisos = []
 
+    tipo = ['gabinete']
+
     def agregar(tono, icono, titulo, detalle, url):
-        avisos.append({'tono': tono, 'icono': icono, 'titulo': titulo, 'detalle': detalle, 'url': url})
+        avisos.append({'tono': tono, 'icono': icono, 'titulo': titulo, 'detalle': detalle, 'url': url, 'tipo': tipo[0]})
 
     if gabinete:
         coordina = tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa)
@@ -206,6 +220,7 @@ def para_ti(user, empresa, tabla, campo, gabinete, puede_ejecutivo):
                 agregar('info', 'pencil', f'Reporte {b.numero} en borrador', _nombre(f),
                         reverse('reg_gabinete_base:detalle', args=[b.pk]))
     if campo:
+        tipo[0] = 'campo'
         for f in tabla:
             c = f['campo']
             if not c:
@@ -221,7 +236,7 @@ def para_ti(user, empresa, tabla, campo, gabinete, puede_ejecutivo):
         if por_titulo[a['titulo']] <= POR_LISTA:
             recortados.append(a)
     if puede_ejecutivo and gabinete and any(f['gabinete'] and f['gabinete'].get('ultimo') for f in tabla):
-        recortados.append({'tono': 'ejecutivo', 'icono': 'file-text', 'titulo': 'Reporte ejecutivo',
+        recortados.append({'tipo': 'gabinete', 'tono': 'ejecutivo', 'icono': 'file-text', 'titulo': 'Reporte ejecutivo',
                            'detalle': 'Genera el PDF o el PowerPoint del proyecto', 'url': reverse('reg_ejecutivo:lista')})
     return recortados
 
@@ -309,12 +324,14 @@ def requieren_atencion(tabla, hoy, coordina):
 
     def agregar(gravedad, tono, icono, titulo, detalle, url):
         con_aviso.add(actual[0])
-        items.append((gravedad, len(items), {'tono': tono, 'icono': icono, 'titulo': titulo, 'detalle': detalle, 'url': url}))
+        items.append((gravedad, len(items), {'tono': tono, 'icono': icono, 'titulo': titulo, 'detalle': detalle, 'url': url,
+                                             'tipo': tipo_actual[0]}))
 
-    actual = [None]
+    actual, tipo_actual = [None], ['gabinete']
     for f in tabla:
         actual[0] = f['servicio'].pk
         g, c, nombre = f['gabinete'], f['campo'], _nombre(f)
+        tipo_actual[0] = 'gabinete'
         if g:
             estado, med = g.get('estado'), g.get('med')
             if estado and estado[0] == 'vacio':
@@ -335,6 +352,11 @@ def requieren_atencion(tabla, hoy, coordina):
             act = g.get('actualizacion')
             if act and act.estado == 'enviada' and coordina:
                 agregar(6, 'warning', 'lock', 'Línea base por aprobar', nombre, g['url_base'])
+        tipo_actual[0] = 'ambos' if c and g else 'campo' if c else 'gabinete'
+        if (c or g) and f['servicio'].fecha_inicio is None:   # sin orden de proceder no se puede crear el primer reporte
+            agregar(4, 'warning', 'calendar-off', 'Falta la fecha de inicio (orden de proceder)', nombre,
+                    f['url_campo'] if c else f['url_gabinete'])
+        tipo_actual[0] = 'campo'
         if c:
             if c['vencidas']:
                 agregar(3, 'error', 'eye', _plural(c['vencidas'], 'observación vencida', 'observaciones vencidas'), nombre,
@@ -344,7 +366,7 @@ def requieren_atencion(tabla, hoy, coordina):
                         nombre, reverse('reg_construccion_base:hallazgos'))
     items.sort(key=lambda t: (t[0], t[1]))
     lista = [t[2] for t in items]
-    return {'lista': lista[:MAX_ATENCION], 'mas': max(len(lista) - MAX_ATENCION, 0), 'servicios': con_aviso}
+    return {'lista': lista[:MAX_ATENCION], 'mas': max(len(lista) - MAX_ATENCION, 0), 'servicios': con_aviso, 'todos': lista}
 
 
 def lo_que_viene(tabla, hoy):
@@ -378,19 +400,9 @@ def lo_que_viene(tabla, hoy):
 
 # ── Tabla: filtros y agrupación por proyecto ────────────────────────────────────────────────────────────────────────
 
-SITUACIONES = (('ok', 'En plazo'), ('parcial', 'Con atraso'), ('vacio', 'Crítico'), ('sin', 'Sin reporte emitido'))
-
-
-def _situacion(f):
-    g = f['gabinete']
-    if not g:
-        return ''
-    return g['estado'][0] if g.get('estado') else 'sin'
-
-
 def filtros_de(get):
-    """Filtros de la tabla leídos de la URL: {q, fase, estado, situacion, ver}."""
-    return {k: (get.get(k) or '').strip() for k in ('q', 'fase', 'estado', 'situacion', 'ver')}
+    """Filtros de la tabla leídos de la URL: {q, ver}."""
+    return {k: (get.get(k) or '').strip() for k in ('q', 'ver')}
 
 
 def filtrar(tabla, filtros, con_aviso):
@@ -401,36 +413,51 @@ def filtrar(tabla, filtros, con_aviso):
         p = f['proyecto']
         if q and q not in f'{p.nombre} {p.codigo or ""} {f["servicio"].nombre}'.lower():
             continue
-        if filtros['fase'] and p.fase != filtros['fase']:
-            continue
-        if filtros['estado'] and p.estado != filtros['estado']:
-            continue
-        if filtros['situacion'] and _situacion(f) != filtros['situacion']:
-            continue
         if filtros['ver'] == 'atencion' and f['servicio'].pk not in con_aviso:
             continue
         salida.append(f)
     return salida
 
 
-def opciones_filtro(empresa, tabla):
-    """Fases y estados que sí tienen algún proyecto en la tabla (para no ofrecer opciones vacías)."""
-    from proyectos import estados
-    fases = {f['proyecto'].fase for f in tabla if f['proyecto'].fase}
-    estados_p = {f['proyecto'].estado for f in tabla}
-    return ([(c, n) for c, n in estados.opciones(empresa, estados.FASES) if c in fases],
-            [(c, n) for c, n in estados.opciones(empresa) if c in estados_p])
+def orden_guardado(user, empresa):
+    from .models import OrdenResumen
+    o = OrdenResumen.objects.filter(usuario=user, empresa=empresa).first()
+    return list(o.proyectos) if o else []
 
 
-def agrupar(filas):
-    """Agrupa por proyecto conservando el orden: [{proyecto, agrupado, filas}]. `agrupado` = el proyecto tiene varios
-    servicios (se nombra una vez en un encabezado y cada fila lleva su servicio)."""
+def guardar_orden(user, empresa, ids):
+    """Guarda el orden de los proyectos que la persona ve. Los que no ve (filtrados) conservan su lugar relativo."""
+    from .models import OrdenResumen
+    o, _ = OrdenResumen.objects.get_or_create(usuario=user, empresa=empresa)
+    viejo = list(o.proyectos) + [i for i in ids if i not in o.proyectos]
+    pedidos = set(ids)
+    huecos = [k for k, i in enumerate(viejo) if i in pedidos]
+    for k, i in zip(huecos, ids):
+        viejo[k] = i
+    o.proyectos = viejo
+    o.save(update_fields=['proyectos'])
+
+
+def ordenar_por_proyecto(lista, user, empresa, proyecto_de):
+    """Pone `lista` en el orden propio de la persona, por proyecto (los servicios de un proyecto quedan juntos). Lo que no
+    tiene orden guardado va después, como venía."""
+    lugar = {pk: n for n, pk in enumerate(orden_guardado(user, empresa))}
+    primera = {}
+    for i, x in enumerate(lista):
+        primera.setdefault(proyecto_de(x), i)
+    return sorted(lista, key=lambda x: (lugar.get(proyecto_de(x), len(lugar)), primera[proyecto_de(x)]))
+
+
+def agrupar(filas, orden=()):
+    """Agrupa por proyecto conservando el orden: [{proyecto, agrupado, filas}]. Todos van agrupados (un encabezado con el
+    proyecto y debajo una fila por servicio, aunque tenga uno solo) para que la tabla tenga un solo formato."""
     grupos = {}
     for f in filas:
-        g = grupos.setdefault(f['proyecto'].pk, {'proyecto': f['proyecto'], 'agrupado': f['con_servicio'], 'filas': [],
+        g = grupos.setdefault(f['proyecto'].pk, {'proyecto': f['proyecto'], 'agrupado': True, 'filas': [],
                                                  'estado': f['estado'], 'fase': f['fase']})
         g['filas'].append(f)
-    return list(grupos.values())
+    lugar = {pk: n for n, pk in enumerate(orden)}
+    return sorted(grupos.values(), key=lambda g: lugar.get(g['proyecto'].pk, len(lugar)))   # estable: el resto, como venía
 
 
 # ── Actividad por semana (para los paneles de Campo y de Gabinete) ──────────────────────────────────────────────────

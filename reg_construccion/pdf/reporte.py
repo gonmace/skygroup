@@ -95,7 +95,13 @@ def _data_uri(campo):
 def _logo_data_uri(campo):
     """Data URI PNG del logo de la empresa, o None si no se lee. A diferencia de `_data_uri` (JPEG para fotos) conserva
     la transparencia: pasar un PNG con alfa a RGB/JPEG convertía el fondo transparente en negro."""
+    from django.core.cache import cache
     from PIL import Image
+    # Recodificar el PNG (optimize) cuesta ~50 ms y los PDF lo piden varias veces: se recuerda unos minutos por archivo.
+    clave = f'logo_pdf:{campo.storage.__class__.__name__}:{campo.name}'
+    guardado = cache.get(clave)
+    if guardado:
+        return guardado
     try:
         with campo.open('rb') as f:
             img = Image.open(io.BytesIO(f.read()))
@@ -107,7 +113,9 @@ def _logo_data_uri(campo):
         img.save(salida, 'PNG', optimize=True)
     except Exception:
         return None
-    return 'data:image/png;base64,' + base64.b64encode(salida.getvalue()).decode()
+    uri = 'data:image/png;base64,' + base64.b64encode(salida.getvalue()).decode()
+    cache.set(clave, uri, 300)
+    return uri
 
 
 def logo_proveedor(empresa):

@@ -1,8 +1,11 @@
 {# Acciones del informe: la franja compartida (reg_base/_acciones.html). #}
 {% if puede_emitir %}{% url 'reg_gabinete_base:emitir' r.pk as u_tg %}{% elif puede_reabrir %}{% url 'reg_gabinete_base:reabrir' r.pk as u_tg %}{% endif %}
-{% if puede_eliminar %}{% url 'reg_gabinete_base:eliminar' r.pk as u_eliminar %}{% endif %}
-{% url 'reg_gabinete_base:pdf' r.pk as u_pdf %}{% if user.is_superuser %}{% url 'reg_gabinete_base:vista' r.pk as u_vista %}{% endif %}
-{% if puede_emitir and aviso_faltan %}
+{# `solo_interruptor`: la repetición al pie del último capítulo, sin PDF, vista ni eliminar. #}
+{% if not solo_interruptor %}{% if puede_eliminar %}{% url 'reg_gabinete_base:eliminar' r.pk as u_eliminar %}{% endif %}
+{% url 'reg_gabinete_base:pdf' r.pk as u_pdf %}{% if user.is_superuser %}{% url 'reg_gabinete_base:vista' r.pk as u_vista %}{% endif %}{% endif %}
+{% if puede_emitir and aviso_vacios %}
+{% include "reg_base/_acciones.html" with tg_url=u_tg tg_on=False tg_titulo=terminos.titulo_accion tg_sub=aviso_vacios tg_incompleto=True tg_bloqueado=True tg_ayuda=aviso_vacios pdf_url=u_pdf vista_url=u_vista eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
+{% elif puede_emitir and aviso_faltan %}
 {% include "reg_base/_acciones.html" with tg_url=u_tg tg_on=False tg_titulo=terminos.titulo_accion tg_sub=aviso_faltan tg_incompleto=True tg_ayuda=terminos.ayuda tg_confirmar=confirmar_incompleta tg_confirmar_titulo="Faltan datos" tg_aceptar="Emitir de todas formas" pdf_url=u_pdf vista_url=u_vista eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}
 {% elif puede_emitir %}
 {% include "reg_base/_acciones.html" with tg_url=u_tg tg_on=False tg_titulo=terminos.titulo_accion tg_sub="Pasa a solo lectura; se corrige con una revisión" tg_ayuda=terminos.ayuda tg_confirmar=terminos.confirmar_accion pdf_url=u_pdf vista_url=u_vista eliminar_url=u_eliminar eliminar_confirmar=terminos.confirmar_eliminar %}

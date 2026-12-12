@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.db.models import Count, OuterRef, Subquery
 from django.urls import reverse
 from django.shortcuts import redirect, render
@@ -17,65 +17,24 @@ from .alcance import es_coordinador, registros_visibles
 
 
 @acceso_modulo('reg')
+@require_POST
+def orden_resumen(request):
+    """Guarda el orden de los proyectos del Resumen para la persona que lo pide (AJAX, JSON {ids: [...]})."""
+    import json
+    try:
+        ids = [int(i) for i in json.loads(request.body or '{}').get('ids', [])]
+    except (ValueError, TypeError, AttributeError):
+        return JsonResponse({'message': 'No se entendió el orden enviado.'}, status=400)
+    datos_resumen.guardar_orden(request.user, request.empresa, list(dict.fromkeys(ids)))
+    return JsonResponse({'message': 'Tu orden de proyectos quedó guardado.'})
+
+
+@acceso_modulo('reg')
 def inicio(request):
     """Resumen del módulo: cuántos reportes hay en cada estado, dentro del alcance de la persona. Solo de los
     tipos de reporte activos en la empresa."""
     user, empresa = request.user, request.empresa
     activos = {t.clave: t for t in tipos.habilitados(empresa)}
-
-    def resumen(modelo, capacidad, url_name, nombre, con_estado_obra=False, tipo=None):
-        if not tiene_capacidad(user, capacidad, empresa):
-            return None
-        base = registros_visibles(user, empresa, modelo.objects.all())
-        if tipo:
-            base = base.filter(proyecto__tipo=tipo)
-        qs = base.with_estado()
-        por_estado = {r['orden_estado']: r['n'] for r in qs.values('orden_estado').annotate(n=Count('pk'))}
-        sitios = base.exclude(proyecto__isnull=True).values('proyecto_id').distinct().count()
-        tarjeta = {
-            'nombre': nombre, 'url': url_name, 'url_query': f'?tipo={tipo.pk}' if tipo else '',
-            'con_estados': not con_estado_obra,   # en construcción importa el estado de la obra, no vacío/en proceso/concluido
-            'sitios': sitios, 'reportes': sum(por_estado.values()), 'avance_medio': None,
-            'en_proceso': por_estado.get(1, 0), 'concluidos': por_estado.get(2, 0), 'vacios': por_estado.get(3, 0),
-            'por_obra': [],
-        }
-        if con_estado_obra:   # sitios por estado de obra, según su reporte más reciente
-            lista_estados = estados_de(empresa)
-            es_obra = criterio_obra(empresa)
-            ultimo_avance = Subquery(base.filter(proyecto_id=OuterRef('proyecto_id')).order_by('-fecha', '-id')
-                                     .values('avance_pct')[:1])
-            conteo, avances = {}, []
-            for _, e, fase, av in (base.exclude(proyecto__isnull=True).order_by()
-                                   .values('proyecto_id', 'proyecto__estado', 'proyecto__fase').annotate(av=ultimo_avance)
-                                   .values_list('proyecto_id', 'proyecto__estado', 'proyecto__fase', 'av')
-                                   .distinct()):                          # una fila por sitio, no por visita
-                conteo[e] = conteo.get(e, 0) + 1
-                if es_obra(e, fase):   # el avance medio es el de las obras en curso
-                    avances.append(av or 0)
-            if avances:
-                tarjeta['avance_medio'] = round(sum(avances) / len(avances))
-            tarjeta['por_obra'] = [(e, f'{e["nombre"]} {conteo[e["clave"]]}') for e in lista_estados
-                                   if conteo.get(e['clave'])]
-        return tarjeta
-
-    tarjetas = []
-    if 'txtss' in activos:
-        from reg_txtss.models import RegTxtss
-        por_tipo = list(empresa.tipos_proyecto.all())
-        for t in por_tipo:
-            tarjetas.append(resumen(RegTxtss, 'reg.txtss.ver', 'reg_txtss:lista', f'TX/TSS {t.nombre}', tipo=t))
-        if not por_tipo:
-            tarjetas.append(resumen(RegTxtss, 'reg.txtss.ver', 'reg_txtss:lista', 'TX/TSS'))
-    if 'construccion' in activos:
-        from reg_construccion.models import RegConstruccion
-        tarjetas.append(resumen(RegConstruccion, 'reg.construccion.ver', 'reg_construccion:lista',
-                                activos['construccion'].nombre, con_estado_obra=True))
-    if 'construccion-base' in activos:
-        t = activos['construccion-base']
-        tarjetas.append(resumen(t.modelo, t.capacidad_ver, 'reg_construccion_base:lista', t.nombre))
-    if 'gabinete-base' in activos:
-        t = activos['gabinete-base']
-        tarjetas.append(resumen(t.modelo, t.capacidad_ver, 'reg_gabinete_base:lista', t.nombre))
 
     # Panel propio de cada tipo activo que lo defina (el mapa de proyectos solo se pinta una vez por página).
     paneles, acciones, hay_mapa = [], [], False
@@ -95,46 +54,96 @@ def inicio(request):
         acciones += ctx.get('acciones', [])
         if t.plantilla_panel:     # Gabinete no tiene panel propio: sus cifras están en la tabla por servicio
             paneles.append({'tipo': t, 'html': mark_safe(render_to_string(t.plantilla_panel, ctx, request=request))})
-    # Con 3 o más paneles el Resumen se divide: tarjetas cortas en «General» y un panel por pestaña (`?panel=<clave>`).
-    pestanas = []
-    if len(paneles) >= 3:
-        elegido = request.GET.get('panel', '')
-        base = reverse('reg_base:inicio')
-        pestanas = [{'nombre': 'General', 'url': base, 'activa': elegido not in {p['tipo'].clave for p in paneles}}] + [
-            {'nombre': p['tipo'].nombre, 'url': f"{base}?panel={p['tipo'].clave}", 'activa': elegido == p['tipo'].clave}
-            for p in paneles]
-        paneles = [p for p in paneles if p['tipo'].clave == elegido]
-        if paneles:
-            tarjetas = []
-    # La parte de Gabinete va antes que la de Campo y con su propio encabezado en la plantilla.
-    panel_gabinete = next((p for p in paneles if p['tipo'].clave == 'gabinete-base'), None)
-    paneles = [p for p in paneles if p is not panel_gabinete]
-    # Vista por servicio (Campo y Gabinete juntos) y «Para ti». Se ve en «General»; las pestañas de panel muestran solo su panel.
+    # Vista por servicio (Campo y Gabinete juntos) y «Para ti».
     ve_campo = 'construccion-base' in activos and tiene_capacidad(user, activos['construccion-base'].capacidad_ver, empresa)
     ve_gabinete = 'gabinete-base' in activos and tiene_capacidad(user, activos['gabinete-base'].capacidad_ver, empresa)
-    en_general = not (pestanas and paneles)
-    tabla = datos_resumen.filas(user, empresa, ve_campo, ve_gabinete) if en_general and (ve_campo or ve_gabinete) else []
+    # El Resumen se divide en pestañas (`?panel=`): «Resumen» (cartera: lo que requiere atención, lo tuyo y la tabla),
+    # Supervisión Gabinete (cifras y gráficos de la cartera), y un panel por cada otro tipo (Supervisión Campo…).
+    panel_gabinete = next((p for p in paneles if p['tipo'].clave == 'gabinete-base'), None)
+    otros = [p for p in paneles if p is not panel_gabinete]
+    claves = (['gabinete-base'] if (ve_gabinete or panel_gabinete) else []) + [p['tipo'].clave for p in otros]
+    elegido = request.GET.get('panel', '')
+    if elegido not in claves:
+        elegido = ''
+    base = reverse('reg_base:inicio')
+    pestanas = []
+    if claves:
+        nombres = {'gabinete-base': activos['gabinete-base'].nombre if 'gabinete-base' in activos else 'Supervisión Gabinete',
+                   **{p['tipo'].clave: p['tipo'].nombre for p in otros}}
+        pestanas = [{'nombre': 'Resumen', 'url': base, 'activa': elegido == ''}] + [
+            {'nombre': nombres[c], 'url': f'{base}?panel={c}', 'activa': elegido == c,
+             'corto': nombres[c].removeprefix('Supervisión ')} for c in claves]
+    en_general = elegido == ''
+    en_gabinete = elegido == 'gabinete-base'
+    paneles = [p for p in otros if p['tipo'].clave == elegido]
+    if not en_gabinete:
+        panel_gabinete = None
+    tabla = (datos_resumen.filas(user, empresa, ve_campo, ve_gabinete)
+             if (en_general or en_gabinete or elegido == 'construccion-base') and (ve_campo or ve_gabinete) else [])
     avisos = datos_resumen.para_ti(user, empresa, tabla, ve_campo, ve_gabinete,
                                    tiene_capacidad(user, 'reg.ejecutivo.generar', empresa)) if tabla else []
+    todos_atencion = (datos_resumen.requieren_atencion(tabla, timezone.localdate(),
+                                                       tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa))['todos']
+                      if tabla else [])
+    avisos_todos = avisos
+    if tabla and en_general:   # «Requieren atención» ya lo dice: no se repite en «Para ti»
+        ya = {(a['detalle'], a['url']) for a in todos_atencion[:datos_resumen.MAX_ATENCION]}
+        avisos = [a for a in avisos if (a['detalle'], a['url']) not in ya]
+    # Pestañas de Gabinete y de Campo: sus pendientes (lo que requiere atención y lo propio), sin repetir.
+    pendientes = []
+    if tabla and not en_general:
+        tipo = 'gabinete' if en_gabinete else 'campo'
+        vistos = set()
+        for a in [*todos_atencion, *avisos]:
+            clave = (a['detalle'], a['url'], a['titulo'])
+            if a.get('tipo') in (tipo, 'ambos') and clave not in vistos:
+                vistos.add(clave)
+                pendientes.append(a)
+    # Contador de pendientes en cada pestaña (se calcula aunque la pestaña abierta sea otra): Resumen = lo que requiere atención;
+    # Gabinete y Campo = lo mismo que lista su pestaña (atención + lo propio, sin repetir).
+    if pestanas and (ve_campo or ve_gabinete):
+        base_t = tabla or datos_resumen.filas(user, empresa, ve_campo, ve_gabinete)
+        if not tabla:
+            todos_c = datos_resumen.requieren_atencion(base_t, timezone.localdate(),
+                                                       tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa))['todos']
+            avisos_c = datos_resumen.para_ti(user, empresa, base_t, ve_campo, ve_gabinete,
+                                             tiene_capacidad(user, 'reg.ejecutivo.generar', empresa))
+        else:
+            todos_c, avisos_c = todos_atencion, avisos_todos
+
+        def _cuenta(tipo):
+            vistos = {(a['detalle'], a['url'], a['titulo']) for a in [*todos_c, *avisos_c] if a.get('tipo') in (tipo, 'ambos')}
+            return len(vistos)
+        for pst in pestanas:
+            if pst['url'] == base:
+                pst['cuenta'] = len(todos_c)
+            elif pst['url'].endswith('?panel=gabinete-base'):
+                pst['cuenta'] = _cuenta('gabinete')
+            elif pst['url'].endswith('?panel=construccion-base'):
+                pst['cuenta'] = _cuenta('campo')
+    # Lo que la persona puede abrir: el Resumen puede no tener nada que mostrar y aun así haber acceso.
+    accesos = [{'nombre': t.nombre, 'url': reverse(f"{t.url_detalle.split(':')[0]}:lista")}
+               for t in activos.values() if tiene_capacidad(user, t.capacidad_ver, empresa)]
+    puede_habilitar = (ve_campo or ve_gabinete) and tiene_capacidad(user, 'reg.proyectos.habilitar', empresa)
     cartera = atencion = proximo = None
-    if tabla and ve_gabinete:
+    if tabla:
         hoy = timezone.localdate()
-        cartera = datos_resumen.cartera(tabla)
         atencion = datos_resumen.requieren_atencion(tabla, hoy, tiene_capacidad(user, 'reg.gabinete_base.linea_base', empresa))
-        proximo = datos_resumen.lo_que_viene(tabla, hoy)
+        if en_gabinete and ve_gabinete:
+            cartera = datos_resumen.cartera(tabla)
+            proximo = datos_resumen.lo_que_viene(tabla, hoy)
     filtros = datos_resumen.filtros_de(request.GET)
     visibles = datos_resumen.filtrar(tabla, filtros, atencion['servicios'] if atencion else set()) if tabla else []
-    fases_op, estados_op = datos_resumen.opciones_filtro(empresa, tabla) if tabla else ([], [])
     return render(request, 'reg_base/inicio.html', {
         'cartera': cartera, 'atencion': atencion, 'proximo': proximo, 'panel_gabinete': panel_gabinete,
-        'filtros': filtros, 'hay_filtro': any(filtros.values()), 'grupos': datos_resumen.agrupar(visibles),
-        'n_visibles': len(visibles), 'fases_op': fases_op, 'estados_op': estados_op,
-        'situaciones_op': datos_resumen.SITUACIONES,
-        'ncols': 2 + (1 if ve_campo else 0) + (6 if ve_gabinete else 0),
-        'tabla': tabla, 'totales': datos_resumen.totales(tabla) if tabla else None, 'avisos': avisos,
-        've_campo': ve_campo, 've_gabinete': ve_gabinete, 'en_general': en_general,
-        'pestanas': pestanas, 'tarjetas': [t for t in tarjetas if t],
-        'paneles': paneles, 'acciones': acciones, 'hay_mapa': hay_mapa,
+        'filtros': filtros, 'hay_filtro': any(filtros.values()), 'grupos': datos_resumen.agrupar(visibles, datos_resumen.orden_guardado(user, empresa)), 'n_servicios': len(visibles),
+        'n_visibles': len(visibles),
+        'ncols': 1 + (1 if ve_campo else 0) + (4 if ve_gabinete else 0),
+        'tabla': tabla, 'totales': datos_resumen.totales(tabla) if tabla else None, 'avisos': avisos, 'pendientes': pendientes[:12],
+        'pendientes_mas': max(len(pendientes) - 12, 0),
+        'accesos': accesos, 'puede_habilitar': puede_habilitar,
+        've_campo': ve_campo, 've_gabinete': ve_gabinete, 'en_general': en_general, 'en_gabinete': en_gabinete,
+        'pestanas': pestanas, 'titulo_panel': next((p['nombre'] for p in pestanas if p['activa']), 'Resumen'), 'paneles': paneles, 'acciones': acciones, 'hay_mapa': hay_mapa,
         'puede_configurar': tiene_capacidad(user, 'reg.config.manage', empresa),
         'hoy': timezone.localdate(),
         'puede_activar': tiene_capacidad(user, 'reg.activar', empresa),

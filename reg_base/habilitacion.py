@@ -227,15 +227,21 @@ def es_pmo(user, empresa):
 
 
 def pmo_acotado(user, empresa):
-    """PMO con Rol Ejecutor: sus capacidades de Coordinador en Reportes valen solo en los proyectos donde es PMO
-    (`servicios_pmo`). Quien además ve toda la empresa no está acotado."""
+    """Sus capacidades de Coordinador en Reportes valen solo en los proyectos donde es PMO (`servicios_pmo`): el PMO con
+    Rol Ejecutor, y el Coordinador sin «Ve todo» (Reportes → Roles). Quien ve toda la empresa no está acotado, ni el
+    Coordinador de un contratista (su alcance es el de su contratista)."""
     from cuentas.roles import RolBase, rol_en
 
     from .alcance import membresia_activa, ve_todo
-    if ve_todo(user, empresa) or not es_pmo(user, empresa):
+    if ve_todo(user, empresa):
         return False
     m = membresia_activa(user, empresa)
-    return m is not None and str(rol_en(m, 'reg')) == str(RolBase.MIEMBRO)
+    if m is None:
+        return False
+    rol = str(rol_en(m, 'reg'))
+    if rol == str(RolBase.COORDINADOR):
+        return m.contratista_id is None
+    return rol == str(RolBase.MIEMBRO) and es_pmo(user, empresa)
 
 
 def solo_proyectos_pmo(user, empresa, proyectos):

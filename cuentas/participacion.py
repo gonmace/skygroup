@@ -5,8 +5,10 @@ Manda la excepción de la persona (`AccesoModulo`) y, si no tiene, el interrupto
 """
 from django.db import transaction
 
-from .models import AccesoModulo, Membresia, RolEmpresa
+from .models import AccesoModulo, Membresia, RolEmpresa, RolPermiso, UsuarioPermiso
 from .roles import AMBITOS, RolBase, ambito_de, rol_cargo, rol_de_grupo, rol_en
+
+ALCANCE_REPORTES = 'reg.alcance.todo'   # interruptor «Ve todo» de Reportes → Roles
 
 
 def cargo_participa(rol, modulo):
@@ -43,9 +45,16 @@ def definir_rol_cargo(rol, ambito, rol_base):
     if rol_base not in {str(r) for r in RolBase}:
         raise ValueError(rol_base)
     roles = dict(rol.roles_modulo or {})
+    cambia = rol_cargo(rol, ambito) != rol_base
     roles[ambito] = rol_base
     rol.roles_modulo = roles
     rol.save(update_fields=['roles_modulo'])
+    if cambia and ambito == 'reg':      # «Ve todo» vuelve al del Rol nuevo, también el de quienes siguen al cargo
+        RolPermiso.objects.filter(rol_empresa=rol, capacidad=ALCANCE_REPORTES).delete()
+        siguen = [m.pk for m in Membresia.objects.filter(rol=rol) if not (m.roles_modulo or {}).get(ambito)]
+        UsuarioPermiso.objects.filter(membresia_id__in=siguen, capacidad=ALCANCE_REPORTES).delete()
+        from .capacidades import invalidar_rol
+        invalidar_rol(rol.pk)
     for m in Membresia.objects.filter(rol=rol):
         if rol_de_grupo(m, ambito):     # administrador con Rol de grupo: su excepción se compara con el grupo, no con el cargo
             continue
@@ -57,11 +66,14 @@ def definir_rol_cargo(rol, ambito, rol_base):
 def definir_rol_persona(membresia, ambito, rol_base):
     """Fija el Rol de la persona solo en un ámbito; vacío o igual al de su cargo = vuelve a seguir a su cargo."""
     excepciones = dict(membresia.roles_modulo or {})
-    excepciones.pop(ambito, None)
+    antes = excepciones.pop(ambito, None) or rol_cargo(membresia.rol, ambito)
     if rol_base and str(rol_base) != (rol_de_grupo(membresia, ambito) or rol_cargo(membresia.rol, ambito)):
         excepciones[ambito] = str(rol_base)
     membresia.roles_modulo = excepciones
     membresia.save(update_fields=['roles_modulo'])
+    if ambito == 'reg' and antes != (excepciones.get(ambito) or rol_cargo(membresia.rol, ambito)):
+        membresia.excepciones.filter(capacidad=ALCANCE_REPORTES).delete()
+        membresia.user.__dict__.pop('_caps', None)
 
 
 def ids_excluidos(empresa, modulo):

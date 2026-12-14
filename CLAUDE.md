@@ -330,18 +330,25 @@ cuando se quiera. Un servicio con línea base o reportes no se elimina, se desac
   `RegConstruccionBase.servicio`). TX/TSS y APU no. Gabinete toma de campo las visitas de su servicio y las que no
   tienen servicio.
 
-## PMO con Rol Ejecutor: Coordinador acotado a sus proyectos (Reportes)
+## Coordinador acotado a sus proyectos (Reportes)
+**«Ve todo» (Reportes → Roles)**: interruptor por cargo y por persona con Rol Coordinador (superusuario y administradores). No
+guarda un dato aparte: escribe `reg.alcance.todo` (`reg_base/alcance_coordinador.py`); cambiar el Rol lo devuelve al del Rol.
+Encendido por defecto. Apagado, el Coordinador queda acotado igual que el PMO de abajo (`habilitacion.pmo_acotado`, que
+abarca ambos casos): coordina solo los proyectos donde es PMO, y además ve los reportes de los servicios en cuyo equipo está.
+El de un contratista no usa el interruptor (su alcance es el de su contratista).
+
+**PMO con Rol Ejecutor:**
 Quien es **PMO** de un proyecto (`ServicioReportes.pmo`, cargo «Project Manager») y tiene el Rol **Ejecutor** en Reportes recibe las
 capacidades `reg.*` de Coordinador **salvo las de ámbito empresa** (`reg.alcance.todo`; `cuentas.capacidades.capacidades_de`, `_es_pmo`),
 y su **alcance** se limita a los servicios de los proyectos donde es PMO (más los de su equipo): `habilitacion.servicios_del_usuario` ya los suma
 (`servicios_pmo`, `es_pmo`). Lo ve todo ahí (Resumen, Campo, Gabinete, Reporte ejecutivo, línea base y su aprobación: `views_base.coordina_en`) y nada
-de los demás proyectos; en Reportes → Proyectos solo lista y abre los suyos (`ve_todo` en `views_proyectos`) y **sí habilita proyectos nuevos** (`puede_habilitar_nuevos`): el proyecto que habilita queda con él como PMO (no elige otro), para que quede a su alcance.
+de los demás proyectos; en Reportes → Proyectos solo lista y abre los suyos (`ve_todo` en `views_proyectos`) y **sí habilita proyectos nuevos** (`puede_habilitar_nuevos`): al habilitar, el PMO es obligatorio (para cualquiera): un «Project Manager» sale elegido por defecto y puede cambiarlo; si el acotado deja a otra persona, el proyecto queda fuera de su alcance.
 **Solo en sus proyectos** (`habilitacion.pmo_acotado` / `servicios_a_cargo`): estar en el equipo de otro no lo vuelve
 Coordinador ahí (en Campo y Gabinete no crea reportes ni prepara líneas base en él salvo que sea supervisor, y el
 Reporte ejecutivo es solo de sus proyectos). Sobre un reporte **ya creado** de un servicio de otro proyecto en cuyo
 equipo está, **sí** valen sus capacidades de Coordinador (editar, emitir, reabrir, eliminar): así se decidió, no es un hueco.
 No cambia ni quita el PMO ni el día de corte semanal (es de toda la empresa): eso es de quien ve todo (`alcance.ve_todo`).
-Quien no es PMO, o tiene otro Rol, no cambia. Un Coordinador normal conserva el alcance de toda la empresa (`reg.alcance.todo`, `alcance.ve_todo`).
+Quien no es PMO, o tiene otro Rol, no cambia. Un Coordinador con «Ve todo» conserva el alcance de toda la empresa (`reg.alcance.todo`, `alcance.ve_todo`).
 
 ## Reporte ejecutivo (`reg_ejecutivo`)
 Reportes → **Reporte ejecutivo** (Gestión, justo antes de Imágenes; `/<empresa>/reportes/ejecutivo/`). **Es del proyecto, no de un servicio**:

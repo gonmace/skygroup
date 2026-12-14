@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from cuentas import participacion
 from cuentas.capacidades import administra, capacidades_de
 from cuentas.models import Membresia, RolEmpresa
-from cuentas.roles import RolBase, jerarquia_de, opciones_rol, rol_cargo, rol_de_administradores
+from cuentas.roles import RolBase, jerarquia_de, opciones_rol, rol_cargo, rol_de_administradores, rol_en
 
 NOMBRES = {'jor': 'Asistencia', 'reg': 'Reportes', 'tar': 'Tareas', 'msj': 'Mensajería'}
 URLS = {'jor': 'jor_diario', 'reg': 'reg_base', 'tar': 'tar_tickets', 'msj': 'mje_mensajes'}
@@ -64,8 +64,8 @@ def _rol_valido(request, modulo, vacio=False):
     return valor
 
 
-def pantalla(request, modulo, descripcion, ayuda, asignacion=None):
-    """`asignacion` (solo Tareas) agrega la columna «Asigna»."""
+def pantalla(request, modulo, descripcion, ayuda, asignacion=None, alcance=None):
+    """`asignacion` (solo Tareas) agrega la columna «Asigna»; `alcance` (solo Reportes), la columna «Ve todo»."""
     from panel.permisos import pestanas_permisos
     empresa = empresa_de(request)
     miembros = list(Membresia.objects.filter(empresa=empresa, activa=True, user__is_active=True, user__is_deleted=False)
@@ -74,6 +74,9 @@ def pantalla(request, modulo, descripcion, ayuda, asignacion=None):
     for m in miembros:
         m.participa = participacion.participa(m, modulo)
         m.asigna = bool(asignacion) and asignacion.puede(capacidades_de(m.user, empresa))
+        if alcance:
+            m.ve_todo = alcance.puede(capacidades_de(m.user, empresa))
+            m.sin_alcance = _sin_alcance(m, modulo)
 
     def sin_permiso(m):
         if m.user.is_superuser:
@@ -88,6 +91,9 @@ def pantalla(request, modulo, descripcion, ayuda, asignacion=None):
             continue
         activo = participacion.cargo_participa(rol, modulo)
         asigna = bool(asignacion) and activo and asignacion.cargo_asigna(rol)
+        rol_modulo = rol_cargo(rol, modulo)
+        coordina = rol_modulo == str(RolBase.COORDINADOR)
+        ve_todo = bool(alcance) and activo and coordina and alcance.cargo_ve_todo(rol)
         for m in personas:
             m.rol = rol
             m.es_excepcion = m.participa != activo
@@ -96,7 +102,7 @@ def pantalla(request, modulo, descripcion, ayuda, asignacion=None):
             m.rol_propio = (m.roles_modulo or {}).get(modulo, '')   # vacío = sigue a su cargo
             m.sin_rol = sin_permiso(m)
         grupos.append({'rol': rol, 'participa': activo, 'asigna': asigna, 'personas': personas,
-                       'rol_modulo': rol_cargo(rol, modulo)})
+                       'rol_modulo': rol_modulo, 'coordina': coordina, 've_todo': ve_todo})
     administradores = _administradores(empresa)
     por_usuario = {m.user_id: m for m in miembros}
     for u in administradores:
@@ -115,9 +121,12 @@ def pantalla(request, modulo, descripcion, ayuda, asignacion=None):
                                        'administradores_rol')}
     if asignacion:
         urls.update({k: f'{base}_{k}' for k in ('cargo_asigna', 'persona_asigna', 'administradores_asigna')})
+    if alcance:
+        urls.update({k: f'{base}_{k}' for k in ('cargo_alcance', 'persona_alcance')})
     return render(request, 'panel/roles_modulo.html', {
         'modulo': modulo, 'modulo_nombre': NOMBRES[modulo], 'titulo': f'Roles en {NOMBRES[modulo]}' if modulo == 'tar' else f'Roles-{NOMBRES[modulo]}',
         'descripcion': descripcion, 'ayuda': ayuda, 'urls': urls, 'con_asigna': bool(asignacion),
+        'con_alcance': bool(alcance),
         'pestanas': pestanas_permisos(request, modulo, 'principal'), 'grupos': grupos, 'opciones_rol': opciones_rol(modulo),
         'total': len(miembros), 'dentro': sum(m.participa for m in miembros),
         'administradores': administradores, 'superusuarios': superusuarios,
@@ -126,6 +135,19 @@ def pantalla(request, modulo, descripcion, ayuda, asignacion=None):
         'todos_asignan': bool(participantes) and all(u.asigna for u in participantes),
         'rol_grupo_bloqueado': '' if request.user.is_superuser else participacion.SOLO_SUPERUSUARIO_ROL_ADMIN,
     })
+
+
+def _sin_alcance(m, modulo):
+    """Por qué no se puede elegir «Ve todo» para la persona (vacío = se puede)."""
+    if m.user.is_superuser:
+        return 'Esta cuenta lo ve todo'
+    if not m.participa:
+        return f'No participa en {NOMBRES[modulo]}'
+    if rol_en(m, modulo) != str(RolBase.COORDINADOR):
+        return 'Solo para el Rol Coordinador'
+    if m.contratista_id:
+        return 'Ve los reportes de su contratista'
+    return ''
 
 
 def cargo(request, modulo, pk):
@@ -158,6 +180,27 @@ def persona_rol(request, modulo, pk):
         return fin(request, modulo, f'{nombre(m.user)} ahora es {RolBase(valor).label} en {NOMBRES[modulo]}.')
     de = 'del grupo' if m.es_admin_aqui else 'de su cargo'
     return fin(request, modulo, f'{nombre(m.user)} vuelve a tener en {NOMBRES[modulo]} el Rol {de}.')
+
+
+def cargo_alcance(request, modulo, pk, alcance):
+    rol = get_object_or_404(RolEmpresa, pk=pk, empresa=empresa_de(request))
+    if rol_cargo(rol, modulo) != str(RolBase.COORDINADOR):
+        raise PermissionDenied
+    habilitar = request.POST.get('ve_todo') == '1'
+    alcance.definir_cargo(rol, habilitar)
+    estado = 've todos los proyectos' if habilitar else 've solo sus proyectos'
+    return fin(request, modulo, f'El cargo «{rol.nombre}» ahora {estado} en {NOMBRES[modulo]}.')
+
+
+def persona_alcance(request, modulo, pk, alcance):
+    m = _membresia(request, pk)
+    m.participa = participacion.participa(m, modulo)
+    if _sin_alcance(m, modulo):
+        raise PermissionDenied
+    habilitar = request.POST.get('ve_todo') == '1'
+    alcance.definir_persona(m, habilitar)
+    estado = 've todos los proyectos' if habilitar else 've solo sus proyectos'
+    return fin(request, modulo, f'{nombre(m.user)} ahora {estado} en {NOMBRES[modulo]}.')
 
 
 def administrador(request, modulo, pk):

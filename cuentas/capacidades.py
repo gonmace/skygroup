@@ -274,6 +274,8 @@ def capacidades_de(user, empresa=None):
                 efectivo |= _ajustar_admin({c for c, cap in _REGISTRO.items()
                                             if cap.solo_empresa or cap.para_admin or (membresia.rol.oculto and cap.admin_lectura)}, eid)
             for clave, habilitado in membresia.excepciones.values_list('capacidad', 'habilitado'):
+                if admin and clave == 'reg.alcance.todo' and not habilitado:
+                    continue    # «Ve todo» apagado antes de ser administrador: no lo limita (no tiene interruptor)
                 if habilitado:
                     efectivo.add(clave)
                 else:

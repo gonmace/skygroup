@@ -1,10 +1,10 @@
-{# PMO del proyecto: uno para todos sus servicios (sale en el Reporte ejecutivo). Usa: pmos, pmo_marcado (id, opcional), pmo_fuera (el actual si ya no tiene el cargo, opcional). Campo `pmo`. #}
+{# PMO del proyecto: uno para todos sus servicios (sale en el Reporte ejecutivo). Usa: pmos, pmo_marcado (id, opcional), pmo_obligatorio (al habilitar), pmo_fuera (el actual si ya no tiene el cargo, opcional). Campo `pmo`. #}
 <div>
-  <label for="id_pmo" class="mb-1 block text-sm font-medium">PMO responsable <span class="font-normal text-base-content/60">(de todo el proyecto)</span></label>
-  <select id="id_pmo" name="pmo" data-pmo-proyecto class="select w-full"{% if pmo_fijo %} disabled{% endif %} aria-describedby="ayuda-pmo">
-    <option value="">Sin PMO</option>
-    {% if pmo_fuera %}<option value="{{ pmo_fuera.pk }}" selected>{{ pmo_fuera.user.get_full_name|default:pmo_fuera.user.email }} (ya no es Project Manager)</option>{% endif %}
+  <label for="id_pmo" class="mb-1 block text-sm font-medium">PMO responsable <span class="font-normal text-base-content/60">(de todo el proyecto)</span>{% if pmo_obligatorio %}<span class="text-error" aria-hidden="true"> *</span>{% endif %}</label>
+  <select id="id_pmo" name="pmo" data-pmo-proyecto class="select w-full"{% if pmo_obligatorio %} required{% endif %} aria-describedby="ayuda-pmo">
+    <option value="">{% if pmo_obligatorio %}Elige el PMO…{% else %}Sin PMO{% endif %}</option>
+    {% if pmo_fuera %}<option value="{{ pmo_fuera.pk }}" selected>{{ pmo_fuera.user.get_full_name|default:pmo_fuera.user.email }} (sin el cargo Project Manager)</option>{% endif %}
     {% for m in pmos %}<option value="{{ m.pk }}"{% if m.pk|stringformat:"s" == pmo_marcado|stringformat:"s" %} selected{% endif %}>{{ m.user.get_full_name|default:m.user.email }}</option>{% endfor %}
   </select>
-  <p id="ayuda-pmo" class="mt-1 text-xs text-base-content/70">{% if pmo_fijo %}Como PMO, el proyecto que habilitas queda a tu cargo.{% elif pmos %}Uno para todos los servicios; sale en el Reporte ejecutivo.{% else %}Nadie tiene el cargo «Project Manager». Se crea en Inicio → Cargos y se asigna en Usuarios.{% endif %}</p>
+  <p id="ayuda-pmo" class="mt-1 text-xs text-base-content/70">{% if pmos %}Uno para todos los servicios; sale en el Reporte ejecutivo.{% else %}Nadie tiene el cargo «Project Manager». Se crea en Inicio → Cargos y se asigna en Usuarios.{% endif %}</p>
 </div>

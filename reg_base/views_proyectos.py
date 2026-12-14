@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from cuentas.capacidades import tiene_capacidad
+from cuentas.capacidades import membresia_activa, tiene_capacidad
 from empresas.acceso import acceso_modulo
 from proyectos import estados
 from proyectos.forms import ServicioForm
@@ -142,16 +142,6 @@ def _equipo_elegido(request, clave, supervisores, especialistas):
             [i for i in request.POST.getlist(f'esp_{clave}') if i in esp_validos])
 
 
-def _pmo_de_quien_habilita(request, pmos):
-    """El PMO que se guarda al habilitar: el elegido; si quien habilita está acotado a sus proyectos (PMO), él mismo, para
-    que el proyecto nuevo quede a su alcance."""
-    if not habilitacion.pmo_acotado(request.user, request.empresa):
-        return _pmo_elegido(request, pmos)
-    from cuentas.capacidades import membresia_activa
-    m = membresia_activa(request.user, request.empresa)
-    return str(m.pk) if m else ''
-
-
 def _pmo_elegido(request, pmos, actual=None):
     """Id del PMO del proyecto elegido en el formulario (entre los candidatos o el que ya tenía, aunque haya dejado
     de ser «Project Manager»), o '' si no hay."""
@@ -219,6 +209,9 @@ def habilitar(request):
     candidatos = _sin_habilitar(empresa)
     contratistas = list(_contratistas(empresa))
     pmos = habilitacion.candidatos_pmo(empresa)
+    # Un «Project Manager» que habilita sale elegido como PMO; los demás lo eligen.
+    propia = membresia_activa(request.user, empresa)
+    propio_pmo = str(propia.pk) if propia is not None and propia.pk in {m.pk for m in pmos} else ''
     errores, crudas, proyecto = [], [], None
     # Fase del proyecto (se ve y se cambia al habilitar). La actual de un candidato que ya no está en la lista de la
     # empresa también se ofrece, para no borrarla sin querer.
@@ -236,16 +229,26 @@ def habilitar(request):
         fase = request.POST.get('fase', '')
         if fase not in dict(fases) and fase != '':
             errores.append('Esa fase no está en la lista de la empresa.')
+        pmo_id = _pmo_elegido(request, pmos)
+        if pmos and not pmo_id:
+            errores.append('Elige el PMO responsable.')
         if not errores:
             if proyecto.fase != fase:
                 proyecto.fase = fase
                 proyecto.save(update_fields=['fase', 'actualizado'])
-            hechos = habilitacion.habilitar(proyecto, filas, request.user, pmo_id=_pmo_de_quien_habilita(request, pmos))
+            hechos = habilitacion.habilitar(proyecto, filas, request.user, pmo_id=pmo_id)
             texto = f'{proyecto.nombre} habilitado en Reportes'
             if len(hechos) > 1:
                 texto += f' con {len(hechos)} servicios'
             if any(f['gabinete'] for f in filas):
                 texto += '. Para Supervisión Gabinete prepara luego su línea base: valores del contrato, ítems y cronograma'
+            # Quien está acotado a sus proyectos y deja a otra persona como PMO ya no puede abrir este.
+            if habilitacion.pmo_acotado(request.user, empresa) and not proyecto.servicios.filter(
+                    pk__in=habilitacion.servicios_pmo(request.user, empresa)).exists():
+                nombre = habilitacion.nombre_persona(habilitacion.pmo_proyecto(proyecto))
+                messages.success(request, f'{texto}. Queda a cargo de {nombre}, que agrega los supervisores y '
+                                          'especialistas de cada servicio.')
+                return redirect('reg_base:proyectos')
             messages.success(request, texto + '. Agrega ahora los supervisores y especialistas de cada servicio.')
             return redirect('reg_base:proyecto', pk=proyecto.pk)
     # Servicios ya creados de cada proyecto (en Proyectos o antes de habilitar): salen precargados.
@@ -261,8 +264,8 @@ def habilitar(request):
         'url_nuevo_proyecto': f"{reverse('proyectos:nuevo')}?next={reverse('reg_base:proyecto_habilitar')}",
         'candidatos': candidatos, 'proyecto_sel': proyecto,
         'fases': fases, 'fase_sel': request.POST['fase'] if 'fase' in request.POST else getattr(proyecto, 'fase', ''),
-        'pmos': pmos, 'pmo_sel': request.POST.get('pmo', '') if not habilitacion.pmo_acotado(request.user, empresa) else _pmo_de_quien_habilita(request, pmos),
-        'pmo_fijo': habilitacion.pmo_acotado(request.user, empresa), 'contratistas': contratistas, 'tipos_activos': activos,
+        'pmos': pmos, 'pmo_sel': request.POST.get('pmo', propio_pmo), 'pmo_obligatorio': bool(pmos),
+        'contratistas': contratistas, 'tipos_activos': activos,
         'errores': errores, 'datos_js': {
             'existentes': existentes, 'previas': crudas, 'varios': request.POST.get('varios') == 'on',
             'tipos': [t for t, _ in activos]},

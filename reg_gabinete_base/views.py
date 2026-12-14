@@ -121,14 +121,6 @@ def lista(request):
         'dia_corte_nombre': dict(DIAS)[empresa.dia_corte_gabinete]})
 
 
-def _ejecutor(user, empresa):
-    """Su Rol en Reportes es Ejecutor (los PMO con ese Rol reciben las capacidades de Coordinador, acotadas a sus proyectos)."""
-    from cuentas.capacidades import membresia_activa
-    from cuentas.roles import RolBase, rol_en
-    m = membresia_activa(user, empresa)
-    return m is not None and str(rol_en(m, 'reg')) == str(RolBase.MIEMBRO)
-
-
 def _servicios_lista(request, coordina):
     """Arriba de la lista: los servicios habilitados para Gabinete (Reportes → Proyectos) que la persona ve, con su
     línea base. Antes del primer reporte hay que prepararla (Coordinador o supervisor del equipo del servicio)."""
@@ -138,8 +130,8 @@ def _servicios_lista(request, coordina):
     qs = habilitacion.servicios_habilitados(empresa, 'gabinete')
     from reg_base.alcance import ve_todo
     propios = habilitacion.servicios_del_usuario(user, empresa)
-    acotado = not ve_todo(user, empresa) and (not coordina or (habilitacion.es_pmo(user, empresa) and _ejecutor(user, empresa)))
-    if acotado:   # equipo del servicio y, con el Rol Ejecutor, los proyectos donde es PMO
+    acotado = not ve_todo(user, empresa) and (not coordina or habilitacion.pmo_acotado(user, empresa))
+    if acotado:   # equipo del servicio y los proyectos donde es PMO
         qs = qs.filter(pk__in=propios)
     supervisa = set(habilitacion.servicios_supervisados(user, empresa, 'gabinete').values_list('pk', flat=True))
     crea = tiene_capacidad(user, 'reg.cargar_datos', empresa)
